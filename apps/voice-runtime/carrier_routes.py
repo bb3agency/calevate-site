@@ -605,7 +605,10 @@ async def _after_stream(
     if lost is None and (ours or await _was_ours(call_id)):
         return _OVER
     allowed = get_settings().own_loop_reconnects
-    if lost is not None and (not lost.again or made >= allowed):
+    if lost is not None and lost.broke:
+        # The call's report raises its own alarm, which names what broke.
+        log.warning("caller_not_connected_again", extra={"error": "loop_could_not_begin"})
+    elif lost is not None and (not lost.again or made >= allowed):
         _reconnects_used_up(allowed)
     elif lost is not None and await _loop_stands() == "takes_calls":
         try:
@@ -795,7 +798,8 @@ async def plivo_stream_status(request: Request) -> Response:
                 "ROUTE_HANDLER",
                 "voice_stream_failed",
                 detail="a call's audio stream did not connect to our call service, or broke "
-                "during the call. The caller was handed on by what follows the stream.",
+                "during the call. The caller was handed on by what follows the stream."
+                + (f" Plivo's reason: {reason}." if reason else ""),
                 carrier="plivo",
                 carrier_call_id=call_id,
             )

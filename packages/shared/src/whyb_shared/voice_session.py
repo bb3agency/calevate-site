@@ -518,6 +518,14 @@ class CallReport(BaseModel):
     #: it (`key`, `busy`, `refused`, `slow`, `error`, `lost`); empty when it did not. A string, so
     #: a word a newer loop adds never costs the report.
     stand_in_why: str = Field(default="", max_length=40, pattern=r"^[a-z_]*$")
+    #: What of the loop's own broke, on a call that ended `provider_failed` with no provider named:
+    #: an exception's class or `setup_timeout`, never its message.
+    broke: str = Field(default="", max_length=80, pattern=r"^\w*$")
+    #: Did the caller hear the agent, the loop's own last line about a failure left out? None from
+    #: a loop that predates it.
+    agent_spoke: bool | None = None
+    #: The agent had a tool that looks something up. None from a loop that predates it.
+    could_look_up: bool | None = None
     #: The mistakes stopped before the caller heard them, by kind and how.
     speech_stops: list[SpeechStop] = Field(default_factory=list, max_length=200)
     #: How often the model was asked a second time because nothing sayable was left, and how often

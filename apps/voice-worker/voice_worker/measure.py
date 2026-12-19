@@ -232,6 +232,9 @@ class QuietApi(ApiClient):
     async def leaving(self, engine_call_id: str, part: int) -> None:
         return None
 
+    async def cannot_begin(self, engine_call_id: str, part: int) -> None:
+        return None
+
     async def so_far(self, report: CallReport) -> bool:
         return True
 

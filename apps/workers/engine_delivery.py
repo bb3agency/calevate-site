@@ -58,8 +58,12 @@ def awaiting_transcript(snapshot: ExecutionSnapshot) -> bool:
     """An answered call whose record carries no turns, and not because they were deleted.
 
     That is the record before the engine finished analysing the call, or a loss; never a
-    call in which nothing was said (D-848)."""
-    return talked(snapshot) and not snapshot.transcript and not snapshot.content_deleted
+    call in which nothing was said (D-848). Our own loop's record is whole once the loop has
+    reported, so a call of ours with no turns then is one nobody spoke on."""
+    told = snapshot.ending is not None and snapshot.ending.reported
+    return (
+        talked(snapshot) and not snapshot.transcript and not snapshot.content_deleted and not told
+    )
 
 
 def content_final(snapshot: ExecutionSnapshot) -> bool:

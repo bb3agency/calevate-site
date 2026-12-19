@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Final, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 CallDirection = Literal["inbound", "outbound"]
 CallStatus = Literal[
@@ -141,6 +141,39 @@ class CallQuality(BaseModel):
     hearing_processing_ms_p90: int | None = None
     #: Keys the caller pressed on the call, counted and never listed.
     keypad_entries: int | None = None
+
+
+#: An answer that took longer than this to start is a slow reply, on every engine.
+SLOW_REPLY_MS: Final = 5000
+
+
+class CallEnding(BaseModel):
+    """How a call of our own loop ended and why, in our own closed words and class names: never
+    anything said, and never a provider's message. Kept on the call after the loop's report is
+    cleared, for an operator."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    #: The loop's `EndReason`, or why it never had the call: a refusal, `loop_unreachable`,
+    #: `report_lost`, or the phone company's own hang-up cause.
+    how: str = ""
+    #: The loop's last word on the call arrived, so nothing more of it is on its way.
+    reported: bool = False
+    #: The part of the agent whose provider failed, and why as Pipecat classes it.
+    failed_part: Literal["hearing", "thinking", "speaking"] | None = None
+    failure_category: str = ""
+    #: What of our own broke: an exception's class, or `setup_timeout`.
+    broke: str = ""
+    #: Did the caller hear the agent, our own "the call cannot go on" line left out? None when
+    #: nobody can say.
+    agent_spoke: bool | None = None
+    #: Why a stand-in voice spoke part of the call; None when none did.
+    stood_in: str | None = None
+
+    @property
+    def unserved(self) -> bool:
+        """A provider or our own code ended the call and the agent never spoke."""
+        return self.how == "provider_failed" and self.agent_spoke is False
 
 
 #: What a turn's first sound was: the answer itself, a `filler` (a thinking line or an
@@ -352,10 +385,12 @@ class TranscriptTurn(BaseModel):
 
 __all__ = [
     "CALLER_HEARD_FAILURE",
+    "SLOW_REPLY_MS",
     "TERMINAL_STATUSES",
     "CallBackupUsage",
     "CallBilling",
     "CallDirection",
+    "CallEnding",
     "CallEvent",
     "CallInsights",
     "CallIssue",

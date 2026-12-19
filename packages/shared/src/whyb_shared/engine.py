@@ -52,6 +52,7 @@ from whyb_shared.events import (
     CallBackupUsage,
     CallBilling,
     CallDirection,
+    CallEnding,
     CallEvent,
     CallInsights,
     CallLlmUsage,
@@ -6183,6 +6184,8 @@ class ExecutionSnapshot(BaseModel):
     #: reported nothing (yet): a call it did not measure, one that never connected, or the
     #: moment a call ends before its figures are ready.
     quality: CallQuality | None = None
+    #: How a call of our own loop ended and why; None on another engine.
+    ending: CallEnding | None = None
     #: The mistakes our own loop stopped before the caller heard them; empty on another engine.
     speech_stops: list[SpeechStop] = Field(default_factory=list)
     #: The thinking lines our own loop said, which the transcript holds and the model never wrote.

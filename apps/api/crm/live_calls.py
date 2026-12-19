@@ -210,7 +210,9 @@ async def read_live_calls(session: AsyncSession, ids: list[UUID]) -> list[CallLi
             update={
                 "status": engine.status,
                 "status_source": "engine",
-                "started_at": engine.started_at or started_at,
+                # Our row has when the person picked up; an engine may state when it dialled.
+                "started_at": started_at
+                or (engine.started_at if engine.status not in ("queued", "ringing") else None),
                 # The engine has the end before our row does; the log re-reads the row.
                 "live_state": None if engine.terminal else "live",
             }

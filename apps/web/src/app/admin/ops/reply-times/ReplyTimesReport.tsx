@@ -175,7 +175,7 @@ function figureColumns<T extends ReplyTimeFigures>(): DataColumn<T>[] {
     {
       id: "slow-problems",
       header: "Replies over 5 s",
-      renderHeader: glossed("Replies over 5 s", "Calls on which the platform reported a reply that took more than 5 seconds to start."),
+      renderHeader: glossed("Replies over 5 s", "Calls with a reply that took more than 5 seconds to start."),
       hideBelow: "md",
       className: "tabular-nums",
       sort: { value: (row) => row.slow_reply_problems, kind: "number", first: "desc" },
@@ -547,7 +547,7 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               label="Replies over 5 s"
               value={formatCount(overall.slow_reply_problems)}
               tone={overall.slow_reply_problems > 0 ? "warn" : "default"}
-              hint="Calls the platform flagged live"
+              hint="Calls with at least one"
             />
             <Metric
               label="Model errors"

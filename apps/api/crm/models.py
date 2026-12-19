@@ -174,6 +174,9 @@ class Call(PKMixin, TimestampMixin, Base):
             name="speech_stops_is_a_list",
         ),
         CheckConstraint(
+            "ending IS NULL OR jsonb_typeof(ending) = 'object'", name="ending_is_an_object"
+        ),
+        CheckConstraint(
             "engine_timeline IS NULL OR (jsonb_typeof(engine_timeline) = 'object' "
             "AND jsonb_typeof(engine_timeline -> 'turns') = 'array')",
             name="engine_timeline_shape",
@@ -451,6 +454,9 @@ class Call(PKMixin, TimestampMixin, Base):
     #: (`whyb_shared.speech_stops.SpeechStop`, dumped): kinds and counts, never words. NULL when
     #: it reported none.
     speech_stops: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)
+    #: How a call of our own loop ended and why (`whyb_shared.events.CallEnding`, dumped): closed
+    #: words and class names, never words of the call. For operators. NULL on other engines' calls.
+    ending: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     #: Where the time went in each turn, as the voice platform timed it
     #: (`whyb_shared.events.CallTimeline`, dumped; D-902): times only, no words. NULL until
     #: `workers/call_timeline` fetches it, and on calls the platform timed nothing for.

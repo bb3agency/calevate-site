@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from typing import Any, Final, Literal, Protocol
 
@@ -27,7 +27,7 @@ from pipecat.frames.frames import (
     TTSStartedFrame,
     TTSStoppedFrame,
 )
-from whyb_shared.voice_session import EndReason, VoiceSession
+from whyb_shared.voice_session import EndReason, ReportedTurn, VoiceSession
 
 from voice_worker.ledger import CallLedger, Kind
 from voice_worker.letters import in_the_letters_of
@@ -119,6 +119,8 @@ class Conductor:
 
         self.end_reason: EndReason | None = None
         self.failed: ProviderPart | Literal[""] = ""
+        #: What of our own broke: an exception's class, or `setup_timeout` (`CallReport.broke`).
+        self.broke = ""
         #: Why each part first failed, as Pipecat classes it.
         self._why: dict[ProviderPart, str] = {}
         #: Whether a mailbox check is under way on this call, and what it found.
@@ -324,14 +326,32 @@ class Conductor:
         can still work, when that is not the failing service's alone to say: a voice with a
         stand-in behind it can."""
         if usable is None:
-            usable = bool(error.processor is None or error.processor.is_usable)
+            usable = self._can_speak_itself(error)
         kind = type(error.exception).__name__ if error.exception else ""
         category = error.category.value if error.category is not None else ""
         self._why.setdefault(part, category)
         logger.bind(part=part, usable=usable, error=kind, category=category).warning(
             "provider_failed"
         )
+        if part == "speaking" and usable and not self._can_speak_itself(error):
+            # The stand-in speaks from here on and the caller hears no failure, so this is all
+            # that says the agent's own voice is gone.
+            self._ledger.stand_in_why = self._ledger.stand_in_why or category or "unknown"
         self._spawn(self._after_failure(part, usable))
+
+    @staticmethod
+    def _can_speak_itself(error: ErrorFrame) -> bool:
+        return bool(error.processor is None or error.processor.is_usable)
+
+    @property
+    def began(self) -> bool:
+        """The pipeline ran: there has been a call to go on with."""
+        return self._ready is not None
+
+    def said(self, turns: Sequence[ReportedTurn]) -> bool:
+        """Was the agent heard in `turns`? Not when all there was of it is our own last line."""
+        last = self._last_line or ""
+        return any(turn.speaker == "agent" and not last.startswith(turn.text) for turn in turns)
 
     @property
     def failure_category(self) -> str:
@@ -649,6 +669,7 @@ class Conductor:
             except Exception as exc:
                 # A rule that breaks must not leave the line open with nobody behind it.
                 logger.opt(exception=exc).error("call_clock_failed")
+                self.broke = self.broke or type(exc).__name__[:80]
                 self.end_reason = self.end_reason or "provider_failed"
                 await self._close()
             await asyncio.sleep(TICK_S)

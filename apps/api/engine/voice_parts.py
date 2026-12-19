@@ -93,6 +93,13 @@ def _service_timings(reports: Sequence[CallReport]) -> list[ServiceTiming]:
     return merged
 
 
+def _any(said: Sequence[bool | None]) -> bool | None:
+    """True when a part says so; None while a part that could not say leaves it open."""
+    if any(said):
+        return True
+    return None if None in said else False
+
+
 def one_report(reports: Sequence[CallReport]) -> CallReport:
     """Reports of one call, each on the call's clock, as the one report of it. How the call ended
     is how its last part ended."""
@@ -126,6 +133,11 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
             "failed_provider": failed.failed_provider if failed else "",
             "failure_category": failed.failure_category if failed else "",
             "recorded": any(report.recorded for report in ordered),
+            "stand_in_why": next(
+                (report.stand_in_why for report in ordered if report.stand_in_why), ""
+            ),
+            "agent_spoke": _any([report.agent_spoke for report in ordered]),
+            "could_look_up": _any([report.could_look_up for report in ordered]),
             "service_timings": _service_timings(ordered),
             # Over the parts whose providers counted anything; each part is checked against its
             # own count when it reports (`worker/voice_service`), so the sum is for reading.

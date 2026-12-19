@@ -339,7 +339,8 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     ),
     "GET /v1/ops/pipecat-cloud": BoundedByConstruction(
         by="one agent, one secret set and at most 50 active sessions (`get_sessions` caps its "
-        "`limit` at 100 and the route asks 50); the response states the platform's full count."
+        "`limit` at 100 and the route asks 50) and 10 finished ones (`ENDED_SHOWN`); "
+        "the response states the platform's full count."
     ),
     "GET /v1/ops/pipecat-cloud/account": BoundedByConstruction(
         by="one organisation's regions, agents and secret sets, as Pipecat Cloud lists them: "
@@ -1747,6 +1748,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/calls/{call_id}": BoundedByConstruction(
         by="the turns of ONE call, and `agents.models.CALL_CAP_MAX_S` (3600) bounds how "
         "long a call may be."
+    ),
+    "GET /v1/calls/{call_id}/words-so-far": BoundedByConstruction(
+        by="the turns of ONE running call: `CallReport.turns` holds 2,000 at the most."
     ),
     "GET /v1/calls/{call_id}/transcript/raw": BoundedByConstruction(
         by="the turns of ONE call, bounded by `CALL_CAP_MAX_S` (3600) like the redacted twin."

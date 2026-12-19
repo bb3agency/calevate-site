@@ -67,6 +67,8 @@ SessionId = Annotated[str, Path(min_length=36, max_length=36, pattern=r"^[0-9a-f
 AGENT_PROFILE: Final = "agent-1x"
 #: SPEC `autoScaling.maxAgents`: "maximum 50, except in self-hosted regions".
 MAX_AGENTS: Final = 50
+#: Finished sessions the panel lists.
+ENDED_SHOWN: Final = 10
 
 #: The job `ops/secret_routes` also enqueues when the loop's secret is saved.
 PUSH_PIPECAT_CLOUD_SECRETS_JOB: Final = "push_pipecat_cloud_secrets"
@@ -157,6 +159,8 @@ class PipecatCloudOverviewOut(BaseModel):
     agent: PipecatCloudAgentOut | None = None
     active_total: int | None = None
     active: list[PipecatCloudSessionOut] = Field(default_factory=list)
+    #: The last sessions that are over, newest first: how each started and how it finished.
+    ended: list[PipecatCloudSessionOut] = Field(default_factory=list)
     secret_set: PipecatCloudSecretSetOut | None = None
     warm_cost: PipecatCloudWarmCostOut | None = None
 
@@ -333,12 +337,14 @@ async def pipecat_cloud_overview(session: GlobalSession, _: Operator) -> Pipecat
         # Not created yet: the panel offers to create it from a build.
         return out.model_copy(update={"connected": True, "secret_set": secret_set})
     active = await cloud.get_sessions(where.agent, status="active")
+    ended = await cloud.get_sessions(where.agent, status="ended", limit=ENDED_SHOWN)
     return out.model_copy(
         update={
             "connected": True,
             "agent": _agent_out(agent),
             "active_total": active.total,
             "active": [_session_out(s) for s in active.sessions],
+            "ended": [_session_out(s) for s in ended.sessions],
             "secret_set": secret_set,
             "warm_cost": await _warm_cost(session, agent.min_agents or 0),
         }

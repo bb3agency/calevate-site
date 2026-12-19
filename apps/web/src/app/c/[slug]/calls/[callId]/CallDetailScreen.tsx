@@ -42,6 +42,7 @@ import { CallHeader, CallTop } from "./CallHeader";
 import { CallMistakesCard } from "./CallMistakesCard";
 import { CallStepsCard, STEPS_TITLE } from "./CallStepsCard";
 import { CallTalkShare, TALK_TITLE } from "./CallTalkShare";
+import { CallEndingCard, ENDING_TITLE } from "./CallEndingCard";
 import { CallQualityCard, QUALITY_TITLE } from "./CallQualityCard";
 import { CallVerdict } from "./CallVerdict";
 import { CapturedDetails } from "./CapturedDetails";
@@ -53,6 +54,7 @@ import { INSIGHTS_TITLE, InsightsCard } from "./InsightsCard";
 import { KeyMomentsCard } from "./KeyMomentsCard";
 import { RecordingCard } from "./RecordingCard";
 import { TranscriptCard } from "./TranscriptCard";
+import { SO_FAR_TITLE, WordsSoFarCard } from "./WordsSoFarCard";
 import {
   DownloadRecordingButton,
   useRawTranscript,
@@ -503,6 +505,12 @@ export function CallDetailScreen({
         />
       )}
 
+      {isLive(detail) && viewAsRequested && (
+        <CardBoundary name={SO_FAR_TITLE}>
+          <WordsSoFarCard session={session} callId={callId} />
+        </CardBoundary>
+      )}
+
       {/* F-3 (founder, 5 Nov 2026): the facts stay still while only the conversation
           moves. From `page-lg` the conversation is its own scrolling panel, held in view
           (sticky) at the height of `<main>`, and the facts sit beside it in the page's
@@ -539,6 +547,11 @@ export function CallDetailScreen({
               />
             }
           />
+          {viewAsRequested && detail.ending && (
+            <CardBoundary name={ENDING_TITLE}>
+              <CallEndingCard ending={detail.ending} />
+            </CardBoundary>
+          )}
           <Sheet on={look}>
             <DisclosureNotice played={detail.disclosure_played} callId={detail.id} />
           </Sheet>

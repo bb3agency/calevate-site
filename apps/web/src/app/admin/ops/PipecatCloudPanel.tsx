@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { SearchField } from "@/components/arc/search-field";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   FIELD,
@@ -139,6 +140,7 @@ function Agent({ agent, data }: { agent: PipecatCloudAgent; data: PipecatCloudOv
       </dl>
       <Scaling agent={agent} />
       <ActiveSessions data={data} />
+      <EndedSessions data={data} />
     </div>
   );
 }
@@ -218,6 +220,33 @@ function ActiveSessions({ data }: { data: PipecatCloudOverview }) {
       ))}
     </ul>
   );
+}
+
+/** How the last calls started and finished: a cold start is the caller's wait. */
+function EndedSessions({ data }: { data: PipecatCloudOverview }) {
+  const ended = data.ended ?? [];
+  if (ended.length === 0) return null;
+  return (
+    <div>
+      <p className={FIELD_LABEL}>Last finished</p>
+      <ul className="mt-1 divide-y divide-line" aria-label="Finished sessions">
+        {ended.map((row) => (
+          <li key={row.session_id} className="py-2 text-meta">
+            <p className="text-ink">
+              {row.created_at ? formatIST(row.created_at) : "Time not known"} · {startWords(row)}
+              {row.completion_status ? ` · ${row.completion_status}` : ""}
+            </p>
+            <p className="font-mono text-ink-muted [overflow-wrap:anywhere]">{row.session_id}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function startWords(row: { cold_start: boolean | null; bot_start_seconds: number | null }): string {
+  const kind = row.cold_start === null ? "Start not known" : row.cold_start ? "Cold start" : "Warm start";
+  return row.bot_start_seconds === null ? kind : `${kind}, ${row.bot_start_seconds} s`;
 }
 
 function SessionDetail({ sessionId }: { sessionId: string }) {
@@ -381,7 +410,9 @@ function Account() {
 
 function Logs() {
   const [open, setOpen] = useState(false);
-  const logs = usePipecatCloudLogs(open);
+  const [typed, setTyped] = useState("");
+  const [find, setFind] = useState("");
+  const logs = usePipecatCloudLogs(open, find);
   if (!open) {
     return (
       <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen(true)}>
@@ -389,16 +420,37 @@ function Logs() {
       </button>
     );
   }
-  if (logs.error) return <ProblemNotice error={logs.error} onRetry={() => void logs.refetch()} />;
-  if (!logs.data) return <Skeleton rows={2} />;
   return (
-    <ul className="divide-y divide-line" aria-label="Pipecat Cloud log lines">
-      {logs.data.lines.map((line, index) => (
-        <li key={index} className="py-1 font-mono text-meta [overflow-wrap:anywhere]">
-          {line.at ? `${formatIST(line.at)} ` : ""}
-          {line.text_redacted}
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-3">
+      <SearchField
+        label="Find in the log"
+        placeholder="Call id or event, e.g. call_ended"
+        value={typed}
+        onValueChange={setTyped}
+        onSearch={(words) => setFind(searchable(words))}
+        className="max-w-xl"
+      />
+      {logs.error ? (
+        <ProblemNotice error={logs.error} onRetry={() => void logs.refetch()} />
+      ) : !logs.data ? (
+        <Skeleton rows={2} />
+      ) : logs.data.lines.length === 0 ? (
+        <p className="text-meta text-ink-muted">No lines found.</p>
+      ) : (
+        <ul className="divide-y divide-line" aria-label="Pipecat Cloud log lines">
+          {logs.data.lines.map((line, index) => (
+            <li key={index} className="py-1 font-mono text-meta [overflow-wrap:anywhere]">
+              {line.at ? `${formatIST(line.at)} ` : ""}
+              {line.text_redacted}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
+}
+
+/** One word of what the route takes: ids and event names, nothing a log line could not hold. */
+function searchable(words: string): string {
+  return words.replace(/[^A-Za-z0-9_.:-]/g, "").slice(0, 100);
 }

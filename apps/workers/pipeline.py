@@ -842,6 +842,12 @@ _ADOPT_UNCONFIRMED_DIAL_SQL: Final = (
 )
 
 
+def _left_unspoken_to(snapshot: ExecutionSnapshot) -> bool:
+    """The person hung up on our own loop before the agent had said a word."""
+    ending = snapshot.ending
+    return ending is not None and ending.how == "caller_hung_up" and ending.agent_spoke is False
+
+
 async def _upsert_call_row(
     tenant_id: UUID,
     agent_id: UUID,
@@ -944,7 +950,8 @@ async def _upsert_call_row(
                     # D-987: the platform's `hangup` `before_agent`, the caller leaving in
                     # the silence before the agent spoke; None until a billing block is read.
                     # A call no agent of ours ever took is a failed one, not a caller who left.
-                    "before_agent": snapshot.billing.carrier_only and snapshot.status != "failed"
+                    "before_agent": (snapshot.billing.carrier_only and snapshot.status != "failed")
+                    or _left_unspoken_to(snapshot)
                     if snapshot.billing is not None
                     else None,
                     "terminal": sorted(TERMINAL_STATUSES),
@@ -964,6 +971,11 @@ async def _upsert_call_row(
                 raise RuntimeError("call row vanished during upsert")
         resolved_id = UUID(str(row[0]))
         await keep_speech_stops(session, call_id=resolved_id, stops=snapshot.speech_stops)
+        if snapshot.ending is not None:
+            await session.execute(
+                text("UPDATE calls SET ending = CAST(:ending AS jsonb) WHERE id = :id"),
+                {"id": resolved_id, "ending": snapshot.ending.model_dump_json()},
+            )
         await _record_arm_the_engine_ran(
             session, tenant_id=tenant_id, call_id=resolved_id, engine_agent_ref=engine_agent_ref
         )
@@ -5465,7 +5477,10 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             turned_away = bool(inbound) and await _agent_was_stopped(
                 session, tenant_id=tenant_id, call_id=call_id, at=call_started_at
             )
-        client_s = Decimal(0) if turned_away else duration_s
+        # A call a provider or our own code ended before the agent spoke is ours to pay for
+        # (D-1144). What it cost us is recorded below like any other.
+        unserved = snapshot.ending is not None and snapshot.ending.unserved
+        client_s = Decimal(0) if turned_away or unserved else duration_s
         turns, agent_chars = await _agent_transcript(session, tenant_id=tenant_id, call_id=call_id)
         spoken_chars, spoken_source = spoken_characters(snapshot.tts_characters, agent_chars)
         meta = _json(
@@ -5477,6 +5492,7 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 # reads it through `trials.ON_TRIAL_ROW_SQL`.
                 TRIAL_COVERED_META_KEY: on_us,
                 **({"turned_away": True} if turned_away else {}),
+                **({"unserved": True} if unserved else {}),
                 # Which count the synthesis row and the fleet counters used (`spoken_characters`).
                 TTS_CHARACTERS_SOURCE_META_KEY: spoken_source,
                 # The engine's own count, null when it gave none: the speaking-rate board

@@ -158,11 +158,12 @@ class Call:
             hang_up=self._hang_up,
             leaving=lambda: api.leaving(session.engine_call_id, session.part),
         )
+        self._could_look_up = any(looks_something_up(tool.name) for tool in session.tools)
         self._watch = SpeechWatch(
             session.speech,
             language=session.speaking.language,
             given=session.system_prompt,
-            can_search=any(looks_something_up(tool.name) for tool in session.tools),
+            can_search=self._could_look_up,
         )
         self._watch.catch_up(self.ledger.conversation())
         self._guard: SpokenGuard | None = None
@@ -207,6 +208,7 @@ class Call:
             await runner.run()
         except Exception as exc:
             logger.opt(exception=exc).error("call_failed")
+            self.conductor.broke = self.conductor.broke or type(exc).__name__[:80]
             self.conductor.end_reason = self.conductor.end_reason or "provider_failed"
         finally:
             for task in tasks:
@@ -219,7 +221,13 @@ class Call:
             # or never set up, has not, and the caller would wait on a silent line through the
             # upload and the report, which may be retried for minutes.
             if self._websocket.application_state is not WebSocketState.DISCONNECTED:
+                await self._say_if_it_never_began()
                 await _close(self._websocket)
+
+    async def _say_if_it_never_began(self) -> None:
+        """Before the stream closes: the next one would fail alike."""
+        if self.conductor.broke and not self.conductor.began:
+            await self._api.cannot_begin(self._session.engine_call_id, self._session.part)
 
     def _build(self, tools: CallTools) -> PipelineWorker:
         session, cfg, ledger, conductor = self._session, self._cfg, self.ledger, self.conductor
@@ -407,6 +415,7 @@ class Call:
         @worker.event_handler("on_setup_timeout")
         async def stuck(_worker: Any) -> None:
             conductor.end_reason = conductor.end_reason or "provider_failed"
+            conductor.broke = conductor.broke or "setup_timeout"
 
         @worker.event_handler("on_idle_timeout")
         async def idle(_worker: Any) -> None:
@@ -510,6 +519,9 @@ class Call:
             answered_by=self.conductor.answered_by,
             keypad_entries=self._keypad.pressed if self._keypad is not None else 0,
             stand_in_why=self.ledger.stand_in_why,
+            broke=self.conductor.broke,
+            agent_spoke=self.conductor.said(turns),
+            could_look_up=self._could_look_up,
             speech_stops=self._watch.stops(),
             fillers=self.ledger.fillers(),
             second_answers_asked=self._guard.asked_again if self._guard is not None else 0,
