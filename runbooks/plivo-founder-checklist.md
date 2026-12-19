@@ -35,7 +35,13 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
 - [ ] **Prices** (per-minute rates panel and cost attestations):
   - the line minute, `carrier`: **₹0.376 a minute**, 30-second steps;
   - number rent, `carrier_number_month`: **₹200 a month**.
-- [ ] (0.12.0) **Currency of Plivo's price list for our account**: **INR** (Platform configuration).
+- [ ] **What Plivo's balance is counted in**: **US dollars**, and **Plivo's rupees for one dollar**:
+      **80** (Switch engine > our own call loop > Phone carrier). Reason: "API 12.5, console ₹1,000,
+      19 Dec 2026". Until both are saved our balance alarm is off.
+- [ ] **Currency of Plivo's price list for our account** (Platform configuration): compare our price
+      screen with Plivo's console first. The same figure is rupees; an eightieth is US dollars. This list
+      used to say INR; check it again if you set it.
+- [ ] **What Plivo's call charges are counted in**: only after the first real call (OPERATIONS E-14).
 - [ ] (0.12.0) **Plivo calls started per second**: **2** (Organization settings > Account limits shows the plan's
       figure; change ours if Plivo raises it).
 - [ ] **Simultaneous calls on our call loop**: the smaller of what Plivo allows (50 on Professional with
@@ -66,8 +72,9 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
 1. Is there any charge for audio streaming on an India-region Professional account? The console
    price list and their assistant say it is included; the Streams API has a per-stream
    `billed_amount` in USD.
-2. In what currency are `cash_credits`, a call's `total_amount`/`TotalCost` and the Pricing API's
-   figures on an India account?
+2. In what currency are a call's `total_amount`/`TotalCost`, a stream's `billed_amount`, a number's
+   `monthly_rental_rate` and the Pricing API's figures on an India account, and at what rupees per dollar?
+   (`cash_credits` is dollars at 80: our account, 19 Dec 2026.)
 3. Does a call's `total_amount` already include its audio stream's charge? (We add the two.)
 4. ~~Is India billing in 30-second or 60-second steps?~~ Answered by Plivo's account-limits page
    (mirrored 2 Dec 2026): "Calls in the India data region are billed at a 30-second pulse". The

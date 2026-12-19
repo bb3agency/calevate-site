@@ -19,7 +19,13 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
       already in. Check that it shows as installed; type nothing if so.
 - [ ] **6. Cartesia key**, only to sell Studio: `cartesia_api_key`. Check whether it shows as installed first.
 - [ ] **7. Prices**, as Plivo's Pricing tab showed on 19 Dec 2026: line minute `carrier` ₹0.376; number rent
-      `carrier_number_month` ₹200; price-list currency Rupees. Then the Clear minute, from Sarvam's own price page.
+      `carrier_number_month` ₹200. Then the Clear minute, from Sarvam's own price page. Leave **Currency of Plivo's
+      price list** unset until the price screen's figures are compared with Plivo's console: the same means
+      rupees, about eighty times smaller means dollars.
+- [ ] **7a. Right after the deploy: what Plivo counts in.** Platform configuration > Voice engine > Phone carrier:
+      **What Plivo's balance is counted in** = US dollars, and **Plivo's rupees for one dollar** = 80. Reason for both:
+      "Plivo's API said 12.5 where its console showed ₹1,000 on 19 Dec 2026". Until then the balance shows with no
+      currency and no low-balance alarm can ring.
 - [ ] **8. Send the loop its secret.** Ops > Pipecat Cloud: **Check the account**, then **Sync secret**.
 - [ ] **9. Deploy the call loop** (Claude): `voice-worker.md`, "Start it on Pipecat Cloud", step 5.
 - [ ] **10. On the server**, so a deploy never starts a second loop there, and git uses the new address:

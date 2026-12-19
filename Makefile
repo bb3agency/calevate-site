@@ -429,6 +429,9 @@ guardrails:  ## Executable governance (ENGINEERING-PRACTICES.md §2); grows per 
 	# each row saying what it verifies in place of a session, checked against the live
 	# app (D-173). Needs the app to boot, like check_openapi_fresh above it.
 	uv run python -m scripts.check_public_routes
+	# An amount read from another company names its currency where it is read (D-1138): Plivo's
+	# balance was taken for rupees and paged falsely. Decidable from source; no database.
+	uv run python -m scripts.check_vendor_amounts
 	# The OTHER thing a route table can be wrong about, and the one no permission check
 	# can see: a response whose LENGTH is decided by somebody's row count. Every
 	# list-shaped response either takes a `limit` the schema bounds, or is declared with

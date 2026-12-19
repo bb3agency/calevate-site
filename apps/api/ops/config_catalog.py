@@ -495,8 +495,40 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "carrier",
         "Currency of Plivo's price list for our account",
-        "Read it off Plivo's console. Until set, Plivo's prices are shown, not compared.",
+        "Until set, Plivo's prices and number rents are shown with no currency and not compared.",
         _OWN_LOOP,
+        details="This is what Plivo's API counts in, which can differ from its console. Compare "
+        "the figures on our price screen with the rupee prices in Plivo's console: the same "
+        "means rupees, about eighty times smaller means dollars.",
+    ),
+    "plivo_balance_currency": _m(
+        "voice-engine",
+        "carrier",
+        "What Plivo's balance is counted in",
+        "Until set, the balance is shown as stated and raises no alarm.",
+        _OWN_LOOP,
+        details="Plivo's API names no currency, and its console can show the same balance in "
+        "another. Compare the two: the same figure means rupees, a much smaller one in our "
+        "console means dollars. Give what you compared, and the day, as the reason.",
+    ),
+    "plivo_charge_currency": _m(
+        "voice-engine",
+        "carrier",
+        "What Plivo's call charges are counted in",
+        "Until set, Plivo's charges are kept but not compared.",
+        _OWN_LOOP,
+        details="Plivo's documents do not say. Compare one real call's charge with the same "
+        "call in Plivo's console or on its invoice. Give that call, and the day, as the reason.",
+    ),
+    "plivo_inr_per_usd": _m(
+        "voice-engine",
+        "carrier",
+        "Plivo's rupees for one dollar",
+        "Turns Plivo's dollar figures into the rupees its console shows.",
+        _OWN_LOOP,
+        details="Divide a rupee figure in Plivo's console by the same figure from its API: "
+        "₹1,000 against 12.5 is 80. It is Plivo's own rate and not the market's, and our costs "
+        "and prices never use it.",
     ),
     "plivo_price_drift_pct": _m(
         "voice-engine",
@@ -827,21 +859,19 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "carrier",
         "Tell us when the Plivo balance is low",
-        "The balance that raises an alarm, read every five minutes. 0 turns it off.",
+        "The rupees left that raise an alarm, read every five minutes. 0 turns it off.",
         _OWN_LOOP,
         details="Plivo cannot top up an Indian account by itself, so every call stops when the "
-        "balance runs out. The figure is compared as Plivo's API states it, which names no "
-        "currency; Plivo's console shows our India account's balance in rupees (read 11 Dec "
-        "2026). Plivo's own balance emails are a second line: set them in its console too.",
+        "balance runs out. No alarm is raised until What Plivo's balance is counted in is set. "
+        "Plivo's own balance emails are a second line: set them in its console too.",
     ),
     "plivo_balance_critical": _m(
         "voice-engine",
         "carrier",
         "Page us when the Plivo balance is nearly gone",
-        "Below this the alarm is mailed, not only shown. 0 turns it off.",
+        "Below these rupees the alarm is mailed, not only shown. 0 turns it off.",
         _OWN_LOOP,
-        details="Set it to the calls of a few hours, so there is time to add money in Plivo's "
-        "console. Same units as the low-balance figure.",
+        details="Set it to a few hours of calls, so there is time to add money in Plivo's console.",
     ),
     "carrier_charge_tolerance_pct": _m(
         "voice-engine",
@@ -2587,6 +2617,10 @@ ENTITY_SOURCES: Final[dict[str, str]] = {
 
 _PROVIDER_ONLY_LOCAL = "For development only; refused outside a local machine."
 
+_RUPEES_OR_DOLLARS: Final = ControlHint(
+    options=(OptionLabel("INR", "Rupees"), OptionLabel("USD", "US dollars"))
+)
+
 CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     # ---- choices among things that exist elsewhere ----------------------------------
     "trial_caller_number": ControlHint(kind="entity_picker", source="trial_numbers"),
@@ -2820,8 +2854,11 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "bolna_max_concurrent_calls": ControlHint(unit="calls at once"),
     "bolna_low_wallet_usd": ControlHint(unit="dollars"),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),
-    "plivo_balance_warning": ControlHint(help="In the units Plivo states its balance in."),
-    "plivo_balance_critical": ControlHint(help="In the units Plivo states its balance in."),
+    "plivo_balance_currency": _RUPEES_OR_DOLLARS,
+    "plivo_charge_currency": _RUPEES_OR_DOLLARS,
+    "plivo_inr_per_usd": ControlHint(unit="rupees per dollar"),
+    "plivo_balance_warning": ControlHint(unit="rupees"),
+    "plivo_balance_critical": ControlHint(unit="rupees"),
     "carrier_charge_tolerance_pct": ControlHint(unit="percent"),
     "provider_count_tolerance_pct": ControlHint(unit="percent"),
     "own_loop_places_per_business_pct": ControlHint(unit="percent"),
@@ -2831,9 +2868,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "own_loop_ring_seconds": ControlHint(kind="duration", unit="seconds", help="15 to 60."),
     "plivo_calls_per_second": ControlHint(unit="calls a second", help="1 to 100."),
     "plivo_lookup_keep_days": ControlHint(unit="days", help="7 to 730."),
-    "plivo_price_list_currency": ControlHint(
-        options=(OptionLabel("INR", "Rupees"), OptionLabel("USD", "US dollars"))
-    ),
+    "plivo_price_list_currency": _RUPEES_OR_DOLLARS,
     "plivo_price_drift_pct": ControlHint(unit="percent", help="1 to 100."),
     "hand_over_ring_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 60."),
     "warm_hand_over_accept_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 90."),

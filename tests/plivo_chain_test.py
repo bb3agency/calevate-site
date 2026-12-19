@@ -793,6 +793,28 @@ async def test_a_double_press_and_a_lost_answer_buy_one_number(
     assert kept.monthly_rental_usd is None
 
 
+@pytest.mark.parametrize(
+    ("confirmed", "kept_rent"), [(None, None), ("INR", None), ("USD", Decimal("2.4"))]
+)
+async def test_plivos_rent_is_kept_as_dollars_only_once_confirmed_and_the_client_pays_our_price(
+    phones: Phones,
+    store: dict[str, bytes],
+    monkeypatch: pytest.MonkeyPatch,
+    confirmed: str | None,
+    kept_rent: Decimal | None,
+) -> None:
+    """Plivo says 2.40 and names no unit for our account (D-1138)."""
+    monkeypatch.setattr(get_settings(), "plivo_price_list_currency", confirmed)
+    price = await attested_price()
+    tenant_id = await _ready(phones, store)
+    before = await balance_of(tenant_id)
+    bought = await _buy(tenant_id, phones.on_sale("BENGALURU"))
+    assert bought.client_inr_per_month == price
+    assert await balance_of(tenant_id) == before - price
+    (kept,) = await _numbers(tenant_id)
+    assert (kept.monthly_rental_usd, kept.client_inr_per_month) == (kept_rent, price)
+
+
 @pytest.mark.parametrize("how", ["refused", "gone", "pending"])
 async def test_a_purchase_the_phone_company_does_not_complete_charges_nothing(
     phones: Phones, store: dict[str, bytes], how: str

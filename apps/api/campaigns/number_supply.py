@@ -150,9 +150,10 @@ async def buy_number(
     with no rental on file is a number the monthly meter will silently skip for ever, which
     is precisely the leak this whole decision had to close.
 
-    `rent_in_dollars` is False when the account states its rents in another currency: the quote
-    then says only that the number has a price, and is not kept in the dollar column. Such an
-    account's rent is metered at the operator-attested figure (`_meter_purchase_month`).
+    `rent_in_dollars` is False when the account states its rents in another currency, or in one
+    nobody has confirmed (`engine/carriers.rent_currency`): the quote then says only that the
+    number has a price, and is not kept in the dollar column. Such an account's rent is metered
+    at the operator-attested figure (`_meter_purchase_month`).
 
     `application_ref` is this client's own accepted application: the number is rented in its name
     (`campaigns/new_number_papers.application_for`).

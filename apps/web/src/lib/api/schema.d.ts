@@ -23084,17 +23084,17 @@ export interface components {
             configured: boolean;
             /** Critical */
             critical: number;
-            /** Currency */
-            currency: string | null;
             /** Failures */
             failures: number;
             /** Read At */
             read_at: string | null;
+            /** Shown */
+            shown: string | null;
             /**
              * Standing
              * @enum {string}
              */
-            standing: "unread" | "ok" | "low" | "critical";
+            standing: "unread" | "unconfirmed" | "ok" | "low" | "critical";
             /** Tried At */
             tried_at: string | null;
             /** Warning */

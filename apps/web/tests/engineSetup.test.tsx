@@ -124,24 +124,44 @@ describe("the engine set-up page", () => {
     expect(engineGoneConfirmation("bolna")).toBe("engine_is_gone:bolna");
   });
 
-  it("shows the Plivo balance as Plivo states it, with when it was read", async () => {
+  it("shows the Plivo balance in rupees beside Plivo's own figure", async () => {
     await open({
       "/v1/ops/engine-switch": NOT_READY,
       [`${BASE}/voices`]: SETUP_VOICES,
       [`${BASE}/agents`]: { agents: [] },
       [`${BASE}/carrier-balance`]: {
         ...CARRIER_BALANCE,
-        balance: "412.50000",
+        balance: "5.15000",
+        shown: "₹412 (5.15 credits)",
         standing: "critical",
         failures: 2,
         tried_at: "2026-12-11T05:00:00Z",
       },
     });
     const group = await screen.findByRole("group", { name: "Plivo balance" });
-    expect(within(group).getByText("412.50000")).toBeTruthy();
+    expect(within(group).getByText("₹412 (5.15 credits)")).toBeTruthy();
     expect(within(group).getByText("Nearly gone")).toBeTruthy();
     expect(within(group).getByText(/last 2 readings failed/)).toBeTruthy();
-    expect(within(group).getByText(/console shows\s+this account/)).toBeTruthy();
+    expect(within(group).getByText("Alarms below ₹2,000 and ₹500.")).toBeTruthy();
+  });
+
+  it("says a balance in an unconfirmed unit is not watched, and what to do", async () => {
+    await open({
+      "/v1/ops/engine-switch": NOT_READY,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      [`${BASE}/carrier-balance`]: {
+        ...CARRIER_BALANCE,
+        balance: "12.5",
+        shown: "12.5 (unit not confirmed)",
+        standing: "unconfirmed",
+      },
+    });
+    const group = await screen.findByRole("group", { name: "Plivo balance" });
+    expect(within(group).getByText("12.5 (unit not confirmed)")).toBeTruthy();
+    expect(within(group).getByText("Not watched")).toBeTruthy();
+    expect(within(group).getByText(/Compare it with the balance in Plivo's console/)).toBeTruthy();
+    expect(within(group).queryByText(/₹/)).toBeNull();
   });
 
   it("says the balance is not read until the carrier keys are saved", async () => {
@@ -153,6 +173,7 @@ describe("the engine set-up page", () => {
         ...CARRIER_BALANCE,
         configured: false,
         balance: null,
+        shown: null,
         read_at: null,
         standing: "unread",
       },

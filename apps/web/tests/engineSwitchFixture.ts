@@ -35,6 +35,9 @@ export const ENGINE_SWITCH: EngineSwitch = {
           settings: [
             "carrier",
             "plivo_auth_id",
+            "plivo_balance_currency",
+            "plivo_charge_currency",
+            "plivo_inr_per_usd",
             "plivo_balance_warning",
             "plivo_balance_critical",
             "carrier_charge_tolerance_pct",
@@ -162,8 +165,8 @@ export const SWITCH_NUMBERS: ClientsToMove = { clients: 2, without: 1 };
 /** `GET /v1/ops/engine-setup/pipecat/carrier-balance`: a reading above both alarms. */
 export const CARRIER_BALANCE = {
   configured: true,
-  balance: "2500.00000",
-  currency: null,
+  balance: "31.25000",
+  shown: "₹2,500 (31.25 credits)",
   account_type: "standard",
   billing_mode: "prepaid",
   read_at: "2026-12-11T04:55:00Z",

@@ -55,6 +55,7 @@ from apps.api.billing import service as billing
 from apps.api.billing import terms as billing_terms
 from apps.api.billing.attribution import month_trial_cost_inr, paid_margin
 from apps.api.billing.cap_routes import MAX_CLIENT_CAP_MIN, MAX_CLIENT_CAP_SPEND_INR
+from apps.api.billing.display import fixed_point
 from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.own_model_prompt import PromptBasis, floor_prompt_basis, tokens_of
 from apps.api.billing.plans import IST, ist_billing_month, ist_month_window, parse_billing_month
@@ -3198,7 +3199,7 @@ def _plan_out(
 def _amount(value: Decimal | None) -> str | None:
     """A rupee amount as its exact digits, or absent. Never a float, never a zero
     standing in for "unset" (hard rule 7, and `MarginOut` makes the same call)."""
-    return None if value is None else str(value)
+    return None if value is None else fixed_point(value)
 
 
 @router.get(

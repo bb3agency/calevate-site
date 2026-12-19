@@ -16349,17 +16349,6 @@
             "title": "Critical",
             "type": "integer"
           },
-          "currency": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency"
-          },
           "failures": {
             "title": "Failures",
             "type": "integer"
@@ -16376,9 +16365,21 @@
             ],
             "title": "Read At"
           },
+          "shown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shown"
+          },
           "standing": {
             "enum": [
               "unread",
+              "unconfirmed",
               "ok",
               "low",
               "critical"
@@ -16406,7 +16407,7 @@
         "required": [
           "configured",
           "balance",
-          "currency",
+          "shown",
           "account_type",
           "billing_mode",
           "read_at",

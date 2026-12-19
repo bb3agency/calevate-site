@@ -494,6 +494,12 @@ jobs:
         # against the module that serves it.
         run: uv run python -m scripts.check_public_routes
 
+      - name: "Guardrail: a vendor's amount names its currency where it is read (D-1138)"
+        if: ${{ !cancelled() }}
+        # Plivo's balance was read as rupees while its API counts dollars, and an operator
+        # was paged for it. Decidable from source; no database and no credential.
+        run: uv run python -m scripts.check_vendor_amounts
+
       - name: "Guardrail: no response grows with a caller's row count (D-302)"
         if: ${{ !cancelled() }}
         # Every list-shaped response either takes a `limit` the schema bounds, or is

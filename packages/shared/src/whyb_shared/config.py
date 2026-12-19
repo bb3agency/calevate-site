@@ -544,17 +544,23 @@ class Settings(BaseSettings):
     plivo_lookup_on: bool = False
     #: Days a looked-up line type is kept, so a number on several lists is paid for once.
     plivo_lookup_keep_days: int = Field(default=180, ge=7, le=730)
-    #: The currency Plivo's published price list is in for our account, read off its console,
-    #: or None while nobody has read it. The answer itself names none.
+    #: What Plivo's API counts our balance, a call's charge and its price list in, each confirmed
+    #: by an operator against Plivo's console or an invoice; None while nobody has, and then the
+    #: figure is shown as stated and never judged (`apps/api/engine/plivo_units`). Three, because
+    #: one being dollars proves nothing about the others.
+    plivo_balance_currency: Literal["INR", "USD"] | None = None
+    plivo_charge_currency: Literal["INR", "USD"] | None = None
     plivo_price_list_currency: Literal["INR", "USD"] | None = None
+    #: The rupees Plivo itself counts for one dollar, for its dollar figures only: our own costs
+    #: never convert at it. None until an operator has worked it out from Plivo's console.
+    plivo_inr_per_usd: Decimal | None = Field(default=None, gt=1, le=1000)
     #: How far Plivo's published India rate or rent may sit from what an operator attested, in
     #: percent of the attested figure, before the daily check alarms.
     plivo_price_drift_pct: int = Field(default=10, ge=1, le=100)
-    #: Plivo's balance (`cash_credits`) under which an operator is told, and paged, read every
-    #: five minutes (`workers/carrier_balance`); 0 never tells. An India account cannot top
-    #: itself up and every call stops at nothing. In the figure's own units: Plivo documents
-    #: USD while India accounts pay in INR only. The defaults are rupees: the warning is one
-    #: smallest card top-up (₹2,000), the critical figure a quarter of it.
+    #: The rupees of Plivo balance under which an operator is told, and paged, read every five
+    #: minutes (`workers/carrier_balance`); 0 never tells. An India account cannot top itself up
+    #: and every call stops at nothing. The warning is one smallest card top-up (₹2,000), the
+    #: critical figure a quarter of it.
     plivo_balance_warning: int = Field(default=2000, ge=0, le=10_000_000)
     plivo_balance_critical: int = Field(default=500, ge=0, le=10_000_000)
     #: How far, in percent, Plivo's own charges for a day may sit from what our attested line

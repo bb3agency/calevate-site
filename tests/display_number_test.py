@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from apps.api.billing.display import display_decimal, display_inr
+from apps.api.billing.display import display_decimal, display_inr, exact_inr, fixed_point
 
 
 @pytest.mark.parametrize(
@@ -36,3 +36,24 @@ def test_display_decimal_rounds_half_up_not_half_even() -> None:
     assert display_decimal(Decimal("0.25")) == "0.3"
     assert display_decimal(Decimal("3.25")) == "3.3"
     assert display_decimal(Decimal("12.0")) == "12"
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [("2E+2", "200"), ("1E+3", "1000"), ("0E-8", "0.00000000"), ("0.376000", "0.376000")],
+)
+def test_a_figure_on_the_wire_is_never_an_exponent(value: str, shown: str) -> None:
+    assert fixed_point(Decimal(value)) == shown
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [
+        ("1999.99", "₹1,999.99"),
+        ("1000.000", "₹1,000"),
+        ("100000.5", "₹1,00,000.50"),
+        ("-12.345", "-₹12.35"),
+    ],
+)
+def test_an_operators_rupees_are_shown_to_the_paisa(value: str, shown: str) -> None:
+    assert exact_inr(Decimal(value)) == shown

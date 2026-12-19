@@ -66,8 +66,10 @@ from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
+from apps.api.core.vendor_money import Currency
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_on, get_engine, known_engine
+from apps.api.engine.carriers import rent_currency
 from apps.api.engine.hosted_platform import engine_platform_label
 from apps.api.engine.number_shapes import digits
 
@@ -149,7 +151,7 @@ class NumberAccountOut(BaseModel):
     #: Why an incoming call would reach nobody yet; null: it would be answered.
     answering_blocked: str | None
     #: The currency its rents are in, whatever their field is called; null: not known.
-    rent_currency: number_accounts.RentCurrency | None = None
+    rent_currency: Currency | None = None
 
 
 class HeldNumberOut(BaseModel):
@@ -268,7 +270,7 @@ class TenantNumberCostOut(BaseModel):
     agent_name: str | None
     monthly_rental_usd: str | None
     #: The currency that rent is in, whatever its field is called; null: not known.
-    rent_currency: number_accounts.RentCurrency | None = None
+    rent_currency: Currency | None = None
     released: bool
     #: Who holds it, as an operator knows them; null for a client's own connection.
     held_by: str | None = None
@@ -807,7 +809,7 @@ async def tenant_numbers(
             agent_id=row[7],
             agent_name=row[8],
             monthly_rental_usd=str(row[9]) if row[9] is not None else None,
-            rent_currency=number_accounts.rent_currency(engine_holding(row[4])),
+            rent_currency=rent_currency(engine_holding(row[4])),
             released=row[10],
             held_by=_holder_label(row[4]),
             usable_now=_usable_now(row[4]),

@@ -407,6 +407,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_calls_per_second": AppliesRule(LIVE),
     # Read by each balance reading and each day's charge check (`workers/carrier_balance`,
     # `workers/carrier_charges`) and by the set-up page.
+    "plivo_balance_currency": AppliesRule(LIVE),
+    "plivo_charge_currency": AppliesRule(LIVE),
+    "plivo_inr_per_usd": AppliesRule(LIVE),
     "plivo_balance_warning": AppliesRule(LIVE),
     "plivo_balance_critical": AppliesRule(LIVE),
     "carrier_charge_tolerance_pct": AppliesRule(LIVE),

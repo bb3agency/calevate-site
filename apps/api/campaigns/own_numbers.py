@@ -26,10 +26,10 @@ is this client's only when this purchase asked for it (`buy_sent_at`), and on Pl
 is in the client's own sub-account too.
 
 OUR COST is the monthly price in the account's search, read again at purchase, never taken from
-the browser. Plivo states it in our account's currency, rupees (`number_accounts.rent_currency`),
-so it is not kept in the dollar column; that number's rent is metered at the figure an operator
-attests. What the CLIENT pays is the operator-attested rupee price (`number_pricing`), never
-either.
+the browser. What Plivo's figure is in is not stated (`carriers.rent_currency`), so it is kept in
+the dollar column only once an operator confirmed dollars; that number's rent is metered at the
+figure an operator attests. What the CLIENT pays is the operator-attested rupee price
+(`number_pricing`), never either.
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ from apps.api.engine.carrier_refusals import (
     NUMBER_TIED_TO_ACCOUNT,
     PAPERS_OTHER_ACCOUNT,
 )
-from apps.api.engine.carriers import on_our_plivo
+from apps.api.engine.carriers import on_our_plivo, rent_currency
 from apps.api.engine.number_papers import papers_account
 from apps.api.engine.number_shapes import (
     AvailableCity,
@@ -393,7 +393,7 @@ async def buy_for_client(
                     purpose=None,
                     direction=direction,
                     application_ref=application.ref,
-                    rent_in_dollars=number_accounts.rent_currency(on) == "USD",
+                    rent_in_dollars=rent_currency(on) == "USD",
                 )
                 # Before the price, so a number standing in for one on another platform is
                 # charged one rent (`billing/number_rental.covered_by_old_number`).

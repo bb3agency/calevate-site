@@ -8,9 +8,9 @@ ends with none open.
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import AsyncIterator, Iterator
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -194,15 +194,14 @@ async def test_a_saved_key_closes_its_problem_on_the_healers_tick(loop_service: 
     with configured(FakeCarrier(), engine="pipecat", plivo_auth_token=None):
         await _tick()
         [held] = (await _open()).values()
-    async with untenanted_session() as session:
-        assert await incidents.retry_now(session, held.id)
-    await healer._advance_due(Counter())
+    await healer._STEPS[OWN_CALL_SERVICE](held)
     assert await _open() == {}
 
 
 async def test_the_healers_own_tick_leaves_these_to_their_job(loop_service: Service) -> None:
-    loop_service.balance = "1"
+    await _alarm("carrier_lines_busy")
     await _tick()
+    assert await _open() != {}
     async with untenanted_session() as session:
         due = await incidents.claim_due(session, limit=500)
     assert OWN_CALL_SERVICE not in {i.playbook for i in due}
@@ -341,9 +340,19 @@ async def test_a_failing_company_is_asked_whether_it_takes_our_key(loop_service:
 async def test_a_low_balance_waits_for_money_and_full_lines_for_nobody(
     loop_service: Service,
 ) -> None:
-    cfg = {"plivo_balance_warning": 2000, "plivo_balance_critical": 500}
+    cfg = {
+        "plivo_balance_warning": 2000,
+        "plivo_balance_critical": 500,
+        "plivo_balance_currency": "USD",
+    }
     with configured(FakeCarrier(), engine="pipecat", **cfg):
-        loop_service.balance = "1500"
+        # A figure nobody can turn into rupees yet is neither low nor enough.
+        loop_service.balance = "1"
+        await _tick()
+        assert await _open() == {}
+    cfg["plivo_inr_per_usd"] = Decimal(80)
+    with configured(FakeCarrier(), engine="pipecat", **cfg):
+        loop_service.balance = "18.75"
         await _alarm("carrier_lines_busy")
         await _tick()
         found = await _open()
@@ -356,7 +365,7 @@ async def test_a_low_balance_waits_for_money_and_full_lines_for_nobody(
             "Clears by itself; nothing for you to do.",
             None,
         )
-        loop_service.balance = "100"
+        loop_service.balance = "1.25"
         await _quiet("carrier_lines_busy")
         await _tick()
         assert set(await _open()) == {"carrier_balance_critical"}

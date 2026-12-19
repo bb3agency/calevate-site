@@ -56,6 +56,7 @@ from whyb_shared.engine import DOCUMENT_OCR_MODEL
 from apps.api.agents.voice_offer import cartesia_credential_installed, default_tts_price_is_billable
 from apps.api.agents.voices import VoiceProvider, tts_models_for_provider
 from apps.api.billing import rates
+from apps.api.billing.display import fixed_point
 from apps.api.billing.plans import parse_billing_month
 from apps.api.billing.rates import voice_tier_label
 from apps.api.billing.service import current_billing_month
@@ -209,6 +210,10 @@ def attest_confirmation(model: str) -> str:
     header captured for pricing gpt-4o-mini cannot be replayed to reprice gpt-5.6-luna.
     """
     return f"attest_model_price:{model}"
+
+
+def _wire(value: Decimal | None) -> str | None:
+    return None if value is None else fixed_point(value)
 
 
 def _money(
@@ -717,7 +722,7 @@ def _plan_fee_row(attested: TtsPlanFeeAttestation) -> TtsPlanFeeOut:
         provider=attested.provider,
         tier_label=voice_tier_label(cast("VoiceProvider", attested.provider)),
         month=attested.month,
-        plan_inr=str(attested.plan_inr),
+        plan_inr=fixed_point(attested.plan_inr),
         effective_from=attested.effective_from.isoformat(),
         attested_at=attested.attested_at.isoformat(),
         attested_by=attested.attested_by,
@@ -766,13 +771,9 @@ def _row(
         withheld_reason=_withheld_line(offer, uses),
         used_by=uses,
         off_call_only=offer.off_call_only,
-        input_usd_per_mtok=str(attested.input_usd_per_mtok) if attested else None,
-        output_usd_per_mtok=str(attested.output_usd_per_mtok) if attested else None,
-        cached_input_usd_per_mtok=(
-            str(attested.cached_input_usd_per_mtok)
-            if attested and attested.cached_input_usd_per_mtok is not None
-            else None
-        ),
+        input_usd_per_mtok=fixed_point(attested.input_usd_per_mtok) if attested else None,
+        output_usd_per_mtok=_wire(attested.output_usd_per_mtok if attested else None),
+        cached_input_usd_per_mtok=_wire(attested.cached_input_usd_per_mtok if attested else None),
         effective_from=attested.effective_from.isoformat() if attested else None,
         attested_at=attested.attested_at.isoformat() if attested else None,
         attested_by=attested.attested_by if attested else None,
@@ -799,7 +800,7 @@ def _embedding_row(
         # this route (`attest_embedding_price` writes NULL), and there is no field here to
         # put it in even if a row somehow carried one — which is the property that stops a
         # chat model's output price ever being rendered as an encoder's.
-        input_usd_per_mtok=str(attested.input_usd_per_mtok) if attested else None,
+        input_usd_per_mtok=fixed_point(attested.input_usd_per_mtok) if attested else None,
         effective_from=attested.effective_from.isoformat() if attested else None,
         attested_at=attested.attested_at.isoformat() if attested else None,
         attested_by=attested.attested_by if attested else None,
@@ -892,7 +893,7 @@ def _tts_row(
         billable_without_attestation_reason=(
             None if needs else BILLABLE_WITHOUT_ATTESTATION_REASON
         ),
-        inr_per_1k_chars=str(attested.inr_per_1k_chars) if attested else None,
+        inr_per_1k_chars=fixed_point(attested.inr_per_1k_chars) if attested else None,
         effective_from=attested.effective_from.isoformat() if attested else None,
         attested_at=attested.attested_at.isoformat() if attested else None,
         attested_by=attested.attested_by if attested else None,
@@ -1035,13 +1036,9 @@ async def attest_model_price(
         # the operator's stated evidence. No secret, no PII.
         summary={
             "model": model,
-            "input_usd_per_mtok": str(attested.input_usd_per_mtok),
-            "output_usd_per_mtok": str(attested.output_usd_per_mtok),
-            "cached_input_usd_per_mtok": (
-                None
-                if attested.cached_input_usd_per_mtok is None
-                else str(attested.cached_input_usd_per_mtok)
-            ),
+            "input_usd_per_mtok": fixed_point(attested.input_usd_per_mtok),
+            "output_usd_per_mtok": _wire(attested.output_usd_per_mtok),
+            "cached_input_usd_per_mtok": _wire(attested.cached_input_usd_per_mtok),
             "effective_from": attested.effective_from.isoformat(),
             "source_note": attested.source_note,
         },
@@ -1135,7 +1132,7 @@ async def attest_embedding_model_price(
         # — an audit row carrying `null` there would read as "they left it blank".
         summary={
             "model": model,
-            "input_usd_per_mtok": str(attested.input_usd_per_mtok),
+            "input_usd_per_mtok": fixed_point(attested.input_usd_per_mtok),
             "effective_from": attested.effective_from.isoformat(),
             "source_note": attested.source_note,
         },
@@ -1232,7 +1229,7 @@ async def attest_voice_price(
         # operator's stated evidence. No secret, no PII.
         summary={
             "provider": provider,
-            "inr_per_1k_chars": str(attested.inr_per_1k_chars),
+            "inr_per_1k_chars": fixed_point(attested.inr_per_1k_chars),
             "effective_from": attested.effective_from.isoformat(),
             "source_note": attested.source_note,
         },
@@ -1386,7 +1383,7 @@ async def attest_voice_plan_fee(
         summary={
             "provider": provider,
             "month": attested.month,
-            "plan_inr": str(attested.plan_inr),
+            "plan_inr": fixed_point(attested.plan_inr),
             "effective_from": attested.effective_from.isoformat(),
             "source_note": attested.source_note,
         },
@@ -1471,13 +1468,13 @@ def _inr_llm_row(model: str, attested: rates.InrLlmPriceAttestation | None) -> I
     return InrLlmPriceOut(
         model=model,
         billable=attested is not None,
-        in_inr_per_mtok=str(attested.in_inr_per_mtok) if attested else None,
+        in_inr_per_mtok=fixed_point(attested.in_inr_per_mtok) if attested else None,
         cached_in_inr_per_mtok=(
-            str(attested.cached_in_inr_per_mtok)
+            fixed_point(attested.cached_in_inr_per_mtok)
             if attested and attested.cached_in_inr_per_mtok is not None
             else None
         ),
-        out_inr_per_mtok=str(attested.out_inr_per_mtok) if attested else None,
+        out_inr_per_mtok=fixed_point(attested.out_inr_per_mtok) if attested else None,
         source_note=attested.source if attested else None,
         reference_in_inr_per_mtok=str(reference["in"]),
         reference_cached_in_inr_per_mtok=str(reference["cached_in"]),
@@ -1572,9 +1569,9 @@ async def attest_inr_llm(
         ip=client_request_ip(request),
         summary={
             "model": model,
-            "in_inr_per_mtok": str(in_rate),
-            "cached_in_inr_per_mtok": str(cached_rate) if cached_rate is not None else None,
-            "out_inr_per_mtok": str(out_rate),
+            "in_inr_per_mtok": fixed_point(in_rate),
+            "cached_in_inr_per_mtok": fixed_point(cached_rate) if cached_rate is not None else None,
+            "out_inr_per_mtok": fixed_point(out_rate),
             "source_note": attested.source,
         },
     )

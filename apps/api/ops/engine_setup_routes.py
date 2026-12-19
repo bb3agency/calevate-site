@@ -155,8 +155,8 @@ class CarrierBalanceOut(_Out):
     configured: bool
     #: The last figure read, exactly as Plivo stated it; null until one was.
     balance: str | None
-    #: Only where Plivo's answer named one. Its documents say USD; India accounts pay in INR.
-    currency: str | None
+    #: "₹1,000 (12.5 credits)", or the bare figure saying its unit is not confirmed.
+    shown: str | None
     account_type: str | None
     billing_mode: str | None
     read_at: datetime | None
@@ -640,7 +640,7 @@ async def carrier_balance(_: Operator, engine: EngineId) -> CarrierBalanceOut:
     return CarrierBalanceOut(
         configured=carrier("plivo").ready(),
         balance=held.balance,
-        currency=held.currency,
+        shown=held.shown(),
         account_type=held.account_type,
         billing_mode=held.billing_mode,
         read_at=_instant(held.read_at),

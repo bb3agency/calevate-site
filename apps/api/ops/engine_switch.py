@@ -176,6 +176,9 @@ _CARRIER_STEP: Final[dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
         (
             "carrier",
             "plivo_auth_id",
+            "plivo_balance_currency",
+            "plivo_charge_currency",
+            "plivo_inr_per_usd",
             "plivo_balance_warning",
             "plivo_balance_critical",
             "carrier_charge_tolerance_pct",
