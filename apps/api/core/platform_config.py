@@ -382,6 +382,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_unfinished_wait_ms": AppliesRule(LIVE),
     "own_loop_number_wait_ms": AppliesRule(LIVE),
     "own_loop_noise_wait_ms": AppliesRule(LIVE),
+    "own_loop_ask_after_quiet_ms": AppliesRule(LIVE),
+    # Read as each call opens, and as an agent is saved.
+    "own_loop_opening_ahead": AppliesRule(LIVE),
     "own_loop_speech_threshold_percent": AppliesRule(LIVE),
     "own_loop_min_speech_ms": AppliesRule(LIVE),
     "own_loop_voicemail_hold_opening": AppliesRule(LIVE),

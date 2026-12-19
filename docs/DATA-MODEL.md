@@ -439,7 +439,11 @@ lead_call_holds(id, tenant_id, lead_id FK leads CASCADE, agent_id, source,
   -- FORCEd RLS.
 pipecat_agents(id, tenant_id → organizations RESTRICT, agent_id, holder TEXT DEFAULT '',
   engine_agent_ref TEXT UNIQUE, name, resolved_config JSONB, tools JSONB DEFAULT '[]',
-  script_override JSONB NULL, created_at, updated_at)
+  script_override JSONB NULL, opening_sound BYTEA NULL, opening_sound_key TEXT NULL,
+  created_at, updated_at)
+  -- `opening_sound` is the opening as phone-line sound, made when the agent is saved, and
+  -- `opening_sound_key` the digest of the exact words and voice it was made of (D-1145, migration
+  -- e7b3c9d5a164); both NULL while the opening is spoken live.
   -- What `ENGINE=pipecat`, our own call loop, holds for an agent (D-1097, migration
   -- f7b1d9c3a5e8): the whole `AgentConfig`, its dump-excluded fields included, and no secret.
   -- One row per holder (the agent, a line, a campaign, a test copy or an experiment arm);

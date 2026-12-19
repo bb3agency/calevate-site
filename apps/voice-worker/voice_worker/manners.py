@@ -32,8 +32,9 @@ from whyb_shared.opening_notices import says_recorded
 from whyb_shared.voice_session import EndReason, ReportedTurn, VoiceSession
 
 from voice_worker.ledger import CallLedger, Kind
-from voice_worker.letters import in_the_letters_of
+from voice_worker.letters import in_the_letters_of, language_of
 from voice_worker.lines import LineKey, line_for
+from voice_worker.opening import made_ahead
 from voice_worker.providers import LastWords, Line
 from voice_worker.settings import SAMPLE_RATE
 from voice_worker.wording import wording_of
@@ -118,6 +119,15 @@ def _asks(line: str) -> bool:
     )
 
 
+def _as_speech(key: str, sound: bytes) -> tuple[Frame, ...]:
+    """`sound` as the frames a voice would have sent."""
+    return (
+        TTSStartedFrame(context_id=key),
+        TTSAudioRawFrame(sound, SAMPLE_RATE, 1, context_id=key),
+        TTSStoppedFrame(context_id=key),
+    )
+
+
 class Conductor:
     """The state of one conversation and the decisions made on it.
 
@@ -148,6 +158,9 @@ class Conductor:
         self._voice: _Queue | None = None
         self._model: _Model | None = None
         self._speaker: _Queue | None = None
+        self._player: _Queue | None = None
+        #: The opening was played from the sound that came with the session.
+        self.opening_made_ahead = False
 
         self.end_reason: EndReason | None = None
         self.failed: ProviderPart | Literal[""] = ""
@@ -225,16 +238,32 @@ class Conductor:
         self._last_line_over_http = False
         self._hung_up = False
 
-    def connect(self, *, voice: _Queue, model: _Model, speaker: _Queue) -> None:
+    def connect(
+        self, *, voice: _Queue, model: _Model, speaker: _Queue, player: _Queue | None = None
+    ) -> None:
         """The stages it speaks through. `speaker` is the carrier's end of the pipeline, for
-        sound the voice did not make."""
+        sound the voice did not make; `player` the same for the opening, which on a call being
+        checked for a mailbox goes through the gate that holds the voice."""
         self._voice, self._model, self._speaker = voice, model, speaker
+        self._player = player or speaker
 
     # -- what the stages report --------------------------------------------------
 
     def ready(self) -> None:
-        """The pipeline runs and every provider has been reached or given up on."""
+        """The pipeline runs, though a provider's socket may still be opening."""
         self._ready = self._silent_from = self._last_sound = self._now()
+        if self._wait_to_open() is None:
+            # Not at the clock's next stroke, which is up to a tenth of a second of silence.
+            self._spawn(self._open())
+
+    def _wait_to_open(self) -> int | None:
+        """How long the opening is held for the person to speak first; None when it is not.
+        Whoever came back from a transfer is waiting to hear what became of it."""
+        return None if self._session.came_back else self._manners.wait_to_open_ms
+
+    @property
+    def ready_at(self) -> float | None:
+        return self._ready
 
     @property
     def waiting_to_open(self) -> bool:
@@ -586,7 +615,9 @@ class Conductor:
             await asyncio.sleep(TICK_S)
 
     async def _open(self) -> None:
-        if self._opened:
+        if self._opened or self._closing_at is not None:
+            # A provider can refuse the call before the pipeline runs: the last line is then on its
+            # way, and an opening after it would be nonsense.
             return
         self._opened = True
         self._silent_from = self._now()
@@ -594,11 +625,39 @@ class Conductor:
         first = self._session.first_words.strip()
         if first:
             # Also of a call whose line broke before it was said.
-            await self.say(first, as_written=True)
+            if not await self._play_the_opening(first):
+                await self.say(first, as_written=True)
             return
         self._opening_heard = True
         self.note(back.note if back else "The call has connected. Greet the person and begin.")
         await self.ask_model()
+
+    async def _play_the_opening(self, text: str) -> bool:
+        """`text` from the sound made before the call, if it came with one that can be used. To
+        the ledger it is a line like any other, heard, cut and remembered by the sound played,
+        but no voice is asked for it and so none is charged."""
+        speaking = self._session.speaking
+        language = language_of(text, speaking.language, speaking.other_languages)
+        sound = made_ahead(self._session.opening, text, language)
+        if sound is None or self._player is None:
+            return False
+        self.opening_made_ahead = True
+        self._speech_sent_at = self._now()
+        self._ledger.language = language
+        key = "opening"
+        self._ledger.sent(
+            key,
+            text,
+            kind="line",
+            anchor=self._ledger.anchor(),
+            interruptible=True,
+            charged=False,
+        )
+        self._ledger.received(key, len(sound))
+        self._ledger.synthesis_done(key)
+        for frame in _as_speech(key, sound):
+            await self._player.queue_frame(frame)
+        return True
 
     # -- ending --------------------------------------------------
 
@@ -659,11 +718,7 @@ class Conductor:
         )
         self._ledger.received(key, len(sound))
         self._ledger.synthesis_done(key)
-        for frame in (
-            TTSStartedFrame(context_id=key),
-            TTSAudioRawFrame(sound, SAMPLE_RATE, 1, context_id=key),
-            TTSStoppedFrame(context_id=key),
-        ):
+        for frame in _as_speech(key, sound):
             frame.interruptible = False
             await self._speaker.queue_frame(frame)
 
@@ -800,8 +855,7 @@ class Conductor:
     async def _tick_opening(self, now: float) -> None:
         if self._ready is None:
             return
-        # Whoever came back from a transfer is waiting to hear what became of it.
-        wait = None if self._session.came_back else self._manners.wait_to_open_ms
+        wait = self._wait_to_open()
         if wait is None or (now - self._ready >= wait / 1000 and not self._caller_talks(now)):
             await self._open()
 

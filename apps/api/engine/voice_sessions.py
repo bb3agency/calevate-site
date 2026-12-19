@@ -194,6 +194,7 @@ def _turn_taking(cfg: AgentConfig) -> TurnTaking:
         ],
         number_question=call_words.say("turn_checks._PHONE_NUMBER"),
         keypad_wait_ms=settings.own_loop_keypad_wait_ms,
+        ask_after_quiet_ms=settings.own_loop_ask_after_quiet_ms,
     )
 
 

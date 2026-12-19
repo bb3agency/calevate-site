@@ -22,6 +22,7 @@ from typing import Any, Final
 import httpx
 from whyb_shared.engine import ByokVoiceTuning
 from whyb_shared.languages import offered_language_tags
+from whyb_shared.voice_session import SpeakingConfig
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -40,6 +41,8 @@ BASE_URL: Final = "https://api.sarvam.ai"
 #: `pace` on both models (`text-to-speech_rest-api.md`).
 PACE_MIN: Final = Decimal("0.5")
 PACE_MAX: Final = Decimal("2.0")
+#: `loudness` (the same page).
+_LOUDNESS: Final = (0.1, 2.5)
 
 _client: httpx.AsyncClient | None = None
 
@@ -157,6 +160,43 @@ async def speak(
         headers={"api-subscription-key": key},
         json=body,
     )
+    return PreviewAudio(data=_audio_of(payload), content_type="audio/mpeg")
+
+
+async def phone_line(said: str, speaking: SpeakingConfig) -> bytes:
+    """`said` as phone-line sound, from the settings a call's own socket is given
+    (`voice_worker.providers.sarvam_config`), so the two sound the same. Charged per character."""
+    key = (get_settings().sarvam_voice_api_key or "").strip()
+    if not key:
+        raise engine_not_configured(f"{NO_CREDENTIALS_REASON}:{CLEAR_PROVIDER}")
+    pace = speaking.speed or 1.0
+    body: dict[str, Any] = {
+        "text": said,
+        "language_code": wire_language(speaking.language),
+        "model": speaking.model,
+        "speaker": speaking.voice,
+        "pace": min(max(pace, float(PACE_MIN)), float(PACE_MAX)),
+        "enable_preprocessing": True,
+        "output_audio_codec": "mulaw",
+        "speech_sample_rate": 8000,
+    }
+    if speaking.volume is not None:
+        body["loudness"] = min(max(speaking.volume, _LOUDNESS[0]), _LOUDNESS[1])
+    if speaking.dictionary_id:
+        body["dict_id"] = speaking.dictionary_id
+    payload = await vendor_request(
+        _http(),
+        "POST",
+        "/text-to-speech",
+        engine=CLEAR_PROVIDER,
+        route="/text-to-speech",
+        headers={"api-subscription-key": key},
+        json=body,
+    )
+    return _audio_of(payload)
+
+
+def _audio_of(payload: dict[str, Any]) -> bytes:
     audios = payload.get("audios")
     try:
         data = base64.b64decode(audios[0], validate=True) if isinstance(audios, list) else b""
@@ -164,7 +204,7 @@ async def speak(
         data = b""
     if not data:
         raise unreadable_answer("the voice provider returned no audio")
-    return PreviewAudio(data=data, content_type="audio/mpeg")
+    return data
 
 
 __all__ = [
@@ -172,6 +212,7 @@ __all__ = [
     "PACE_MIN",
     "catalogue",
     "list_clear_voices",
+    "phone_line",
     "set_sarvam_client",
     "speak",
     "wire_language",

@@ -21,12 +21,14 @@ import {
   TIER_LABELS,
   formatDay,
   formatMs,
+  formatSeconds,
   settingValueLabel,
   windowLabel,
   type AgentReplyTimes,
   type AgentTurnSplit,
   type ClientReplyTimes,
   type DayReplyTimes,
+  type FirstWordTimes,
   type ReplyTimeFigures,
   type ReplyTimeReport,
   type SettingReplyTimes,
@@ -516,10 +518,13 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
       )}
 
       {empty ? (
+        <>
         <Section panel title="Reply times">
           {targets}
           <EmptyState message={empty.message} hint={empty.hint} />
         </Section>
+        {report.first_word && <FirstWord times={report.first_word} />}
+        </>
       ) : (
         <>
           <Panel className="space-y-4">
@@ -613,6 +618,8 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
           </PanelSections>
           </section>
           </Panel>
+
+          {report.first_word && <FirstWord times={report.first_word} />}
 
           <FoldPanels
             header={
@@ -732,6 +739,61 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
         </>
       )}
     </PageStack>
+  );
+}
+
+/** What passed before the agent's first word, which no turn counts. Our own call loop only. */
+function FirstWord({ times }: { times: FirstWordTimes }) {
+  return (
+    <Section
+      panel
+      title="First word"
+      info={
+        <>
+          <p>
+            From the phone company&rsquo;s audio reaching our call service to the agent&rsquo;s first
+            sound. A call that waits for the person to speak first is left out.
+          </p>
+          <p>
+            Time to connect comes before it: from our answer to the phone company to the call service
+            asking for the call. It is right to within a second.
+          </p>
+        </>
+      }
+    >
+      <MetricRow>
+        <Metric
+          label="Typical first word"
+          value={formatMs(times.typical_ms)}
+          hint={`${formatCountOf(times.calls_timed, "call")} · slow ${formatMs(times.slow_ms)}`}
+        />
+        <Metric
+          label="The voice's part of it"
+          value={formatMs(times.voice_ms)}
+          hint={`Our API ${formatMs(times.session_ms)} · getting ready ${formatMs(times.ready_ms)}`}
+        />
+        <Metric
+          label="Time to connect"
+          value={formatSeconds(times.connect_typical_s)}
+          hint={`Longest ${formatSeconds(times.connect_worst_s)} · ${formatCountOf(times.calls_connect_timed, "call")}`}
+        />
+        <Metric
+          label="Cold starts"
+          value={formatCount(times.cold_starts)}
+          tone={times.cold_starts > 0 ? "warn" : "default"}
+          hint={
+            times.cold_starts > 0
+              ? `No copy was ready · longest ${formatSeconds(times.cold_start_worst_s)}`
+              : "A copy was ready for every call"
+          }
+        />
+        <Metric
+          label="Openings made ahead"
+          value={formatCount(times.openings_made_ahead)}
+          hint="Played from sound made before the call"
+        />
+      </MetricRow>
+    </Section>
   );
 }
 

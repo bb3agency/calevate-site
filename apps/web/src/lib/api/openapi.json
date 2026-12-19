@@ -31682,6 +31682,134 @@
         "title": "FirstRunOut",
         "type": "object"
       },
+      "FirstWordTimes": {
+        "description": "What passed before the agent's first word, over the window's calls on our own call loop. No\nother engine times it. Each figure is over the calls that reported it.",
+        "properties": {
+          "calls_connect_timed": {
+            "title": "Calls Connect Timed",
+            "type": "integer"
+          },
+          "calls_timed": {
+            "title": "Calls Timed",
+            "type": "integer"
+          },
+          "cold_start_worst_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cold Start Worst S"
+          },
+          "cold_starts": {
+            "title": "Cold Starts",
+            "type": "integer"
+          },
+          "connect_typical_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connect Typical S"
+          },
+          "connect_worst_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connect Worst S"
+          },
+          "openings_made_ahead": {
+            "title": "Openings Made Ahead",
+            "type": "integer"
+          },
+          "ready_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready Ms"
+          },
+          "session_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Ms"
+          },
+          "slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slow Ms"
+          },
+          "typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typical Ms"
+          },
+          "voice_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Ms"
+          },
+          "worst_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst Ms"
+          }
+        },
+        "required": [
+          "calls_timed",
+          "calls_connect_timed",
+          "cold_starts",
+          "openings_made_ahead"
+        ],
+        "title": "FirstWordTimes",
+        "type": "object"
+      },
       "FirstWordsIn": {
         "additionalProperties": false,
         "description": "Which of the agent's works: its inbound line or its campaign. With `voice_id`, a work\nmay be left out: the voice shelf auditions a voice in the agent's own opening (D-1053).",
@@ -61516,6 +61644,16 @@
             ],
             "title": "Empty Reason"
           },
+          "first_word": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstWordTimes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "overall": {
             "$ref": "#/components/schemas/ReplyTimeFigures"
           },
@@ -61560,6 +61698,7 @@
           "complete",
           "empty_reason",
           "overall",
+          "first_word",
           "by_client",
           "by_agent",
           "agents_total",

@@ -33,11 +33,13 @@ SETTINGS = (
     ("own_loop_second_request_share_pct", 25, 50, 101),
     ("own_loop_lookup_filler_ms", 2200, 3000, 900),
     ("own_loop_stall_seconds", 10, 0, 601),
+    ("own_loop_ask_after_quiet_ms", 0, 120, 1010),
 )
 SWITCHES = (
     ("own_loop_voicemail_hold_opening", True),
     ("own_loop_voicemail_message", False),
     ("own_loop_voice_failover", True),
+    ("own_loop_opening_ahead", True),
 )
 
 
@@ -107,6 +109,7 @@ def test_the_defaults_reach_a_call_as_the_loop_reads_them() -> None:
         10,
     )
     assert loop.voice_failover is True
+    assert sent.turn_taking.ask_after_quiet_ms == 0
 
 
 def test_a_change_in_the_console_reaches_the_next_call(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -120,6 +123,7 @@ def test_a_change_in_the_console_reaches_the_next_call(monkeypatch: pytest.Monke
         "own_loop_idle_seconds": 0,
         "own_loop_stall_seconds": 0,
         "own_loop_voice_failover": False,
+        "own_loop_ask_after_quiet_ms": 150,
     }.items():
         monkeypatch.setattr(get_settings(), name, value)
     sent = session()
@@ -133,6 +137,7 @@ def test_a_change_in_the_console_reaches_the_next_call(monkeypatch: pytest.Monke
         0,
     )
     assert loop.voice_failover is False
+    assert sent.turn_taking.ask_after_quiet_ms == 150
 
 
 def test_a_call_that_rings_in_is_never_checked_for_a_mailbox() -> None:

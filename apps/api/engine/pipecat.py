@@ -51,6 +51,7 @@ from whyb_shared.engine import (
     ProvisionedNumber,
     RecallOutcome,
     WebhookVerdict,
+    tenant_of_pipecat_ref,
 )
 from whyb_shared.events import (
     TERMINAL_STATUSES,
@@ -70,7 +71,7 @@ from whyb_shared.events import (
 )
 from whyb_shared.turn_checks import looks_something_up
 from whyb_shared.voice_lines import stand_in_voice
-from whyb_shared.voice_session import CallReport, CarrierName
+from whyb_shared.voice_session import CallReport, CarrierName, FirstWord
 from whyb_shared.voice_session import TurnTiming as ReportedTiming
 
 from apps.api.core.errors import ProblemError
@@ -78,6 +79,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import env_var_for, get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import joined_tenant_session, tenant_session
+from apps.api.engine import opening_sound
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.capabilities import (
@@ -413,6 +415,7 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "spokenBy": facts.spoken_by,
             "spokenModel": facts.spoken_model,
             "turnedAway": facts.turned_away,
+            "connectSeconds": facts.connect_s,
             # Set for a call picked up that our loop never took: the phone line alone was paid for.
             "lineSeconds": row.carrier_s if row.opened_at is None else None,
             "startedAt": _iso(row.created_at),
@@ -527,8 +530,26 @@ def _problem(report: CallReport) -> EngineProblemKind | None:
     return _PROBLEMS.get(report.failed_provider)
 
 
-def report_quality(report: CallReport) -> CallQuality | None:
-    measured = report.timings or report.service_timings
+def _first_word(first: FirstWord | None, connect_s: int | None) -> dict[str, Any]:
+    """What passed before the agent's first word. One held for the person to speak first says
+    nothing of us, so its time to the first sound is left out."""
+    if first is None:
+        return {}
+    heard = None if first.held else first.first_sound_ms
+    return {
+        "first_word_ms": heard,
+        "first_word_session_ms": _gap(first.opened_ms, first.asked_ms),
+        "first_word_ready_ms": _gap(first.ready_ms, first.opened_ms),
+        "first_word_voice_ms": _gap(heard, first.ready_ms),
+        "connect_s": connect_s,
+        # The process was younger than the caller's wait, so it was started for them.
+        "cold_start": None if connect_s is None else int(first.process_ms < connect_s * 1000),
+        "opening_made_ahead": int(first.made_ahead),
+    }
+
+
+def report_quality(report: CallReport, *, connect_s: int | None = None) -> CallQuality | None:
+    measured = report.timings or report.service_timings or report.first_word
     if not measured and not report.interruptions and not report.keypad_entries:
         return None
     thinking = _provider(report, "thinking", "ttfb")
@@ -564,6 +585,7 @@ def report_quality(report: CallReport) -> CallQuality | None:
         hearing_processing_ms_median=hearing[0],
         hearing_processing_ms_p90=hearing[1],
         keypad_entries=report.keypad_entries,
+        **_first_word(report.first_word, connect_s),
     )
 
 
@@ -700,7 +722,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
             )
             for index, turn in enumerate(said)
         ],
-        quality=report_quality(report) if report else None,
+        quality=report_quality(report, connect_s=call.get("connectSeconds")) if report else None,
         speech_stops=report.speech_stops if report else [],
         fillers=report.fillers if report else [],
         ending=call_ending(
@@ -785,6 +807,25 @@ def _number_at(number: ProvisionedNumber) -> tuple[Carrier, str]:
     return carrier(), number.engine_number_ref
 
 
+#: `workers/opening_sound.make_opening_sound`. A literal so `scripts/check_job_wiring` reads it.
+MAKE_OPENING_JOB: Final = "make_opening_sound"
+
+
+async def _have_opening_made(ref: EngineAgentRef) -> None:
+    """Promise the opening's sound in the transaction that saved the agent, unless the one kept is
+    already this opening in this voice."""
+    # Imported here: `reliability` reaches this package for its own clients.
+    from apps.api.reliability.service import enqueue_outbox
+
+    tenant_id = tenant_of_pipecat_ref(ref)
+    if tenant_id is None:
+        return
+    async with joined_tenant_session(tenant_id) as session:
+        want = opening_sound.wanted(await records.read_agent(ref, session))
+        if await opening_sound.kept_key(session, ref) != (want.key if want is not None else None):
+            await enqueue_outbox(session, job=MAKE_OPENING_JOB, payload={"ref": ref})
+
+
 class PipecatEngine:
     """`VoiceEngine` over our own rows and a phone carrier."""
 
@@ -816,12 +857,14 @@ class PipecatEngine:
         self._check(cfg)
         ref = records.agent_ref(cfg)
         await records.save_agent(cfg, ref=ref)
+        await _have_opening_made(ref)
         return ref
 
     async def update_agent(self, ref: EngineAgentRef, cfg: AgentConfig) -> None:
         self._check(cfg)
         await records.read_agent(ref)
         await records.save_agent(cfg, ref=ref)
+        await _have_opening_made(ref)
 
     async def override_call_script(
         self, ref: EngineAgentRef, *, opening_line: str, system_prompt: str

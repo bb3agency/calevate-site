@@ -131,6 +131,7 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
                 for number, timing in enumerate(timings[:_MOST])
             ],
             "spend": _summed([report.spend for report in ordered]),
+            "first_word": next((r.first_word for r in ordered if r.first_word), None),
             "interruptions": sum(report.interruptions for report in ordered),
             "failed_provider": failed.failed_provider if failed else "",
             "failure_category": failed.failure_category if failed else "",

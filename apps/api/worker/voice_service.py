@@ -71,12 +71,13 @@ from apps.api.compliance.service import credits_exhausted
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.base import uuid7
 from apps.api.db.session import dialled_number_session, tenant_session
-from apps.api.engine import plivo_mpc
+from apps.api.engine import opening_sound, plivo_mpc
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.carriers import Carrier, PlivoCarrier, carrier, line_of_number, plus
@@ -105,6 +106,9 @@ from apps.api.reliability.warm_hand_over import warm_for
 from apps.api.worker import gnani_places
 
 log = get_logger(__name__)
+
+#: `workers/opening_sound.make_opening_sound`. A literal so `scripts/check_job_wiring` reads it.
+MAKE_OPENING_JOB: Final = "make_opening_sound"
 
 #: The job that turns a finished call into a lead, whichever engine ran it.
 INGEST_JOB: Final = "ingest_engine_event"
@@ -646,6 +650,9 @@ async def _take(
         )
         if facts.no_credit:
             agent = _without_credit(agent)
+        if row.opened_at is None and request.claim:
+            waited = int(datetime.now(UTC).timestamp()) - claim.written_at
+            facts = facts.model_copy(update={"connect_s": max(0, waited)})
         facts = facts.model_copy(
             update={
                 "on_cloud": (request.place or get_settings().voice_worker_runs_on)
@@ -694,6 +701,7 @@ async def _take(
                 }
             )
             await records.save_facts(session, facts, row.id)
+        built = await _with_its_opening(session, agent, built)
         await _opened(session, row, request.carrier_call_id, built.prompt_sha256)
     if request.announces:
         await held_callers.hold(request.carrier_call_id, ref=row.ref, again=facts.may_return)
@@ -709,6 +717,29 @@ async def _take(
         moving = asyncio.create_task(_forward(row.ref))
         _FORWARDING.add(moving)
         moving.add_done_callback(_FORWARDING.discard)
+    return built
+
+
+async def _with_its_opening(
+    session: AsyncSession, agent: HeldAgent, built: VoiceSession
+) -> VoiceSession:
+    """The session with its opening as sound, when that very opening was made in that very voice.
+    One that could have been and was not is asked for, for the next caller."""
+    sound = await opening_sound.for_call(
+        session, agent.ref, said=built.first_words, speaking=built.speaking
+    )
+    if sound is not None:
+        return built.model_copy(update={"opening": sound})
+    want = opening_sound.wanted(agent)
+    if want is not None and want.text == built.first_words.strip():
+        try:
+            await enqueue(
+                MAKE_OPENING_JOB,
+                {"ref": agent.ref},
+                job_id=job_id_for(MAKE_OPENING_JOB, want.key),
+            )
+        except Exception as exc:  # the caller hears the opening spoken live either way
+            log.warning("opening_sound_not_asked_for", extra={"error": type(exc).__name__})
     return built
 
 

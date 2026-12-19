@@ -17,6 +17,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     SmallInteger,
     String,
@@ -1942,6 +1943,10 @@ class PipecatAgent(PKMixin, TimestampMixin, Base):
     )
     #: The words a stopped agent says instead of its own (`override_call_script`).
     script_override: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    #: The opening as phone-line sound and what it was made of (`engine/opening_sound`); both
+    #: empty while it is spoken live.
+    opening_sound: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    opening_sound_key: Mapped[str | None] = mapped_column(Text)
     #: Both belonged to the loop removed by D-763; no longer written, dropped in a later
     #: release (hard rule 8).
     variant_id: Mapped[UUID | None] = mapped_column(

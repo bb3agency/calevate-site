@@ -12,7 +12,6 @@ import asyncio
 import base64
 import io
 import json
-import ssl
 import time
 import wave
 from collections.abc import AsyncGenerator, AsyncIterator
@@ -39,7 +38,7 @@ from pipecat.frames.frames import (
 from pipecat.metrics.metrics import LLMTokenUsage
 from pipecat.pipeline.service_switcher import ServiceSwitcher, ServiceSwitcherStrategyFailover
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.frame_processor import FrameDirection
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessorSetup
 from pipecat.services.cartesia.tts import CartesiaTTSService, GenerationConfig
 from pipecat.services.google.llm import GoogleLLMService
 from pipecat.services.google.utils import GEMINI_API_VERSION, _thinking_default
@@ -55,6 +54,7 @@ from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
 from voice_worker.letters import ReplyLanguage, language_of
 from voice_worker.lines import stand_in_voice
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
+from voice_worker.tls import shared_tls as _tls
 from voice_worker.voice_links import GnaniLink, SarvamLink
 
 #: A dropped provider socket is reopened at once; these are the waits after a failed try.
@@ -67,6 +67,8 @@ _SOCKET: Final = {
     "ws_close_timeout": 0.3,
 }
 _REOPEN_WAIT_S: Final = 3.0
+#: A provider that has not taken a socket by then is tried again rather than waited for.
+_OPEN_WITHIN_S: Final = 4.0
 #: What the caller says while the hearing socket is down is kept this long and heard after it.
 _OUTAGE_AUDIO_BYTES: Final = BYTES_PER_SECOND * 8
 #: A turn taken for a language the agent does not speak is heard again in the one the call is in.
@@ -114,30 +116,59 @@ _FINISHED_CHARS: Final = 600
 LAST_WORDS_TIMEOUT_S: Final = 4.0
 
 
-@cache
-def _tls() -> ssl.SSLContext:
-    """One for the process: reading the certificate store takes tens of milliseconds, and a
-    Sarvam voice reopens its socket every time the caller cuts in."""
-    return ssl.create_default_context()
-
-
 def warm_tls() -> None:
     _tls()
 
 
-class _SharedTls:
-    """Opens this service's socket with the process's certificate store."""
+class _OwnSocket:
+    """A service whose socket is opened with the process's certificate store and, when the call
+    begins, beside the rest of the pipeline.
+
+    Pipecat's services open theirs inside `setup`, and the StartFrame waits there, so nothing is
+    said until the slowest of them is open: the spare voice nobody has asked for held the opening
+    back as long as the agent's own. Here `setup` returns at once. What needs the socket waits for
+    it: the hearing keeps what is said meanwhile (`Hearing.run_stt`), a voice waits before its
+    first words (`_Accounted._socket_settled`)."""
+
+    _connecting: asyncio.Task[None] | None = None
+    _connects_aside = False
 
     async def _websocket_connect(self, uri: str, **kwargs: Any) -> Any:
         if uri.startswith("wss://"):
             kwargs.setdefault("ssl", _tls())
+        kwargs.setdefault("open_timeout", _OPEN_WITHIN_S)
         return await super()._websocket_connect(uri, **kwargs)  # type: ignore[misc]
+
+    async def setup(self, setup: FrameProcessorSetup) -> None:
+        self._connects_aside = True
+        try:
+            await super().setup(setup)  # type: ignore[misc]
+        finally:
+            self._connects_aside = False
+
+    async def _connect(self) -> None:
+        if not self._connects_aside:
+            await super()._connect()  # type: ignore[misc]
+            return
+        self._connects_aside = False
+        self._connecting = self.create_task(self._connect(), "connect")  # type: ignore[attr-defined]
+
+    async def _connected_once(self) -> None:
+        """Until the first try to open the socket is over, however it went."""
+        if self._connecting is not None:
+            await asyncio.wait({self._connecting})
+
+    async def _disconnect(self) -> None:
+        task, self._connecting = self._connecting, None
+        if task is not None and not task.done():
+            await self.cancel_task(task)  # type: ignore[attr-defined]
+        await super()._disconnect()  # type: ignore[misc]
 
 
 # -- hearing ------------------------------------------------------------------------------
 
 
-class Hearing(_SharedTls, SarvamRealtimeSTTService):
+class Hearing(_OwnSocket, SarvamRealtimeSTTService):  # type: ignore[misc]
     """`again`: how a turn is heard once more when the recogniser, left to find the language
     itself, finds one the agent does not speak: the languages it does, the first of them its own,
     and the address. Sarvam takes one language or `auto`, never a list, and under `auto` a short
@@ -581,9 +612,13 @@ class _Accounted(TTSService):
     _receive_task: Any
     _reconnect_in_progress: bool
 
+    async def _connected_once(self) -> None:
+        """A voice that opens its socket as the call begins waits for it here (`_OwnSocket`)."""
+
     async def _socket_settled(self) -> None:
         """Until a socket being reopened is open. Pipecat's own answer to a closed one is to
         open another from here, and the two then each close the other's."""
+        await self._connected_once()
         for _ in range(int(_REOPEN_WAIT_S / 0.05)):
             socket = self._websocket
             if socket is not None and socket.state is State.OPEN:
@@ -681,7 +716,7 @@ def sarvam_config(language: str, *, speaker: str, pace: float = 1.0) -> dict[str
     }
 
 
-class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
+class SarvamVoice(_OwnSocket, _Accounted, SarvamTTSService):  # type: ignore[misc]
     def __init__(
         self,
         ledger: CallLedger,
@@ -772,7 +807,7 @@ class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
         await super()._disconnect()
 
 
-class CartesiaVoice(_SharedTls, _Accounted, CartesiaTTSService):
+class CartesiaVoice(_OwnSocket, _Accounted, CartesiaTTSService):  # type: ignore[misc]
     def __init__(
         self, ledger: CallLedger, *, languages: tuple[str, list[str]], **kwargs: Any
     ) -> None:

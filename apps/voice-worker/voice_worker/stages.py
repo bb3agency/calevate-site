@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 from typing import Final
 
+import numpy as np
 from loguru import logger
 from pipecat.frames.frames import (
     AggregatedTextFrame,
@@ -40,6 +41,7 @@ from pipecat.frames.frames import (
 )
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.turns.user_stop import NormalizedMatch
 from pipecat.utils.text.word_count import count_spoken_words
 from whyb_shared.speech_stops import Note, SpeechWatch
 
@@ -55,6 +57,9 @@ from voice_worker.turn_taking import CallerWords
 _STILL_AN_ANSWER_MS: Final = 2000
 #: How far behind the agent its own voice may come back, the recogniser's start included.
 _ECHO_LATE_MS: Final = 1200
+#: The line is quiet when its sound is this many times softer than the loudest of what is being
+#: said. Where the noise is louder than that the model is asked at the recogniser's pause, as ever.
+_QUIETER: Final = 6
 #: Milliseconds a turn's words may take to be written into the conversation once it is over.
 _WRITTEN_STEPS: Final = 200
 
@@ -76,9 +81,16 @@ class Ear(FrameProcessor):
         interrupt_words: int,
         words: CallerWords,
         early_answers: bool,
+        ask_after_quiet_ms: int,
         noise_wait_ms: int,
     ) -> None:
         super().__init__(name="ear")
+        self._ask_after_ms = ask_after_quiet_ms if early_answers else 0
+        #: The words the model was last asked about early; empty when no such answer stands.
+        self._asked = ""
+        #: The loudest sample of what is being said, and when the line last sounded like speech.
+        self._loudest = 0
+        self._loud_at = 0
         self._rules = words
         self._early = early_answers
         self._noise_wait_ms = noise_wait_ms
@@ -124,10 +136,13 @@ class Ear(FrameProcessor):
             if self._recorder is not None:
                 self._recorder.add("caller", frame.audio)
             await self._mind_the_noise()
+            if self._ask_after_ms:
+                await self._mind_the_quiet(frame.audio)
             return
         if isinstance(frame, ProposedUserStartedSpeakingFrame):
             self._speaking, self._over_agent = True, self._conductor.agent_speaking
             self._partial, self._let_by, self._answered = "", False, 0
+            self._asked, self._loudest = "", 0
             self._began_at = self._ledger.now_ms()
             self._ledger.caller_started()
             self._conductor.caller_started()
@@ -190,6 +205,8 @@ class Ear(FrameProcessor):
         self._let_by = True
         frame.text = text
         await self.push_frame(frame)
+        if self._ask_after_ms:
+            await self._other_words()
 
     def _is_echo(self, text: str) -> bool:
         """An echo is of what the agent is saying now. The same words from earlier in its line are
@@ -205,11 +222,36 @@ class Ear(FrameProcessor):
         if not self._early or not self._let_by or not self._partial:
             return
         text = " ".join([*self._held, self._partial])
+        if self._ask_after_ms and self._asked and NormalizedMatch().matches(self._asked, text):
+            return
         if self._rules.wait_ms(text, self._ledger.last_line()):
             return
+        self._asked = text
         await self.push_frame(
             EagerTranscriptionFrame(text, "", self._ledger.answered_at.isoformat())
         )
+
+    async def _mind_the_quiet(self, audio: bytes) -> None:
+        """Ask as soon as the line itself has gone quiet. The recogniser says so only after its
+        whole pause, and its message back."""
+        samples = np.frombuffer(audio[: len(audio) // 2 * 2], dtype=np.int16)
+        peak = int(np.abs(samples.astype(np.int32)).max()) if samples.size else 0
+        now = self._ledger.now_ms()
+        self._loudest = max(self._loudest, peak)
+        if peak * _QUIETER > self._loudest:
+            self._loud_at = now
+        elif self._speaking and not self._asked and now - self._loud_at >= self._ask_after_ms:
+            await self._answer_early()
+
+    async def _other_words(self) -> None:
+        """The words changed. An answer to the ones before them is no use, and if the caller has
+        fallen quiet these are asked about now."""
+        text = " ".join([*self._held, self._partial])
+        if self._asked and not NormalizedMatch().matches(self._asked, text):
+            self._asked = ""
+            await self.push_frame(UserTurnResponseCancelFrame())
+        if not self._speaking:
+            await self._answer_early()
 
     async def _mind_the_noise(self) -> None:
         """A fan, a road or a television can keep the recogniser hearing speech after the caller

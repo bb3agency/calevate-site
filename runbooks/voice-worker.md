@@ -580,7 +580,8 @@ turns that reached it: n, median, 90th percentile (nearest rank), least and most
 - `TOTAL at the phone` is from the frame carrying the caller's last audible sound to the agent's
   first sound arriving back at the phone. It is the loop's whole share of the wait.
 - `loop's caller stop less the real one` is how far the loop's idea of when the caller stopped (the
-  recogniser's end of speech less the quiet it waits for) is from when they did.
+  recogniser's end of speech less the quiet it waits for) is from when they did. A real call's
+  figures are short by this much, because only the measure knows when its caller stopped.
 - `connection` rows: name lookup, TCP and TLS times to Sarvam, Google and Cartesia at the addresses
   the loop uses, to `api.plivo.com`, and TCP only to Plivo's Mumbai SIP hosts, which stand in for the
   distance to Plivo's Mumbai region: Plivo publishes no address for audio streams, and its media
@@ -588,6 +589,12 @@ turns that reached it: n, median, 90th percentile (nearest rank), least and most
 - The JSON also holds each turn, the models and voice, what each service is configured to send
   (`providers.sent`: the recogniser's query, the model's generation settings, the voice's message,
   keys left out), the instructions' token count and what the run spent.
+
+**The first word** is on the same page, apart from the turns: from Plivo's audio reaching the loop to
+the agent's first sound, with the part our API, the pipeline and the voice each took; the time to
+connect before it, to within a second; and how many calls had a copy of the loop started for them.
+A call that waits for the person's hello is left out. Each call keeps its own in
+`calls.engine_quality` (`first_word_ms`, `connect_s`, `cold_start`, `opening_made_ahead`).
 
 **What it cannot measure** (also printed): the phone company's own path, the caller's phone and
 network and Plivo's media servers, both ways; a real caller's voice and line; several calls at once;

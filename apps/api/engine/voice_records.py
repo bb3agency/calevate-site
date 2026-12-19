@@ -340,6 +340,9 @@ class CallFacts(BaseModel):
     began_ms: int = 0
     #: The loop that has the present part runs on Pipecat Cloud, which is paid for by the minute.
     on_cloud: bool = False
+    #: Seconds from our answer to the phone company to our loop asking for the call; None when the
+    #: address said nothing of when it was written.
+    connect_s: int | None = None
     #: A stream that closes without our loop's word is connected again, so its closing is not the
     #: call's end until the phone company says so.
     may_return: bool = False
