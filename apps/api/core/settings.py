@@ -794,12 +794,12 @@ def runtime_config_missing_keys(settings: Settings | None = None) -> list[str]:
         #
         # IT SAID GEMINI "opens an endpoint D-127 disqualified and whose absence is the
         # CORRECT state". That has been false since the multi-provider posture: Google is
-        # one of three declared legs, and `agents/llm_models` marks `gemini-2.5-flash` and
+        # one of three declared legs, and `agents/llm_models` marks
         # `gemini-2.5-flash-lite` SELECTABLE with a catalogue price — so
-        # `unofferable_reason` on both today returns exactly "this platform holds no API
+        # `unofferable_reason` on it today returns exactly "this platform holds no API
         # key for the provider that serves this model … install the provider's key in the
         # ops console". Installing it is a supported act that widens
-        # `offerable_models()` by two, not a mistake to be talked out of.
+        # `offerable_models()` by one, not a mistake to be talked out of.
         #
         # Left absent from readiness on the same argument the Azure block above makes: a
         # probe that goes red for an optional feature is a probe operators learn to
