@@ -1,21 +1,21 @@
 {
-  "_about": "WHYB Voice's own WhatsApp templates for business owners, as drafts for the founder to submit to Meta (category Utility, language English). Nothing here is sent: a template is used only once Meta approves it and the console setting named under 'setting' points at the approved name. Each body names no caller, no number and no provider; the variables are filled by the code named under 'filled_by'.",
+  "_about": "WHYB Voice's own WhatsApp templates for business owners, worded as submitted to Meta on 19 Dec 2026 (category Utility, language English; in review that day). Nothing here is sent: a template is used only once Meta approves it and the console setting named under 'setting' points at the approved name. Each body names no caller, no number and no provider; the variables are filled by the code named under 'filled_by'.",
   "templates": {
     "hot_lead": {
       "setting": "whatsapp_template_hot_lead",
       "proposed_name": "whyb_call_flagged_v2",
-      "status": "draft for the founder to submit; replaces the approved body that says 'hot lead'",
+      "status": "submitted to Meta 19 Dec 2026, in review; replaces the approved body that says 'hot lead'",
       "replaces": "the template approved before 5 Nov 2026, whose body says a hot lead came in",
       "filled_by": "apps/workers/whatsapp.py _compose_variables",
       "variables": ["Why the agent flagged the call"],
       "examples": ["Wants a site visit"],
-      "body": "WHYB Voice: your AI agent flagged a call for you. Why: {{1}}. Open your dashboard to see the details and follow up.",
+      "body": "Account alert from WHYB Voice: a call answered by your AI agent needs your attention. Reason: {{1}}. Open your dashboard to see this call.",
       "button": {"type": "url", "text": "Open dashboard", "url": "https://app.whybvoice.com"}
     },
     "owner_digest": {
       "setting": "whatsapp_template_owner_digest",
       "proposed_name": "whyb_daily_summary_v2",
-      "status": "draft for the founder to submit; replaces the OPERATIONS H-5 body, which says 'hot' and 'Spent today' (wrong for the morning summary of yesterday)",
+      "status": "submitted to Meta 19 Dec 2026, in review; replaces the OPERATIONS H-5 body, which says 'hot' and 'Spent today' (wrong for the morning summary of yesterday)",
       "replaces": "whyb_daily_summary_v1 as written in docs/OPERATIONS.md gate H-5",
       "filled_by": "apps/api/notifications/daily_summary.py whatsapp_variables",
       "variables": [
@@ -28,17 +28,17 @@
         "Call-backs waiting"
       ],
       "examples": ["Sunrise Homes", "14", "3", "5", "2", "₹212.50", "1"],
-      "body": "WHYB Voice summary for {{1}}: {{2}} calls answered, {{3}} missed. {{4}} people showed interest and {{5}} reached your goal. Spent {{6}}. {{7}} call-backs waiting for you. Open your dashboard for the details.",
+      "body": "WHYB Voice account report for {{1}}. Calls answered: {{2}}. Calls missed: {{3}}. Callers interested: {{4}}. Goals reached: {{5}}. Amount charged: {{6}}. Call-backs pending: {{7}}. You get this report because WhatsApp alerts are on for your account.",
       "button": {"type": "url", "text": "Open dashboard", "url": "https://app.whybvoice.com"}
     },
     "new_number": {
       "setting": "whatsapp_template_new_number",
       "proposed_name": "whyb_new_number_step_v1",
-      "status": "draft for the founder to submit; not sent while the setting is empty",
+      "status": "submitted to Meta 19 Dec 2026, in review; not sent while the setting is empty",
       "filled_by": "apps/workers/new_numbers.py whatsapp_variables",
       "variables": ["Business name", "What to do next"],
       "examples": ["Sunrise Homes", "Verify your business"],
-      "body": "WHYB Voice: there is one step to do for the new phone number of {{1}}. Next: {{2}}. Open your dashboard to do it.",
+      "body": "Account alert from WHYB Voice: the phone number requested for {{1}} is waiting for one step from you. Step needed: {{2}}. Open your dashboard to complete this request.",
       "button": {"type": "url", "text": "Open dashboard", "url": "https://app.whybvoice.com"}
     }
   }

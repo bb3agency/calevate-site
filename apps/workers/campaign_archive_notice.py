@@ -64,12 +64,12 @@ RETRY_BACKOFF_S: Final[tuple[float, ...]] = (30.0, 120.0)
 #: How long the in-app notice shows before it ends by itself.
 IN_APP_DAYS: Final = 14
 
-#: The WhatsApp template body a human must submit to Meta for approval, kept next to the
+#: The WhatsApp template body submitted to Meta for approval on 19 Dec 2026, kept next to the
 #: code that fills it (the construction `account_closure.TEMPLATE_ACCOUNT_CLOSED` uses), and
 #: NOT YET APPROVED:
 #:
-#:     "WHYB Voice: a campaign on the {{1}} account was changed by our team. Check your email
-#:      for what changed and why."
+#:     "Account alert from WHYB Voice: a campaign on the {{1}} account was changed by our
+#:      team. Check your email for what changed and why."
 #:
 #: ONE variable, the client's own business name (Meta requires a business-initiated message
 #: to say who it is about). The campaign name and the reason stay in the email and the app:
