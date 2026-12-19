@@ -27,8 +27,10 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
       rupees, about eighty times smaller means dollars.
 - [ ] **7a. Right after the deploy: what Plivo counts in.** Platform configuration > Voice engine > Phone carrier:
       **What Plivo's balance is counted in** = US dollars, and **Plivo's rupees for one dollar** = 80. Reason for both:
-      "Plivo's API said 12.5 where its console showed ₹1,000 on 19 Dec 2026". Until then the balance shows with no
-      currency and no low-balance alarm can ring.
+      "Plivo's API said 12.5 where its console showed ₹1,000 on 19 Dec 2026". Then **What Plivo's number rents are
+      counted in** = US dollars; reason: "2.50 from the API for a number Plivo's console rents at ₹200, 19 Dec 2026".
+      Until then the balance shows with no currency, no low-balance alarm can ring, and our number's rent reads
+      "2.50 (currency not known)". Leave what call charges are counted in unset: no call has proved it yet.
 - [ ] **8. Send the loop its secret.** Ops > Pipecat Cloud: **Check the account**, then **Sync secret**.
 - [ ] **9. Deploy the call loop** (Claude): `voice-worker.md`, "Start it on Pipecat Cloud", step 5.
 - [ ] **10. On the server**, so a deploy never starts a second loop there, and git uses the new address:

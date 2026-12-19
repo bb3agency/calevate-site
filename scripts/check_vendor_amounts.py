@@ -99,7 +99,7 @@ ACCEPTED: Final[Mapping[tuple[str, str], tuple[int, str]]] = {
     ("apps/api/engine/bolna.py", "cost"): (1, "whether a part was billed at all, never how much"),
     # Plivo: the name of a setting's figure, not a field of an answer.
     ("apps/api/engine/plivo_reads.py", "price_list"): (1, "which confirmed unit to read"),
-    ("apps/api/engine/carriers.py", "price_list"): (1, "which confirmed unit to read"),
+    ("apps/api/engine/carriers.py", "rent"): (1, "which confirmed unit to read"),
     # The published exchange rate itself: rupees for one dollar, its pair checked on each read.
     ("apps/workers/fx_pull.py", "rate"): (2, "rupees for one dollar, pair checked beside it"),
     # Our own records, in rupees.

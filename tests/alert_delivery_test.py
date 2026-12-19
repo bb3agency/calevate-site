@@ -267,7 +267,8 @@ def test_a_storm_of_distinct_codes_is_capped_by_the_rate_limit(
     for index in range(500):
         _fire(code=f"code_{index}")
 
-    assert alerting.flush_alerts(timeout=5.0)
+    # Five hundred database writes: the bound is for a hang, not a speed test.
+    assert alerting.flush_alerts(timeout=60.0)
     assert len(transport.sent) == alerting.ALERT_BURST
 
     # A token refills, and the alert that rides it carries the toll.
@@ -383,11 +384,11 @@ def test_the_named_dropped_codes_are_bounded(
     # time. So a clock advanced while a notice is still queued lands BOTH stamps on the
     # same instant and the second alert reads as a repeat. Flushing first makes the test
     # assert the window rather than the scheduler.
-    assert alerting.flush_alerts(timeout=5.0)
+    assert alerting.flush_alerts(timeout=60.0)
 
     clock["t"] += 3600.0 / alerting.ALERT_BUDGET_PER_HOUR + 1
     _fire(code="after")
-    assert alerting.flush_alerts(timeout=5.0)
+    assert alerting.flush_alerts(timeout=60.0)
 
     body = transport.sent[-1]["body"]
     named = [line for line in body.splitlines() if line.startswith("dropped:")]

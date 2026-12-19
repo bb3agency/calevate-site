@@ -341,6 +341,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_lookup_on": AppliesRule(LIVE),
     "plivo_lookup_keep_days": AppliesRule(LIVE),
     "plivo_price_list_currency": AppliesRule(LIVE),
+    "plivo_rent_currency": AppliesRule(LIVE),
     "plivo_price_drift_pct": AppliesRule(LIVE),
     "hand_over_ring_seconds": AppliesRule(LIVE),
     # Read per hand-over (`worker/voice_service`) and per document (`carrier_routes`).

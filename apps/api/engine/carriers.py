@@ -158,9 +158,18 @@ def _rent_usd(row: Mapping[str, Any]) -> Decimal | None:
 def rent_currency(engine: str | None) -> Currency | None:
     """What the rents of the account behind `engine` are in; None while nobody has confirmed it.
     Plivo documents dollars ("Monthly rental fee in USD", `numbers/phone-numbers.md`) and says an
-    India account pays in rupees, so its figure is in what an operator confirmed for its price
-    list, which holds the same rents. Every other account we rent through states dollars."""
-    return confirmed_currency("price_list") if engine == "pipecat" else "USD"
+    India account pays in rupees, so its figure is in what an operator confirmed. Every other
+    account we rent through states dollars."""
+    return confirmed_currency("rent") if engine == "pipecat" else "USD"
+
+
+def rent_in_rupees(engine: str | None, rent: Decimal | None) -> Decimal | None:
+    """The rupees Plivo's own console shows for a rent its API states, for operators; None while
+    its unit or Plivo's rate is not confirmed, and for an account that bills us in dollars."""
+    if engine != "pipecat" or rent is None:
+        return None
+    rupees = VendorAmount(rent, rent_currency(engine)).in_rupees(plivo_inr_per_usd())
+    return None if rupees is None else rupees.quantize(Decimal("0.01"))
 
 
 def _plivo_charge(

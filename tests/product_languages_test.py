@@ -217,6 +217,10 @@ TAG_SPELLING_ALLOWED: dict[str, str] = {
         "the simulated vendor payload (hard rule 2), not to our offer — a fake that read "
         "our declaration could not model a vendor whose list disagrees with it"
     ),
+    "packages/shared/src/whyb_shared/gnani_speech.py": (
+        "the languages GNANI documents that its voices read, which decide what is sent to it; "
+        "read off our offer, a language we add would be sent to it as one it speaks"
+    ),
     "apps/web/src/lib/languageNames.ts": (
         "the console's one table of language NAMES, `Record<AgentLanguage, string>` over "
         "the generated union — exhaustive by the type checker, so the keys are the built "

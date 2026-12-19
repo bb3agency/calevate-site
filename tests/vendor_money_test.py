@@ -91,6 +91,7 @@ def test_plivos_units_are_what_an_operator_confirmed_and_start_as_nothing(
         "balance": "plivo_balance_currency",
         "charge": "plivo_charge_currency",
         "price_list": "plivo_price_list_currency",
+        "rent": "plivo_rent_currency",
     }
     for field in (*fields.values(), "plivo_inr_per_usd"):
         assert type(cfg).model_fields[field].default is None, "a unit is data, never a default"

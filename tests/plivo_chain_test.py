@@ -804,7 +804,7 @@ async def test_plivos_rent_is_kept_as_dollars_only_once_confirmed_and_the_client
     kept_rent: Decimal | None,
 ) -> None:
     """Plivo says 2.40 and names no unit for our account (D-1138)."""
-    monkeypatch.setattr(get_settings(), "plivo_price_list_currency", confirmed)
+    monkeypatch.setattr(get_settings(), "plivo_rent_currency", confirmed)
     price = await attested_price()
     tenant_id = await _ready(phones, store)
     before = await balance_of(tenant_id)

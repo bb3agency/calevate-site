@@ -560,13 +560,15 @@ class Settings(BaseSettings):
     plivo_lookup_on: bool = False
     #: Days a looked-up line type is kept, so a number on several lists is paid for once.
     plivo_lookup_keep_days: int = Field(default=180, ge=7, le=730)
-    #: What Plivo's API counts our balance, a call's charge and its price list in, each confirmed
+    #: What Plivo's API counts our balance, a call's charge, its price list and a number's rent in,
+    #: each confirmed
     #: by an operator against Plivo's console or an invoice; None while nobody has, and then the
-    #: figure is shown as stated and never judged (`apps/api/engine/plivo_units`). Three, because
+    #: figure is shown as stated and never judged (`apps/api/engine/plivo_units`). One each, because
     #: one being dollars proves nothing about the others.
     plivo_balance_currency: Literal["INR", "USD"] | None = None
     plivo_charge_currency: Literal["INR", "USD"] | None = None
     plivo_price_list_currency: Literal["INR", "USD"] | None = None
+    plivo_rent_currency: Literal["INR", "USD"] | None = None
     #: The rupees Plivo itself counts for one dollar, for its dollar figures only: our own costs
     #: never convert at it. None until an operator has worked it out from Plivo's console.
     plivo_inr_per_usd: Decimal | None = Field(default=None, gt=1, le=1000)

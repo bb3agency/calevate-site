@@ -19,8 +19,8 @@ Verdicts: **right**, **wrong** (and what it is now), **unproven** (and what prov
 | `TotalCost` (the hangup notice) | UNKNOWN: "Total cost of the call" ([XML overview](https://www.plivo.com/docs/voice/xml/overview.md)) | As above | As above | As above |
 | `billed_amount` (an audio stream) | "Cost in USD" ([audio streams](https://www.plivo.com/docs/voice-agents/audio-streaming/api/audio-streams.md)) | Added to `total_amount` as one figure | The morning comparison | **Wrong, fixed.** Held apart in dollars; added only in rupees. Whether an India account's is dollars: unproven, E-14 |
 | `voice.*.rate`, `phone_numbers.local.rate` (price list) | UNKNOWN, and the only example is the United States ([pricing](https://www.plivo.com/docs/account/api/pricing.md)) | Compared only when the console said rupees. The console told the operator to read the unit off Plivo's console, which shows rupees whatever the API counts | Price screen, price alarm | **Wrong advice, fixed; unproven.** Dollars are now converted; a list recorded as rupees that sits at an eightieth asks first |
-| `monthly_rental_rate` (a number's rent) | "Monthly rental fee in USD" ([search](https://www.plivo.com/docs/numbers/phone-numbers.md)), "Monthly fee (USD)" ([rented](https://www.plivo.com/docs/numbers/account-phone-numbers.md)) | Read into fields named `_usd`, then labelled **rupees** on screen | Operator's number screens; `phone_numbers.monthly_rental_usd`. Never metered: the cost is the rent an operator attests | **Label wrong, fixed.** `engine/carriers.rent_currency` names it only once the price list's currency is confirmed; clients see only our own rupee price. Unproven on our account: E-14 |
-| Plivo's rupees per dollar | Not published. Its least recharge is "$25 USD or ₹2,000 INR" ([payments](https://www.plivo.com/docs/faq/billing-and-invoices/payments)), also 80 | None | Turns Plivo's own dollar figures into rupees, nothing else | **New setting.** 80 was observed on the balance only |
+| `monthly_rental_rate` (a number's rent) | "Monthly rental fee in USD" ([search](https://www.plivo.com/docs/numbers/phone-numbers.md)), "Monthly fee (USD)" ([rented](https://www.plivo.com/docs/numbers/account-phone-numbers.md)). **Our India account too**: our first number, bought at ₹200 a month on Plivo's console, came back as 2.50 (our live console, 19 Dec 2026, read by the coordinator), and 200 / 2.50 = 80 | Read into fields named `_usd`, then labelled **rupees** on screen, so the live console said "Costs us ₹2.50 a month" | Operator's number screens; `phone_numbers.monthly_rental_usd`. Never metered: the cost is the rent an operator attests | **Label wrong, fixed. Proven dollars**, recorded under What Plivo's number rents are counted in; with 80 saved it reads ₹200 (`engine/carriers.rent_in_rupees`). Clients see only our own rupee price |
+| Plivo's rupees per dollar | Not published. Its least recharge is "$25 USD or ₹2,000 INR" ([payments](https://www.plivo.com/docs/faq/billing-and-invoices/payments)), also 80 | None | Turns Plivo's own dollar figures into rupees, nothing else | **New setting.** 80 was observed on the balance and on a number's rent |
 | Lookup, USD 0.004 a request | Dollars (read 11 Dec 2026) | Text only | A console sentence | right |
 
 ## Other phone companies and engines
@@ -90,6 +90,10 @@ converted as dollars, which the code does not do.
 sudo -u postgres psql whyb -c "SELECT id, provider, purchase_price_usd, monthly_rental_usd, client_inr_per_month, created_at, released_at FROM phone_numbers WHERE provider = 'pipecat' OR engine_number_ref LIKE '%plivo%'"
 ```
 `monthly_rental_usd` is Plivo's figure as stated: about 2.5 means dollars, about 200 means rupees.
+On 19 Dec 2026 production held one such row, at 2.50. Nothing reads it as rupees after D-1138: the
+client's Numbers page names its currency only once confirmed, and the monthly cost of a number our
+own accounts rent is the attested rent, never this column (`workers/number_rental`,
+`number_supply._meter_purchase_month`). The row is right as it is and needs no repair.
 
 ```
 sudo -u postgres psql whyb -c "SELECT (SELECT count(*) FROM credit_ledger WHERE meta->>'kind' = 'number_rental') AS wallet_rents, (SELECT count(*) FROM one_time_charges WHERE kind = 'number_rental') AS invoiced_rents"

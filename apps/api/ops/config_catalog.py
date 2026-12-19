@@ -536,11 +536,21 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "carrier",
         "Currency of Plivo's price list for our account",
-        "Until set, Plivo's prices and number rents are shown with no currency and not compared.",
+        "Until set, Plivo's prices are shown, not compared.",
         _OWN_LOOP,
         details="This is what Plivo's API counts in, which can differ from its console. Compare "
         "the figures on our price screen with the rupee prices in Plivo's console: the same "
         "means rupees, about eighty times smaller means dollars.",
+    ),
+    "plivo_rent_currency": _m(
+        "voice-engine",
+        "carrier",
+        "What Plivo's number rents are counted in",
+        "Until set, a number's rent is shown to us with no currency.",
+        _OWN_LOOP,
+        details="Compare a rented number's price on its client's page here with Plivo's console: "
+        "the same means rupees, about eighty times smaller means dollars, and Plivo's rupees for "
+        "one dollar then turn it into the console's figure. Clients always see our own price.",
     ),
     "plivo_balance_currency": _m(
         "voice-engine",
@@ -2941,6 +2951,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "bolna_low_wallet_usd": ControlHint(unit="dollars"),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),
     "plivo_balance_currency": _RUPEES_OR_DOLLARS,
+    "plivo_rent_currency": _RUPEES_OR_DOLLARS,
     "plivo_charge_currency": _RUPEES_OR_DOLLARS,
     "plivo_inr_per_usd": ControlHint(unit="rupees per dollar"),
     "plivo_balance_warning": ControlHint(unit="rupees"),

@@ -7684,6 +7684,17 @@
             ],
             "title": "Locality"
           },
+          "monthly_price_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Price Inr"
+          },
           "monthly_price_usd": {
             "anyOf": [
               {
@@ -35675,6 +35686,17 @@
           "e164": {
             "title": "E164",
             "type": "string"
+          },
+          "monthly_rental_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Rental Inr"
           },
           "monthly_rental_usd": {
             "anyOf": [
@@ -71307,6 +71329,17 @@
               }
             ],
             "title": "Line Name"
+          },
+          "monthly_rental_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Rental Inr"
           },
           "monthly_rental_usd": {
             "anyOf": [
