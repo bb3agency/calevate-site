@@ -441,6 +441,7 @@ preflight_plan() {
       "the nginx step needs these exported in this shell and they are unset: ${missing[*]}.
      They are deliberately not in .env (this script never sources it) and not Settings
      fields. See DEPLOYMENT §9 step 4."
+    assert_site_domain
 
     # THE VERSION, and it is a REFUSAL because the config does not degrade (D-188).
     # `infra/nginx/whyb.conf.template` uses the standalone `http2 on;` directive in all
@@ -1385,6 +1386,21 @@ installed_origin_pull() {
       "$NGINX_CONF_DIR/whyb-site.conf" | head -n 1)
   fi
   printf '%s' "${mode:-off}"
+}
+
+# The web is built for one API address, kept on this host. A ROOT_DOMAIN for any other domain puts
+# that domain's certificate in front of this one, and Cloudflare answers 526 on every page while
+# `nginx -t` and every local health check pass. A stale GitHub `production` environment variable
+# did exactly that on 19 Dec 2026: an environment's variables beat the repository's.
+assert_site_domain() {
+  local file="$ROOT/apps/web/.env.local" built
+  [[ -r "$file" ]] || return 0
+  built=$(sed -n 's/^NEXT_PUBLIC_API_BASE_URL=["'"'"']\{0,1\}https:\/\/api\.\([^/"'"'"':]*\).*/\1/p' "$file" | tail -n 1)
+  [[ -z "$built" || "$built" == "$ROOT_DOMAIN" ]] || die \
+    "ROOT_DOMAIN is $ROOT_DOMAIN, but this site is built for $built (apps/web/.env.local).
+     Installing that nginx config would take every page down. Correct ROOT_DOMAIN, TLS_LIVE_DIR,
+     ORIGIN_CERT_PATH and ORIGIN_KEY_PATH where this deploy got them: in GitHub, check the
+     \`production\` environment's variables as well as the repository's, because they win."
 }
 
 render_nginx() {

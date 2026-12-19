@@ -716,3 +716,12 @@ until the call-loop keys under "Still open" are in.
 - Step 12, after a quiet week: the leftovers listed there and the old runner folder; keep
   `/root/pre-whyb`. Leave `.deploy-state/autodeploy.paused` in place: it stops only the
   pull timer (`scripts/deploy/auto-deploy.sh`), and the runner is the deployer now.
+
+### 19 Dec 2026: five minutes of 526 on the first deploy after the switch
+
+GitHub keeps variables and secrets in two places, and the `production` environment's beat the
+repository's. Step 10 changed the repository's only, so the 09:24 deploy rendered nginx for
+`calevate.tech` with `/etc/ssl/calevate` and Cloudflare answered 526 on every page until 09:29.
+The environment's `ROOT_DOMAIN`, `TLS_LIVE_DIR`, `ORIGIN_CERT_PATH`, `ORIGIN_KEY_PATH` and the secret
+`VPS_CLIENT_PATH` now hold the new values, and `vps-deploy.sh` refuses a `ROOT_DOMAIN` the web is
+not built for (`assert_site_domain`).
