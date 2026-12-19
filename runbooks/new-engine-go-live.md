@@ -105,7 +105,7 @@ Google and Cartesia.
 On the same page, **Try it with one agent**, with an agent of our own account and the number from step 1.
 
 0. On our own loop, first ask the real model whether it takes every request a call can make:
-   `python -m voice_worker.measure --shapes --yes` (`voice-worker.md`, "Measure the delay"). One it
+   the measure with `--shapes --yes` (`voice-worker.md`, "Measure the delay"). One it
    refuses ends every call that makes it, so none may be refused.
 1. Call it, and have it call you, in Telugu (gate E-2).
 2. Ask never to be called again. Book a time. Ask something only the business's knowledge answers. Ask for

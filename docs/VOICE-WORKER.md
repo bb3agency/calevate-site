@@ -241,7 +241,8 @@ Google checks a whole request before it answers any of it, and one fault in it e
 takes a 400 for permanent. So a tool that takes nothing is declared without its empty object
 (`gemini_turns.GeminiTurns`), and the agent's words and the tool it then calls go as one turn. The
 doubles refuse what Google is known to (`doubles.refused_by_google`, each rule with its source), and
-`python -m voice_worker.measure --shapes` asks the real model about every request a call can make.
+the measure with `--shapes` (`runbooks/voice-worker.md`, "Measure the delay") asks the real model
+about every request a call can make.
 
 ### A Gnani voice
 
