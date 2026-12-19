@@ -296,12 +296,12 @@ def _tls_blocks() -> list[tuple[str, str]]:
         names = re.search(r"server_name([^;]*);", block)
         assert names is not None
         found.append((names.group(1).split()[0], block))
-    # Six: the apex, www, and the four service hostnames. A COUNT rather than a lower
+    # Seven: the apex, www, status, and the four service hostnames. A COUNT rather than a lower
     # bound, because a vhost added without the block below noticing is exactly how the
     # apex shipped with no server_name at all — `whybvoice.com` landed on the certless
     # default_server and got `return 444`, i.e. the product's front door closed the
     # connection on every visitor.
-    assert len(found) == 6, [name for name, _ in found]
+    assert len(found) == 7, [name for name, _ in found]
     return found
 
 
@@ -473,3 +473,8 @@ def test_the_machine_facing_vhosts_keep_a_plain_404() -> None:
         assert "error_page 404" not in block, (
             f"{host} now renders an HTML 404 through the web upstream"
         )
+
+
+def test_the_status_address_opens_the_status_page() -> None:
+    block = dict(_tls_blocks())["status.${ROOT_DOMAIN}"]
+    assert "return 302 https://${ROOT_DOMAIN}/status;" in block

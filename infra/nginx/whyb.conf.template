@@ -79,7 +79,8 @@ server {
     listen 80;
     listen [::]:80;
     server_name ${ROOT_DOMAIN} www.${ROOT_DOMAIN}
-                admin.${ROOT_DOMAIN} app.${ROOT_DOMAIN} api.${ROOT_DOMAIN} hooks.${ROOT_DOMAIN};
+                admin.${ROOT_DOMAIN} app.${ROOT_DOMAIN} api.${ROOT_DOMAIN} hooks.${ROOT_DOMAIN}
+                status.${ROOT_DOMAIN};
 
     # The TLS blocks get these two from their snippets, which a plain-HTTP block does not
     # include: no nginx version on the 301, and the same 10s header wall.
@@ -268,6 +269,32 @@ server {
     proxy_read_timeout    60s;
 
     return 301 https://${ROOT_DOMAIN}$request_uri;
+}
+
+# `status` sends visitors to the one status page, on the apex. Serving the page here too would need
+# this origin admitted to the API's CORS list and a second copy for search engines. 302, not 301:
+# a browser keeps a 301, and this name is the one to point at an outside status service if the page
+# ever has to stay up while this server is down.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name status.${ROOT_DOMAIN};
+
+    access_log /var/log/nginx/access.log whyb_redacted;
+
+    ssl_certificate     ${TLS_LIVE_DIR}/fullchain.pem;
+    ssl_certificate_key ${TLS_LIVE_DIR}/privkey.pem;
+    include /etc/nginx/snippets/whyb-tls.conf;
+    include /etc/nginx/snippets/whyb-origin-pull-${CF_ORIGIN_PULL}.conf;
+    include /etc/nginx/snippets/whyb-origin.conf;
+    include /etc/nginx/snippets/whyb-headers.conf;
+
+    proxy_connect_timeout 5s;
+    proxy_send_timeout    60s;
+    proxy_read_timeout    60s;
+
+    return 302 https://${ROOT_DOMAIN}/status;
 }
 
 # --- admin + app: the two browser realms, and they are now actually two -----------

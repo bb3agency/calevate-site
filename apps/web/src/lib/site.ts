@@ -204,7 +204,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     path: "/status",
     priority: 0.3,
     changeFrequency: "daily",
-    why: "the public status page (status.whybvoice.com once OPERATIONS gate H-2 is done)",
+    why: "the public status page (status.whybvoice.com redirects here)",
   },
   // ---- wave C, lane C5 (D-1055, D-1056) --------------------------------------------
   {

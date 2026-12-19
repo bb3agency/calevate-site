@@ -222,29 +222,10 @@ and suggests one of two confirmed actions, each going through the screen's own c
    record of your opt-in; a number that only exists in the server environment is not
    messaged. Until then pages and client notices go by email and dashboard, and
    `/admin/ops/healer` says so.
-2. **status.whybvoice.com (OPERATIONS gate H-2).** Add a DNS record for `status` pointing
-   at the VPS (proxied, like the other hosts), make sure the origin certificate covers
-   it, and add this server block beside the site's other blocks in
-   `infra/nginx/whyb.conf.template`, then deploy:
-
-   ```nginx
-   server {
-       listen 443 ssl;
-       listen [::]:443 ssl;
-       server_name status.${ROOT_DOMAIN};
-       include /etc/nginx/snippets/whyb-tls.conf;
-       include /etc/nginx/snippets/whyb-origin.conf;
-       include /etc/nginx/snippets/whyb-headers.conf;
-       location = / { rewrite ^ /status break; proxy_pass http://127.0.0.1:3000; include /etc/nginx/snippets/whyb-proxy.conf; }
-       location ^~ /_next/ { proxy_pass http://127.0.0.1:3000; include /etc/nginx/snippets/whyb-proxy.conf; }
-       location = /v1/public/status { proxy_pass http://127.0.0.1:8000; include /etc/nginx/snippets/whyb-proxy.conf; }
-       location / { return 404; }
-   }
-   ```
-
-   Check the upstream ports against the other blocks before deploying; they are written
-   here as the defaults, not read from the live box. Until then the page is at
-   `https://whybvoice.com/status`.
+2. **status.whybvoice.com (OPERATIONS gate H-2).** The DNS record was added on 19 Dec 2026
+   (proxied, to the server, like the other hosts) and the origin certificate covers it
+   (`*.whybvoice.com`). nginx sends it to `https://whybvoice.com/status`
+   (`infra/nginx/whyb.conf.template`), from the first release that ships that block.
 
 ## 6. Turning it off
 

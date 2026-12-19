@@ -48,7 +48,7 @@ def _all_blocks() -> list[tuple[str, str]]:
             port = listen.group(1) if listen else "?"
             found.append((f"{template}:{name}:{port}", block))
     # The default_server, the port-80 redirect and the six TLS vhosts.
-    assert len(found) == 10, [label for label, _ in found]
+    assert len(found) == 11, [label for label, _ in found]
     return found
 
 

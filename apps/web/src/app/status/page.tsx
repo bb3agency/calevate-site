@@ -7,10 +7,9 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
 import { StatusScreen } from "./StatusScreen";
 
 /**
- * The public status page, meant for status.whybvoice.com; until that host is served
- * (OPERATIONS §2 gate H-2: DNS, certificate and the nginx block in `runbooks/auto-healer.md`
- * §5) it is live at whybvoice.com/status only. It reads one unauthenticated endpoint and
- * names no client: only what an operator or the outage playbook chose to post (D-701).
+ * The public status page; status.whybvoice.com redirects here. It reads one unauthenticated
+ * endpoint and names no client: only what an operator or the outage playbook chose to post
+ * (D-701).
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/status",
