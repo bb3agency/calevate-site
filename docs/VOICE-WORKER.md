@@ -429,6 +429,7 @@ deploy. KVM 1 has nothing left over for a deploy. KVM 4 buys processors that one
 At ₹1,415 a month with GST on renewal it costs less than one Pipecat Cloud copy kept ready ($0.0005 a minute,
 about ₹2,052 a month at ₹95), so with a copy kept ready there it is the cheaper at any number of minutes;
 against Pipecat Cloud with none kept ready, from about 1,490 minutes a month (₹0.95 each).
+The cost record says ₹1,992 and 1,530 minutes for the same dollars, at that day's ₹92.21; ₹95 is the rate we plan with.
 
 **Its risk is the shared processor.** Hostinger says a server is slowed after hours of heavy use, gives no
 figure, and calls 1 to 10% taken by others normal. Gates L-2 and L-5 (`docs/OPERATIONS.md`) decide. If either
