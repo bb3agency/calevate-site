@@ -42,7 +42,7 @@ def _refused(status: int) -> ProblemError:
     if status in (401, 403):
         return ProblemError.business_rule(
             "resend_key_cannot_manage_webhooks",
-            "Resend did not let this key manage webhooks.",
+            "Resend did not let this key set up email reports.",
             remediation="In Resend, API Keys, make a key with Full access, paste it here, and "
             "delete it there once this is done.",
         )
@@ -51,7 +51,7 @@ def _refused(status: int) -> ProblemError:
         code="resend_unreachable",
         title="Resend did not answer as expected",
         detail=f"Resend answered {status}, so nothing was saved here.",
-        remediation="Try again in a minute, or set the webhook up in Resend by hand.",
+        remediation="Try again in a minute, or set the reports up in Resend by hand.",
     )
 
 

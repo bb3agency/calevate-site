@@ -124,7 +124,7 @@ def carries_any(headers: Mapping[str, str], *names: str) -> bool:
 
 def refuse_unsigned(hook: str) -> ProblemError:
     log.info("webhook_unsigned", extra={"hook": hook})
-    return ProblemError.unauthorized("This request carried no signature.")
+    return ProblemError.unauthorized("This was not signed, so it was not taken.")
 
 
 __all__ = [

@@ -429,8 +429,10 @@ async def test_a_retry_signed_with_the_replaced_secret_is_asked_about_never_beli
     raw, headers = _razorpay(body, "the-old-secret")
     async with _http() as http:
         answer = await http.post(RAZORPAY, content=raw, headers=headers)
+        again = await http.post(RAZORPAY, content=raw, headers=headers)
     assert answer.status_code == 200 and answer.json()["status"] == "reconciling"
-    assert queued == [payment_routes.RECONCILE_JOB]
+    assert again.json()["status"] == "reconciling"
+    assert queued == [payment_routes.RECONCILE_JOB] * 2
     assert await _topups(tenant_id) == [], "the old secret may have leaked"
     assert raised == []
 
