@@ -44,7 +44,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
 from whyb_shared.config import EngineName
-from whyb_shared.engine import AvailableNumber, VoiceEngine
+from whyb_shared.engine import AvailableNumber
 
 from apps.api.agents.models import series_for_e164
 from apps.api.billing.number_rental import RentalOutcome
@@ -65,6 +65,7 @@ from apps.api.engine.carrier_refusals import (
     NUMBER_TIED_TO_ACCOUNT,
     PAPERS_OTHER_ACCOUNT,
 )
+from apps.api.engine.carriers import on_our_plivo
 from apps.api.engine.number_papers import papers_account
 from apps.api.engine.number_shapes import (
     AvailableCity,
@@ -232,10 +233,16 @@ async def search_available(*, city: str | None, pattern: str | None) -> Availabl
 
 
 async def _offer_of(on: EngineName, e164: str) -> AvailableNumber | None:
-    """This number, if it is still on sale, with its price now."""
+    """This number, if it is still on sale, with its price now: asked for by its own digits, then
+    looked for in the list it was picked from, because Plivo's page shows `pattern` with an area
+    code only and does not say a whole number may be sent."""
     wanted = digits(e164)
-    listed = await _offers(on, starting=wanted.removeprefix("91")[:10])
-    return next((o for o in listed if digits(o.e164) == wanted), None)
+    tries = (wanted.removeprefix("91")[:10], None) if on == "pipecat" else (None,)
+    for starting in tries:
+        for offer in await _offers(on, starting=starting):
+            if digits(offer.e164) == wanted:
+                return offer
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -270,13 +277,17 @@ def _refused() -> ProblemError:
     )
 
 
-async def _held(engine: VoiceEngine, e164: str, *, account_ref: str | None) -> _Held:
+async def _held(on: EngineName, e164: str, *, account_ref: str | None) -> _Held:
     """Does our account hold `e164` now, and where this client's purchase would have put it
-    (`account_ref`, its own sub-account; None on an account without them)?"""
-    for number in await engine.list_engine_numbers():
-        if digits(number.e164) == digits(e164):
-            return "here" if number.account_ref == account_ref else "elsewhere"
-    return "nowhere"
+    (`account_ref`, its own sub-account at Plivo)? Plivo is asked for the one number: its list is
+    read one client's sub-account at a time."""
+    if on == "pipecat":
+        ours = await on_our_plivo(e164)
+        if ours is None:
+            return "nowhere"
+        return "here" if ours.account_ref == account_ref else "elsewhere"
+    listed = await engine_named(on).list_engine_numbers()
+    return "here" if any(digits(n.e164) == digits(e164) for n in listed) else "nowhere"
 
 
 #: `elsewhere`: held, but not in the sub-account this client's purchase buys into.
@@ -327,7 +338,7 @@ async def buy_for_client(
         filed = await read_application(session, tenant_id=tenant_id, account=papers_account(on))
     own_account = filed.account_ref if filed is not None else None
     with acting_on(on):
-        held = await _held(engine, e164, account_ref=own_account)
+        held = await _held(on, e164, account_ref=own_account)
         if held != "nowhere":
             if not asked_before or held == "elsewhere":
                 raise NotBoughtError(_gone())
@@ -403,7 +414,7 @@ async def buy_for_client(
             # it sold and will not switch on is given back (`PlivoCarrier.buy`), never read back.
             may_be_ours = exc.code != NUMBER_NOT_ACTIVE and (asked_before or not vendor_refused)
             if unclear or (
-                may_be_ours and await _held(engine, e164, account_ref=own_account) == "here"
+                may_be_ours and await _held(on, e164, account_ref=own_account) == "here"
             ):
                 raise
             if worded_for_us:

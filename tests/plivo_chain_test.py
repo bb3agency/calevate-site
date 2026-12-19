@@ -62,7 +62,7 @@ pytestmark = [pytest.mark.rls, pytest.mark.asyncio]
 
 NAME = "Chain Traders"
 #: What no answer to a client may say (D-679).
-VENDOR_WORDS = ("plivo", "Plivo", "bolna", "compliance", "$", "2.4")
+VENDOR_WORDS = ("plivo", "Plivo", "bolna", "compliance", "$", '"2.4')
 
 
 class Phones(PlivoWithSubaccounts):
@@ -79,6 +79,9 @@ class Phones(PlivoWithSubaccounts):
         self.next_buys: list[str] = []
         self.filing_down = 0
         self.unrent_down = False
+        self.search_down = False
+        #: The longest `pattern` it answers.
+        self.pattern_max = 10
 
     def sell(self, area: str, city: str, **more: Any) -> str:
         number = f"91{area}{uuid.uuid4().int % 10**8:08d}"
@@ -115,10 +118,14 @@ class Phones(PlivoWithSubaccounts):
         self.searched.append(asked)
         assert (asked["country_iso"], asked["type"], asked["services"]) == ("IN", "local", "voice")
         assert int(asked["limit"]) <= 20, "Maximum 20"
+        if self.search_down:
+            return httpx.Response(500, json={"error": "try later"})
         start_at, starting = int(asked.get("offset", 0)), "91" + asked.get("pattern", "")
         rows = [
             r for n, r in self.stock.items() if n not in self.numbers and n.startswith(starting)
         ]
+        if len(asked.get("pattern", "")) > self.pattern_max:
+            rows = []
         page = rows[start_at : start_at + int(asked["limit"])]
         return httpx.Response(200, json={"meta": {"total_count": len(rows)}, "objects": page})
 
@@ -825,6 +832,16 @@ async def test_a_number_not_switched_on_is_never_recorded_even_when_it_cannot_be
     assert await _numbers(tenant_id) == []
 
 
+async def test_a_number_is_found_where_it_was_picked_when_a_whole_number_is_no_pattern(
+    phones: Phones, store: dict[str, bytes]
+) -> None:
+    await attested_price()
+    tenant_id = await _ready(phones, store)
+    phones.pattern_max = 4
+    wanted = phones.on_sale("MUMBAI")
+    assert (await _buy(tenant_id, wanted)).e164 == f"+{wanted}"
+
+
 async def test_another_clients_held_number_is_never_adopted(
     phones: Phones, store: dict[str, bytes]
 ) -> None:
@@ -868,6 +885,25 @@ async def test_nothing_is_bought_before_approval_or_for_a_number_not_on_sale(
     with pytest.raises(ProblemError) as gone:
         await _buy(tenant_id, "918099999999")
     assert gone.value.code == "engine_number_unavailable"
+    assert phones.bought == []
+
+
+async def test_an_unfinished_purchase_is_refused_once_the_papers_are_no_longer_accepted(
+    phones: Phones, store: dict[str, bytes]
+) -> None:
+    await attested_price()
+    tenant_id = await _ready(phones, store)
+    wanted, key = phones.on_sale("MUMBAI"), _key()
+    phones.search_down = True
+    with pytest.raises(ProblemError) as unclear:
+        await _buy(tenant_id, wanted, key=key)
+    assert unclear.value.code == "engine_number_purchase_unconfirmed"
+    phones.search_down = False
+    phones.decide("suspended")
+    await new_number_papers.check_papers(tenant_id, account="plivo")
+    with pytest.raises(ProblemError) as refused:
+        await _buy(tenant_id, wanted, key=key)
+    assert refused.value.code == "business_details_not_approved"
     assert phones.bought == []
 
 

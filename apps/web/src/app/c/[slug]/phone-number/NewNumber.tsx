@@ -60,8 +60,9 @@ export function NewNumberTask({ task }: { task: NewNumber }) {
     <Section panel title="Your new number">
       <div className="space-y-4">
         <p className="text-meta tabular-nums text-ink-muted">Step {place} of 4</p>
-        <Body task={task} />
+        {/* First: it says why we ask, which the form below it does not. */}
         <FromUs note={task.note} />
+        <Body task={task} />
       </div>
     </Section>
   );
