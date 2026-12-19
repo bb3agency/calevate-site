@@ -208,8 +208,16 @@ class Conductor:
     # -- what the stages report --------------------------------------------------
 
     def ready(self) -> None:
-        """The pipeline runs and every provider has been reached or given up on."""
+        """The pipeline runs, though a provider's socket may still be opening."""
         self._ready = self._silent_from = self._last_sound = self._now()
+        if self._wait_to_open() is None:
+            # Not at the clock's next stroke, which is up to a tenth of a second of silence.
+            self._spawn(self._open())
+
+    def _wait_to_open(self) -> int | None:
+        """How long the opening is held for the person to speak first; None when it is not.
+        Whoever came back from a transfer is waiting to hear what became of it."""
+        return None if self._session.came_back else self._manners.wait_to_open_ms
 
     @property
     def ready_at(self) -> float | None:
@@ -764,8 +772,7 @@ class Conductor:
     async def _tick_opening(self, now: float) -> None:
         if self._ready is None:
             return
-        # Whoever came back from a transfer is waiting to hear what became of it.
-        wait = None if self._session.came_back else self._manners.wait_to_open_ms
+        wait = self._wait_to_open()
         if wait is None or (now - self._ready >= wait / 1000 and not self._caller_talks(now)):
             await self._open()
 
