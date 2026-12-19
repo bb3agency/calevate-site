@@ -84,6 +84,7 @@ export function FoldPanel({
   id,
   defaultOpen = true,
   reveal = 0,
+  onOpenChange,
   children,
 }: {
   title: string;
@@ -98,6 +99,8 @@ export function FoldPanel({
   defaultOpen?: boolean;
   /** Each new value opens the panel ("Show me" landing on something inside a folded one). */
   reveal?: number;
+  /** Told whether it is open, however that came about, so a costly list is read only once seen. */
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
   const [open, setOpenState] = useState(defaultOpen);
@@ -132,6 +135,9 @@ export function FoldPanel({
   useEffect(() => {
     if (reveal > 0) setOpen(true);
   }, [reveal, setOpen]);
+  const told = useRef(onOpenChange);
+  told.current = onOpenChange;
+  useEffect(() => told.current?.(open), [open]);
   const lastCommand = useRef(command);
   useEffect(() => {
     if (command && command !== lastCommand.current) setOpen(command.open);

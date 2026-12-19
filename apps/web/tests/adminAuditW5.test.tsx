@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import CallingNumbersPage from "@/app/admin/calling-numbers/page";
-import CallWordsPage from "@/app/admin/ops/call-words/page";
+import { ListeningSection } from "@/app/admin/ops/how-agents-speak/ListeningSection";
 import { AgentsScreen } from "@/app/admin/tenants/[tenantId]/agents/AgentsScreen";
 import TenantLayout from "@/app/admin/tenants/[tenantId]/layout";
 import { MarginPanel } from "@/app/admin/tenants/[tenantId]/MarginPanel";
@@ -159,7 +159,7 @@ describe("edge states that said the wrong thing", () => {
       ...CALL_WORDS,
       entries: CALL_WORDS.entries.map((entry) => ({ ...entry, edited: entry.asked_for ? true : entry.edited })),
     };
-    renderAdminPage(<CallWordsPage />, { [ADMIN_ME_PATH]: ME, [CALL_WORDS_PATH]: written });
+    renderAdminPage(<ListeningSection enabled />, { [ADMIN_ME_PATH]: ME, [CALL_WORDS_PATH]: written });
     expect(await screen.findByText("No list is waiting for your words.")).toBeTruthy();
     expect(screen.queryByText("No list matches.")).toBeNull();
   });

@@ -1,6 +1,6 @@
-import { SpokenStyleScreen } from "./SpokenStyleScreen";
+import { redirect } from "next/navigation";
 
-/** No `<h1>`: the admin shell prints the nav label as the page title. */
-export default function SpokenStylePage() {
-  return <SpokenStyleScreen />;
+/** The spoken-style review is on How agents speak (D-1137); saved links and old emails still land there. */
+export default function SpokenStylePage(): never {
+  redirect("/admin/ops/how-agents-speak#words");
 }

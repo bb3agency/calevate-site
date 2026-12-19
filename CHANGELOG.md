@@ -20,6 +20,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Webhooks in one place**: Operations > Webhooks shows every address vendors call, when each last did,
   why one was refused, and tests it. Resend connects in one press.
 - **References** start with WHV (invoices) and whv (receipts).
+- **How agents speak is one page**: spoken style, call words and call lines are together, and a
+  language is checked one item at a time, by key or thumb, the words real calls used first. Nothing
+  reaches callers until Publish. Hear a line, or ask for other wordings, for a few paise.
 - **It cannot go live by accident**: the database step refuses until the server has been moved to
   the new names, and the website build refuses until the Udyam certificate shows the new name.
 

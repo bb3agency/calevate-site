@@ -6,7 +6,7 @@ rules of 11 Oct 2026, D-744).
 
 The words live in `spoken_style.json` beside this module, not in code, so the founder can
 correct them without touching a prompt builder. Every entry there is AI-drafted and
-`needs_native_review`. The founder reviews them on the admin screen (Ops > Spoken style);
+`needs_native_review`. The founder reviews them on the admin screen (Ops > How agents speak);
 what they publish is stored by the API (`apps/api/ops/spoken_style_store.py`) and installed
 here with `install_published`, layered over the file: an edited or added entry replaces or
 joins the file's, a retired one is dropped, and an entry the founder approved is

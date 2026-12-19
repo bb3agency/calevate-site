@@ -328,6 +328,14 @@ export const UNSWEPT_SCREENS: Record<string, string> = {
         "swept: the agent page under `section=training` and `section=script`.",
     ]),
   ),
+  ...Object.fromEntries(
+    ["spoken-style", "call-words", "call-lines"].map((old) => [
+      `admin/ops/${old}/page.tsx`,
+      // CLOSED BY: deleting these files, a decision about old links.
+      "a server redirect into admin/ops/how-agents-speak (D-1137) — it renders no markup to " +
+        "scan, and under jsdom `redirect()` throws `NEXT_REDIRECT`. What it redirects TO is swept.",
+    ]),
+  ),
   "c/[slug]/verification/page.tsx": (
     "a server redirect into c/[slug]/verify-business (D-875), where what we hold about the " +
     "business sits beside the steps that change it — it renders no markup to scan, and " +

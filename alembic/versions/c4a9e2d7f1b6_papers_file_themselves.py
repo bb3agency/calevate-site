@@ -1,7 +1,7 @@
 """Clients' papers file themselves, and clients buy their own number on our own loop (D-1134)
 
 Revision ID: c4a9e2d7f1b6
-Revises: b7d3e1f5a9c2
+Revises: c3f7a1e9d5b4
 Create Date: 2026-12-19
 
 * `number_applications.filed_by` takes `itself`: an application the platform sent with nobody
@@ -24,7 +24,7 @@ from alembic import op
 from apps.api.db.migration_offline import probe_skipped_offline
 
 revision: str = "c4a9e2d7f1b6"
-down_revision: str | None = "b7d3e1f5a9c2"
+down_revision: str | None = "c3f7a1e9d5b4"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

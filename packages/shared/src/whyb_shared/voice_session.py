@@ -87,8 +87,8 @@ class HearingConfig(BaseModel):
     min_speech_ms: int | None = Field(default=None, ge=50, le=1000)
 
 
-#: More than Ops > Call words lets anybody save for one of these, over every list they are made of
-#: (`apps/api/ops/call_words_routes.MAX_LIST_ITEMS`): one word too many would end every call.
+#: More than Ops > How agents speak lets anybody save for one of these, over every list they are
+#: made of (`apps/api/ops/call_words_routes.MAX_LIST_ITEMS`): one word too many ends every call.
 _WORDS_MAX: Final = 2500
 
 

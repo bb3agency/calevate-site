@@ -25,7 +25,7 @@ from whyb_shared.languages import find_language
 
 ReviewStatus = Literal["needs_native_review", "native_reviewed"]
 
-#: The lines an agent says that the founder writes on Ops > Call lines (D-1119). The opening's
+#: The lines an agent says that the founder writes on Ops > How agents speak (D-1119). The opening's
 #: notices, the salutation joined to them and the privacy notice are not here: nothing on the
 #: console changes them.
 AgentLineKey = Literal["handover", "on_the_line", "still_there", "still_on_call"]
@@ -76,7 +76,7 @@ def by_language(key: str) -> dict[str, Any]:
     return {k: _frozen(v) for k, v in _entry(key)["by_language"].items()}
 
 
-#: What the founder wrote on Ops > Call lines, by (line, language tag): these entries and our
+#: What the founder wrote on Ops > How agents speak, by (line, language tag): these entries and our
 #: call loop's own lines (`voice_lines`).
 _written: Mapping[tuple[str, str], str] = {}
 

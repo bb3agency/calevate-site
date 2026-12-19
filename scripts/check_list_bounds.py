@@ -1072,6 +1072,21 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         )
         for route in ("GET /v1/ops/voice-lines", "PUT /v1/ops/voice-lines/{line}/{language}")
     },
+    **{
+        route: BoundedByConstruction(
+            by=(
+                "`items` is the language's entries as `GET /v1/ops/spoken-style/{language}` "
+                "bounds them plus one per fixed line (`spoken_lines.AGENT_LINE_KEYS`, "
+                "`voice_lines.LINE_KEYS`); an example's `turns` is `spoken_style.MAX_TURNS`; "
+                "`suggestions` is `spoken_suggest.MAX_SUGGESTIONS` (3)."
+            )
+        )
+        for route in (
+            "GET /v1/ops/speaking/{language}/review",
+            "POST /v1/ops/speaking/{language}/review",
+            "POST /v1/ops/speaking/{language}/suggest",
+        )
+    },
     "GET /v1/ops/engine-minute-prices": BoundedByConstruction(
         by=(
             "one row per engine in `billing/engine_minutes.ATTESTED_MINUTE_ENGINES` times "

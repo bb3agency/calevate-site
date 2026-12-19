@@ -2,20 +2,15 @@
 
 import { useEffect, useState } from "react";
 
-import { useAdminAccess } from "@/app/admin/access";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
-  RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
 } from "@/components/ui";
@@ -24,22 +19,12 @@ import {
   useVoiceLines,
   type VoiceLine,
   type VoiceLineGroup,
-  type VoiceLines,
 } from "@/lib/api/voiceLines";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { useOpenRows } from "../useOpenRows";
 
-const LINE_NAMES: Record<VoiceLineGroup["line"], string> = {
-  handover: "Putting the caller through",
-  on_the_line: "Are you still on the line?",
-  still_there: "Can you see it?",
-  still_on_call: "Are you still there?",
-  say_again: "The answer did not come",
-  trouble: "The call cannot go on",
-  time_up: "The call ran out of time",
-  cannot_share: "Asked for its instructions",
-};
+import { LINE_NAMES } from "./describe";
 
 const SOURCE_PILLS: Record<VoiceLine["source"], { tone: "ok" | "neutral" | "warn"; label: string }> = {
   written: { tone: "ok", label: "Your words" },
@@ -63,29 +48,12 @@ const KINDS: readonly { said_by: VoiceLineGroup["said_by"]; title: string; descr
   },
 ];
 
-type Show = "asked" | "all";
-
 /** What is said until the founder writes the line. */
 function meanwhile(row: VoiceLine): string | null {
   if (row.source === "draft") return "Until then callers hear this draft, written by a machine.";
   if (row.source === "platform") return "The voice platform asks in its own words, in the caller's language.";
   if (row.source === "missing") return `No ${row.language_name} line yet. Callers hear the English one.`;
   return null;
-}
-
-/** "Telugu 4, Hindi 4": how many lines wait in each language. */
-export function waitingByLanguage(lines: VoiceLines): string {
-  const counts = new Map<string, number>();
-  for (const group of lines.lines) {
-    for (const row of group.languages) {
-      // Counted at 0 too, so the languages keep the screen's order.
-      counts.set(row.language_name, (counts.get(row.language_name) ?? 0) + (row.waiting ? 1 : 0));
-    }
-  }
-  return [...counts]
-    .filter(([, count]) => count > 0)
-    .map(([name, count]) => `${name} ${count}`)
-    .join(", ");
 }
 
 function LineEditor({
@@ -207,16 +175,22 @@ function LineRow({
       <div className="flex flex-wrap items-start gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
         {/* Full width on a phone, so the pill wraps under the words instead of squeezing them. */}
         <div className="min-w-0 basis-full space-y-1 sm:basis-0 sm:flex-1">
-          <p className="text-body font-semibold text-ink">{row.language_name}</p>
+          <p className="text-body font-semibold text-ink">{LINE_NAMES[group.line]}</p>
+          <p className="text-meta text-ink-muted">{group.use}</p>
           {row.said ? (
             <p
-              className="break-words text-body text-ink-muted"
+              className="text-transcript text-ink [overflow-wrap:anywhere]"
               lang={row.source === "missing" ? "en-IN" : row.language}
             >
               {row.said}
             </p>
           ) : null}
           {note && row.offered ? <p className="text-meta text-ink-muted">{note}</p> : null}
+          {row.decided ? (
+            <p className="text-meta text-ink-muted">
+              Waiting for Publish: <span lang={row.language}>{row.decided}</span>
+            </p>
+          ) : null}
         </div>
         <div className="flex sm:justify-end">
         {!row.offered && row.source === "missing" ? (
@@ -252,119 +226,50 @@ function LineRow({
 }
 
 /**
- * Ops > Call lines (D-1119): the fixed sentences agents say, and what our own call service says
- * when something behind a call fails. The founder writes each in each language. The AI and
- * recording notices are not here.
+ * The fixed sentences callers hear in one language (D-1119): what agents say, and what our own
+ * call service says when something behind a call fails. A line saved here reaches callers at
+ * once; one decided in the review waits for Publish. The AI and recording notices are not here.
  */
-export function CallLinesScreen() {
-  const access = useAdminAccess("ops:manage", "change the fixed lines callers hear");
-  const list = useVoiceLines(!access.refused);
+export function LinesSection({ language, enabled }: { language: string; enabled: boolean }) {
+  const list = useVoiceLines(enabled);
   const editing = useOpenRows();
-  // Opens on the lines waiting for words, as Call words does, and on every line once none waits.
-  const [picked, setPicked] = useState<Show | null>(null);
-  const show: Show = picked ?? (list.data && list.data.waiting > 0 ? "asked" : "all");
-
-  const shown = (group: VoiceLineGroup) =>
-    group.languages.filter(
-      // A line being written stays, whatever is shown next.
-      (row) => show === "all" || row.waiting || editing.has(`${group.line}.${row.language}`),
+  if (!list.data) {
+    return list.error != null ? (
+      <ProblemNotice error={list.error} what="The lines could not be read." onRetry={() => void list.refetch()} />
+    ) : (
+      <Skeleton rows={4} label="Loading the lines" />
     );
-  const rows = (group: VoiceLineGroup, offered: boolean, maxChars: number) =>
-    shown(group)
-      .filter((row) => row.offered === offered)
-      .map((row) => {
-        const key = `${group.line}.${row.language}`;
-        return (
-          <LineRow
-            key={key}
-            group={group}
-            row={row}
-            maxChars={maxChars}
-            editing={editing.has(key)}
-            onEdit={() => editing.open(key)}
-            onClose={() => editing.close(key)}
-          />
-        );
-      });
-
+  }
+  const { lines, max_chars } = list.data;
   return (
-    <PageStack>
-      <PageTop
-        summaryPending={!access.refused && !list.data && list.error == null}
-        summary={
-          <>
-            {list.data && list.data.waiting > 0 ? (
-              <>
-                <b>{`${list.data.waiting} line${list.data.waiting === 1 ? " needs" : "s need"} your words`}</b>:{" "}
-                <span>{`${waitingByLanguage(list.data)}.`}</span>{" "}
-              </>
-            ) : null}
-            Fixed sentences callers hear, per language. Rewrite any of them.
-          </>
-        }
-      />
-      {access.refused ? (
-        <RestrictionNote reason={access.reason} />
-      ) : list.error != null && !list.data ? (
-        <Panel>
-          <ProblemNotice error={list.error} what="The lines could not be read." onRetry={() => void list.refetch()} />
-        </Panel>
-      ) : !list.data ? (
-        <Panel>
-          <Skeleton rows={6} label="Loading the lines" />
-        </Panel>
-      ) : (
-        <>
-          <SegmentedControl
-            label="Show"
-            value={show}
-            onValueChange={(value) => setPicked(value === "all" ? "all" : "asked")}
-            options={[
-              { value: "asked", label: `Needs your words (${list.data.waiting})` },
-              { value: "all", label: `All lines (${list.data.lines.reduce((total, group) => total + group.languages.length, 0)})` },
-            ]}
-          />
-          {list.data.lines.every((group) => shown(group).length === 0) ? (
-            <Panel>
-              <p className="text-body text-ink-muted">No line is waiting for your words.</p>
-            </Panel>
-          ) : null}
-          {KINDS.filter((kind) =>
-            list.data.lines.some((group) => group.said_by === kind.said_by && shown(group).length > 0),
-          ).map((kind) => (
-            <Section key={kind.said_by} title={kind.title} description={kind.description}>
-              <div className="flex flex-col gap-(--panel-gap,1.25rem)">
-                {list.data.lines
-                  .filter((group) => group.said_by === kind.said_by && shown(group).length > 0)
-                  .map((group) => {
-                    const later = rows(group, false, list.data.max_chars);
-                    return (
-                      <Section
-                        key={group.line}
-                        panel
-                        headingLevel={3}
-                        title={LINE_NAMES[group.line]}
-                        description={group.use}
-                      >
-                        <ul className="divide-y divide-line">
-                          {rows(group, true, list.data.max_chars)}
-                        </ul>
-                        {later.length > 0 ? (
-                          <details className="mt-3 text-body text-ink-muted">
-                            <summary className="cursor-pointer font-semibold text-ink">
-                              Languages clients cannot choose yet ({later.length})
-                            </summary>
-                            <ul className="mt-3 divide-y divide-line">{later}</ul>
-                          </details>
-                        ) : null}
-                      </Section>
-                    );
-                  })}
-              </div>
-            </Section>
-          ))}
-        </>
-      )}
-    </PageStack>
+    <div className="space-y-6">
+      {KINDS.map((kind) => {
+        const rows = lines
+          .filter((group) => group.said_by === kind.said_by)
+          .flatMap((group) =>
+            group.languages.filter((row) => row.language === language).map((row) => ({ group, row })),
+          );
+        return rows.length > 0 ? (
+          <Section key={kind.said_by} headingLevel={3} title={kind.title} description={kind.description}>
+            <ul className="divide-y divide-line">
+              {rows.map(({ group, row }) => {
+                const key = `${group.line}.${row.language}`;
+                return (
+                  <LineRow
+                    key={key}
+                    group={group}
+                    row={row}
+                    maxChars={max_chars}
+                    editing={editing.has(key)}
+                    onEdit={() => editing.open(key)}
+                    onClose={() => editing.close(key)}
+                  />
+                );
+              })}
+            </ul>
+          </Section>
+        ) : null;
+      })}
+    </div>
   );
 }

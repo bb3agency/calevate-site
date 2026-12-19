@@ -40,9 +40,7 @@ const SCREENS: [href: string, label: string, permission: string, hidden?: true][
   ["/admin/ops/config", "Platform configuration", "platform:config", true],
   ["/admin/ops/voices", "Voices", "ops:manage"],
   ["/admin/ops/voice-comparison", "Voice comparison", "ops:manage", true],
-  ["/admin/ops/spoken-style", "Spoken style", "ops:manage"],
-  ["/admin/ops/call-words", "Call words", "ops:manage"],
-  ["/admin/ops/call-lines", "Call lines", "ops:manage"],
+  ["/admin/ops/how-agents-speak", "How agents speak", "ops:manage"],
   ["/admin/ops/maintenance", "Planned maintenance", "ops:manage"],
   ["/admin/ops/engine", "Switch engine", "platform:config"],
   ["/admin/ops/dnc", "Do-not-call list", "ops:manage"],
@@ -181,9 +179,9 @@ describe("the admin sidebar's groups", () => {
   });
 
   it("keep the current page's group open, with nothing to fold it away", async () => {
-    pathname = "/admin/ops/call-words";
+    pathname = "/admin/ops/how-agents-speak";
     await renderShell();
-    expect(reachable("How agents speak")).toContain("Call words");
+    expect(reachable("How agents speak")).toContain("How agents speak");
     expect(heading("How agents speak")).toBeNull();
   });
 

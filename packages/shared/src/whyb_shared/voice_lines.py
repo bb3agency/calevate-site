@@ -1,7 +1,7 @@
 """The few sentences our own call loop says on its own account (D-1097, D-1119).
 
 `voice_lines.json` beside this module is the shipped default. The founder writes over a line,
-one language at a time, on Ops > Call lines; each API process installs what he
+one language at a time, on Ops > How agents speak; each API process installs what he
 wrote (`spoken_lines.install`), and the API sends a call the lines of its language when it opens
 (`VoiceSession.own_lines`), so a change is said on the next call without a deploy. The loop holds
 the same file for a line it was not sent.

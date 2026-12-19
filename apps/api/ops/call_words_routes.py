@@ -1,4 +1,4 @@
-"""Ops > Call words: the founder edits the words the call checks listen for (G-C2).
+"""Ops > How agents speak: the founder edits the words the call checks listen for (G-C2).
 
     GET /v1/ops/call-words          every entry: what is in force, the shipped default, and
                                      what the founder is asked to write

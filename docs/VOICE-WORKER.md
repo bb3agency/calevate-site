@@ -85,7 +85,7 @@ before a release", says what it covers.
 - **Noise.** A fan or a road can keep Sarvam hearing speech after the caller has finished. With no
   new word for two seconds they are taken to have (`own_loop_noise_wait_ms`).
 - **The words it listens for** are lists by language in `call_words.json` (`turn_taking.*`), edited
-  on Ops > Call words and sent with each call, so an edit reaches the next one.
+  on Ops > How agents speak and sent with each call, so an edit reaches the next one.
 - **Languages.** A reply in the letters of another of the agent's languages is spoken as that
   language, from its first sentence, and so are the loop's own lines and its fillers.
 - **Figures.** The model is told to write them in words. A phone number or long code it writes in
@@ -119,7 +119,7 @@ before a release", says what it covers.
 Four lines: it asks for a lost turn again, says the call cannot go on, says the time is up, and
 declines to read its instructions out. The shipped ones are in
 `packages/shared/src/whyb_shared/voice_lines.json`. The founder writes over any of them, one
-language at a time, on **Ops > Call lines**, which says which lines still need his words and what
+language at a time, on **Ops > How agents speak**, which says which lines still need his words and what
 callers hear until then: a machine's draft (Telugu, Hindi), or the English line in a language with
 none. The lines of every language the agent speaks are sent in `VoiceSession.own_lines` when a
 call opens, and a line is said in the language the agent is speaking then, so the next call says it

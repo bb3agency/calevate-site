@@ -131,7 +131,7 @@ def test_filler_words_are_left_out_of_what_is_ranked() -> None:
 
 
 def test_an_edit_on_the_console_reaches_search_without_a_restart() -> None:
-    """Ops > Call words installs revisions over the file; emptying the lists switches the
+    """Ops > How agents speak installs revisions over the file; emptying the lists switches the
     widening and the filler off in the running process."""
     shipped = call_words.shipped()
     emptied = {

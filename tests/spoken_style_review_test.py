@@ -1,4 +1,4 @@
-"""Ops > Spoken style, end to end against the database (D-744).
+"""Ops > How agents speak, end to end against the database (D-744).
 
 1. Only `ops:manage` reads or changes it, and publishing takes the step-up string.
 2. An entry change is audited and touches only the working copy; nothing reaches an agent

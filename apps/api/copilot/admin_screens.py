@@ -153,24 +153,10 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "ops:manage",
     ),
     AdminScreen(
-        "/admin/ops/spoken-style",
-        "Spoken style",
+        "/admin/ops/how-agents-speak",
         "How agents speak",
-        "How agents speak each language.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/ops/call-words",
-        "Call words",
         "How agents speak",
-        "Words the call checks listen for.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/ops/call-lines",
-        "Call lines",
-        "How agents speak",
-        "Fixed lines agents say.",
+        "Words agents use, lines callers hear, the language review, the call checks' word lists.",
         "ops:manage",
     ),
     AdminScreen(
