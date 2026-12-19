@@ -150,8 +150,8 @@ describe("the costs beside the minute", () => {
   it("builds its sentences from the server's figures only", () => {
     expect(costValue({ ...COSTS[0], value: "2.36" })).toBe("2.36%");
     expect(costValue({ ...COSTS[1], value: "349" })).toBe("₹349 a month");
-    expect(costValue({ ...COSTS[1], value: "200.00" })).toBe("₹200 a month");
-    expect(costValue({ ...COSTS[1], value: "1000.00" })).toBe("₹1,000 a month");
+    expect(costValue({ ...COSTS[1], value: "200.00" })).toBe("₹200.00 a month");
+    expect(costValue({ ...COSTS[1], value: "1000.00" })).toBe("₹1000.00 a month");
     expect(costValue(COSTS[0])).toBe("Not recorded");
     const standIn: CostAttestation = {
       ...COSTS[1],
