@@ -44,6 +44,7 @@ from apps.api.copilot.actions import (
     PROPOSES_ONLY,
     ActionTool,
     Executed,
+    OnScreen,
     Plan,
     ToolActor,
     WriteRefusedError,
@@ -53,6 +54,7 @@ from apps.api.copilot.actions import (
     parse_args,
 )
 from apps.api.copilot.identity import ASSISTANT_NAME
+from apps.api.copilot.quotes import fold, quoted_in
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.rbac import Permission
 from apps.api.inbound import lines as inbound_lines
@@ -82,10 +84,13 @@ def _where(holder: test_fixes.FixHolder) -> str:
 
 
 async def _holder(
-    session: AsyncSession, agent_id: UUID, holder_id: UUID | None
+    session: AsyncSession,
+    agent_id: UUID,
+    holder_id: UUID | None,
+    on_screen: OnScreen | None,
 ) -> test_fixes.FixHolder | None:
-    """Where the script fixes go: the named line or campaign, or the agent's only one. With
-    several and none named, the person is asked which, by name."""
+    """Where the script fixes go: the named line or campaign, the one on screen, or the
+    agent's only one. With several and none of those, the person is asked which, by name."""
     holders = await test_fixes.fix_holders(session, agent_id)
     if holder_id is not None:
         found = next((h for h in holders if h.id == holder_id), None)
@@ -96,6 +101,10 @@ async def _holder(
                 plain="That Inbound line or campaign does not use this agent.",
             )
         return found
+    if on_screen is not None:
+        here = next((h for h in holders if h.id == on_screen.id), None)
+        if here is not None:
+            return here
     if len(holders) > 1:
         names = "; ".join(f"{_where(h)} (id {h.id})" for h in holders)
         raise WriteRefusedError(
@@ -152,7 +161,7 @@ async def _plan_tests_fix(session: AsyncSession, actor: ToolActor, args: Mapping
             "appear in the agent's What it knows tab",
             plain="Fixes for this run are already being written.",
         )
-    holder = await _holder(session, parsed.agent_id, parsed.holder_id)
+    holder = await _holder(session, parsed.agent_id, parsed.holder_id, actor.on_screen)
     await require_ai_assist(session, tenant_id=actor.tenant_id)
     titles = [strip_invisible(str(r.get("title") or "")) for r in failures]
     count = "1 failed test" if len(failures) == 1 else f"{len(failures)} failed tests"
@@ -294,6 +303,9 @@ class _DraftArgs(BaseModel):
     #: Not in the schema: the person's own message, signed in by the planner
     #: (`_with_owners_words`), so the approval's re-plan carries the same words.
     owner_words: str | None = None
+    #: Not in the schema: the person's own message, signed in by the planner when the line or
+    #: campaign has no main task, and saved as it on approval.
+    main_task: str | None = None
 
 
 class _DraftHolder(BaseModel):
@@ -365,11 +377,14 @@ async def _agents_holder(session: AsyncSession, agent_id: UUID) -> _DraftHolder:
             text(_AGENT_HOLDERS_SQL), {"aid": agent_id, "limit": _MAX_HOLDERS_LISTED}
         )
     ).all()
+    name = await agent_name(session, agent_id)
     if not rows:
         raise WriteRefusedError(
-            "this agent has no Inbound line or campaign, and what a call says is written on "
-            "one; tell the person to give the agent one on Inbound or Campaigns first",
-            plain="This agent has no Inbound line or campaign yet.",
+            f"the agent you passed, “{name}”, has no Inbound line or campaign, and what a "
+            "call says is written on one. If the person means another agent's, look it up and "
+            f"call again with its `holder_id`; if they mean “{name}”, tell them to give it one "
+            "on Inbound or Campaigns first",
+            plain=f"“{name}” has no Inbound line or campaign yet.",
         )
     if len(rows) > 1:
         names = "; ".join(
@@ -378,7 +393,7 @@ async def _agents_holder(session: AsyncSession, agent_id: UUID) -> _DraftHolder:
             for r in rows
         )
         raise WriteRefusedError(
-            "this agent works on several Inbound lines and campaigns, each with its own "
+            f"“{name}” works on several Inbound lines and campaigns, each with its own "
             "script; if the person's words already name one of these, call again with its "
             "`holder_id`, otherwise ask the person which one to rewrite, then call again "
             f"with its `holder_id`: {names}",
@@ -386,6 +401,44 @@ async def _agents_holder(session: AsyncSession, agent_id: UUID) -> _DraftHolder:
         )
     only = rows[0]
     return _DraftHolder(kind=only.kind, id=only.id, name=str(only.name), agent_id=agent_id)
+
+
+async def _holder_on_screen(
+    session: AsyncSession, actor: ToolActor, parsed: _DraftArgs
+) -> tuple[_DraftHolder, _DraftHolder | None] | None:
+    """The line or campaign on the page the person is looking at, unless their words name
+    another; None when they are on no such page. Second, one the call named and they did not.
+
+    Decided here because the model cannot be trusted to: an id it picked could replace the
+    page's own without a word to the person. A name counts only when the call points at it
+    too, so a line called "Calls" is not named by every request about calls."""
+    if actor.staged or actor.on_screen is None:
+        return None
+    here = await _holder_row(session, actor.on_screen.id)
+    if here is None:
+        return None
+    request = _their_request(actor.said, parsed.instruction)
+    words = [said for said in (request, *actor.said[-1:]) if said]
+
+    async def agent_named(agent_id: UUID) -> bool:
+        return agent_id != here.agent_id and quoted_in(await agent_name(session, agent_id), words)
+
+    passed_over: _DraftHolder | None = None
+    for asked in (parsed.holder_id, parsed.agent_id):
+        if asked is None or asked == here.agent_id:
+            continue
+        other = await _holder_row(session, asked)
+        if other is not None:
+            if other.id == here.id:
+                return here, None
+            if quoted_in(other.name, words) or await agent_named(other.agent_id):
+                return other, None
+            passed_over = passed_over or other
+            continue
+        found = await id_kinds.identify(session, asked)
+        if found is not None and found.kind.key == "agent" and await agent_named(asked):
+            return await _agents_holder(session, asked), None
+    return here, passed_over
 
 
 async def _draft_holder(session: AsyncSession, parsed: _DraftArgs) -> _DraftHolder:
@@ -442,9 +495,45 @@ def _ask(parsed: _DraftArgs) -> dict[str, str]:
     return ask
 
 
-#: A message this short after the person's step list is a go-ahead ("yes", "do it"), so the
-#: list before it is still the request.
+#: A message this short may be a go-ahead ("yes", "do it") to the message before it, which is
+#: then still the request (`_is_go_ahead`).
 _GO_AHEAD_MAX: Final = 80
+
+#: From this share of its words, a text is taken to be made from another.
+_MADE_FROM: Final = 0.5
+
+
+def _share(made: str | None, source: str) -> float:
+    """How much of `made` is words of `source`, 0 to 1. Needs no word list, and reads 0
+    between two languages, where nothing is then concluded."""
+    words = set(fold(made or "").split())
+    return len(words & set(fold(source).split())) / len(words) if words else 0.0
+
+
+def _is_go_ahead(said: tuple[str, ...], instruction: str | None) -> bool:
+    """Whether the latest message only agrees to the one before it. A short message the
+    instruction was made from ("Make the greeting shorter") is a request of its own, and the
+    message before it is an older topic."""
+    return (
+        len(said) >= 2
+        and len(said[-1]) <= _GO_AHEAD_MAX
+        and _share(instruction, said[-1]) < _MADE_FROM
+    )
+
+
+def _from_the_latest(ask: dict[str, str], said: tuple[str, ...]) -> dict[str, str]:
+    """`ask` without an older topic passed on as the new request: an instruction made from an
+    earlier message, when their latest is a whole request about something else, is replaced by
+    that latest message. A short latest message may refer back ("do what I said about the
+    price"), so it is left to the model."""
+    instruction = ask.get("instruction")
+    if not instruction or not said or len(said[-1]) <= _GO_AHEAD_MAX:
+        return ask
+    latest = laid_out(strip_invisible(said[-1]))
+    older = max((_share(instruction, message) for message in said[:-1]), default=0.0)
+    if older < _MADE_FROM or _share(instruction, latest) >= _MADE_FROM:
+        return ask
+    return {**ask, "instruction": latest}
 
 
 def _with_owners_steps(ask: dict[str, str], said: tuple[str, ...]) -> dict[str, str]:
@@ -460,7 +549,7 @@ def _with_owners_steps(ask: dict[str, str], said: tuple[str, ...]) -> dict[str, 
     if _laid_out_by_them(ask.get("instruction")):
         return ask
     recent = said[-1:]
-    if len(said) >= 2 and len(said[-1]) <= _GO_AHEAD_MAX:
+    if _is_go_ahead(said, ask.get("instruction")):
         recent = said[-2:]
     for message in reversed(recent):
         kept = laid_out(strip_invisible(message))
@@ -486,7 +575,7 @@ def _with_owners_words(ask: dict[str, str], said: tuple[str, ...]) -> dict[str, 
     plan to every part they named (`owner_words.named_items`). Nothing is added when the
     instruction already is their message (`_with_owners_steps`). Off a conversation (an
     approval's re-plan) the words already signed into the arguments stay."""
-    recent = _their_request(said)
+    recent = _their_request(said, ask.get("instruction"))
     if recent is None:
         return ask
     kept = laid_out(strip_invisible(recent)).strip()
@@ -496,14 +585,32 @@ def _with_owners_words(ask: dict[str, str], said: tuple[str, ...]) -> dict[str, 
     return {**ask, "owner_words": kept}
 
 
-def _their_request(said: tuple[str, ...]) -> str | None:
+def _their_request(said: tuple[str, ...], instruction: str | None) -> str | None:
     """The person's message that asked for this draft: their latest, or the one before a
     short go-ahead ("yes, do it"); None off a conversation."""
     if not said:
         return None
-    if len(said) >= 2 and len(said[-1]) <= _GO_AHEAD_MAX:
-        return said[-2]
-    return said[-1]
+    return said[-2] if _is_go_ahead(said, instruction) else said[-1]
+
+
+def _as_main_task(parsed: _DraftArgs, ask: dict[str, str], said: tuple[str, ...]) -> str | None:
+    """What the person said the calls are for, word for word, to save as the main task the
+    line or campaign does not have; None when they have not said. Only a request that says
+    what the calls should do has an instruction, so "write the script" alone never becomes a
+    main task. Off a conversation the words already signed into the arguments stay.
+
+    A short latest message may be a go-ahead or the answer itself, written in another language
+    than the instruction; when nothing says which, both messages are kept, so what they said is
+    never lost (the card shows it before they approve)."""
+    if not said:
+        return parsed.main_task
+    instruction = ask.get("instruction")
+    if instruction is None:
+        return None
+    words = _their_request(said, instruction) or ""
+    if _is_go_ahead(said, instruction) and _share(instruction, said[-2]) < _MADE_FROM:
+        words = f"{said[-2]}\n{said[-1]}"
+    return laid_out(strip_invisible(words)).strip() or None
 
 
 def _laid_out_by_them(text: str | None) -> bool:
@@ -517,7 +624,8 @@ async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str
     allowance."""
     parsed = parse_args(_DraftArgs, args)
     said = () if actor.staged else actor.said
-    ask = _with_owners_words(_with_owners_steps(_ask(parsed), said), said)
+    ask = _with_owners_steps(_from_the_latest(_ask(parsed), said), said)
+    ask = _with_owners_words(ask, said)
     if len(ask.get("instruction", "")) > INSTRUCTION_MAX:
         raise WriteRefusedError(
             f"`instruction` holds at most {INSTRUCTION_MAX} characters. Put every change the "
@@ -525,7 +633,8 @@ async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str
             "never drop a change they asked for",
             plain=f"That request is longer than {INSTRUCTION_MAX} characters.",
         )
-    holder = await _draft_holder(session, parsed)
+    on_page = await _holder_on_screen(session, actor, parsed)
+    holder, passed_over = on_page or (await _draft_holder(session, parsed), None)
     needs = _HOLDER_PERMISSION[holder.kind]
     if not await may_act(session, actor, needs):
         raise WriteRefusedError(
@@ -534,12 +643,29 @@ async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str
             plain="Your role cannot change this script.",
         )
     main_task, status = await _draft_state(session, holder)
+    new_task = None
     if not main_task.strip():
-        raise WriteRefusedError(
-            f"{_holder_words(holder)} has no main task yet, and the script is written from "
-            f"it; tell the person to write the main task on its page under {_page_of(holder)}",
-            plain="Write its main task first.",
-        )
+        new_task = _as_main_task(parsed, ask, said)
+        if new_task is None:
+            raise WriteRefusedError(
+                f"{_holder_words(holder)} has no main task yet, and the script is written from "
+                "it. If their message says what its calls are for, call again with that as "
+                "`instruction` and it is saved as the main task; otherwise ask them what its "
+                "calls are for. Never send them to its page to type it",
+                plain="What should its calls do? Say it here in your own words.",
+            )
+        longest = campaign_workspace.MAIN_TASK_MAX
+        if len(new_task) > longest:
+            raise WriteRefusedError(
+                f"{_holder_words(holder)} has no main task yet, and their message is longer "
+                f"than one may be ({longest} characters); ask them to say what its calls are "
+                "for in fewer words",
+                plain=f"Say what its calls are for in under {longest:,} characters.",
+            )
+        # The main task is their message, so the request beside it would only repeat it.
+        ask.pop("owner_words", None)
+        if fold(ask.get("instruction", "")) == fold(new_task):
+            ask.pop("instruction", None)
     if status == "drafting":
         raise WriteRefusedError(
             f"{ASSISTANT_NAME} is already writing a draft on {_holder_words(holder)}; tell the "
@@ -550,16 +676,32 @@ async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str
     where = _holder_words(holder)
     return Plan(
         object_id=str(holder.agent_id),
-        title="Write a new script draft",
+        title=(
+            "Write a new script draft"
+            if new_task is None
+            else "Save the main task and write the script"
+        ),
         summary=(
-            f"{ASSISTANT_NAME} writes a new draft of what {where} says"
+            (
+                ""
+                if new_task is None
+                else f"Your words become the main task of {where}; you can edit it there. "
+            )
+            + f"{ASSISTANT_NAME} writes a new draft of what {where} says"
             + (" as you asked" if "instruction" in ask else "")
             + (f", in a {parsed.tone} tone" if parsed.tone else "")
             + f". It waits on its page under {_page_of(holder)} for you to review."
             + (" It replaces the draft waiting there now." if status == "ready" else "")
+            + (
+                ""
+                if passed_over is None
+                else f" If you meant {_holder_words(passed_over)}, say its name."
+            )
         ),
         current=None,
-        proposed=ask.get("instruction") or "A fresh draft from its main task and sources",
+        proposed=(
+            new_task or ask.get("instruction") or "A fresh draft from its main task and sources"
+        ),
         cost="Uses your account's AI help allowance.",
         reversal=(
             "Nothing reaches a caller until you keep the draft and put it live. Discard it "
@@ -572,6 +714,7 @@ async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str
             "instruction": ask.get("instruction"),
             "tone": parsed.tone,
             "owner_words": ask.get("owner_words"),
+            "main_task": new_task,
         },
     )
 
@@ -580,12 +723,20 @@ async def _execute_draft(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
     """The page route's own `request_proposal`, behind the allowance asked again at the door.
-    It queues the writer and answers at once; the draft lands on the holder's page."""
+    It queues the writer and answers at once; the draft lands on the holder's page. Their
+    words are saved as the main task first, unless one was written there meanwhile."""
     parsed = parse_args(_DraftArgs, args)
     assert parsed.holder_id is not None and parsed.holder_kind is not None  # signed in
     holder = await _draft_holder(session, parsed)
     await require_ai_assist(session, tenant_id=actor.tenant_id)
     ask = _ask(parsed) or None
+    new_task = parsed.main_task
+    if new_task is not None and (await _draft_state(session, holder))[0].strip():
+        new_task = None
+    if new_task is not None and holder.kind == "campaign":
+        await campaign_workspace.save_main_task(session, holder.id, new_task)
+    elif new_task is not None:
+        await inbound_lines.update_line(session, holder.id, main_task=new_task)
     if holder.kind == "campaign":
         proposal_id = (
             await campaign_workspace.request_proposal(
@@ -618,11 +769,14 @@ async def _execute_draft(
     asked: dict[str, Any] = {"tone": parsed.tone} if parsed.tone else {}
     if ask and "instruction" in ask:
         asked["instructed"] = True
+    if new_task is not None:
+        asked["main_task_saved"] = True
     return Executed(
         applied=True,
         queued=True,
         detail=(
-            f"Writing the new draft of {_holder_words(holder)} now. When it is ready it waits "
+            ("" if new_task is None else "Your words are saved as its main task. ")
+            + f"Writing the new draft of {_holder_words(holder)} now. When it is ready it waits "
             f"on its page under {_page_of(holder)}, where you review it and keep or discard "
             "it. Nothing changes on calls until you keep it."
         ),
@@ -659,17 +813,17 @@ SCRIPT_DRAFT: Final = ActionTool(
         {
             "agent_id": {
                 "anyOf": [{"type": "string"}, {"type": "null"}],
-                "description": "The agent, only when no line or campaign is named.",
+                "description": "Only when no line or campaign is named or on screen.",
             },
             "holder_id": {
                 "anyOf": [{"type": "string"}, {"type": "null"}],
                 "description": "Inbound line or campaign id (SCREEN STATE or "
-                "`campaigns_list`); null when the agent has one.",
+                "`campaigns_list`); null: the one on screen.",
             },
             "instruction": {
                 "anyOf": [{"type": "string"}, {"type": "null"}],
                 "description": f"Every change asked for, at most {INSTRUCTION_MAX} "
-                "characters, in their words; null for a fresh draft.",
+                "characters, or what its calls are for, in their words; null for neither.",
             },
             "tone": {
                 "anyOf": [{"type": "string", "enum": list(TONES)}, {"type": "null"}],

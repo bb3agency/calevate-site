@@ -500,10 +500,14 @@ one moved; `agent_script_suggest` is its tool.
   route's, of a line), audited under the page's own `campaign.script_requested` /
   `inbound_line.script_requested` with ids only (the typed instruction stays out, as on the
   page). Arguments `holder_id` (the line or campaign) or `agent_id` (its only one; an agent
-  with several and no `holder_id` is refused naming each, so Pip asks which), `instruction`
+  with several and no `holder_id` is refused naming each, so Pip asks which). Asked on a
+  line's or campaign's own page, the one on screen (`ToolActor.on_screen`, from the page's
+  `inbound_line_id` / `campaign_id` fact) is used whatever ids the model passed, unless the
+  person's words name the other one or its agent. `instruction`
   (every change the person asked for, at most `campaign_script_ask.INSTRUCTION_MAX`
-  characters) and `tone`. The planner refuses a holder with no main task or a draft already
-  being written, says when a waiting draft would be replaced, then asks the allowance; the
+  characters) and `tone`. A holder with no main task takes the person's own message as one,
+  shown on the card and saved on approval with the draft asked for; with nothing said about
+  what its calls are for, Pip asks. The planner refuses a draft already being written, says when a waiting draft would be replaced, then asks the allowance; the
   executor calls the route's own `campaigns.workspace.request_proposal` /
   `inbound.lines.request_proposal` with `ask`, so the draft is written by the same job and
   reviewed on the same page. The `agent_settings` script part labels what it prints as the
@@ -647,7 +651,8 @@ reviewed. No model is called, so nothing is metered and no allowance is checked.
   returns WHYB Voice's own instructions for a screen built around a chat with Pip, and
   `prompt.build_messages` places it after the live block and before the closing rules. It is
   trusted text, so it is never sent as SCREEN STATE, and it is per-screen, so it never enters
-  the cached prefix. Today only `/c/{slug}/agents/first` has one.
+  the cached prefix. `/c/{slug}/agents/first` has one, and one Inbound line's or campaign's
+  own page has a short one saying what "this" means.
 * **The first-agent tools.** `agent_create` takes `job` (`answer_calls`, `call_new_leads`,
   `call_leads`, or null; `answer_calls` with direction `both` is widened after the starter is
   written). Since D-855 the chat is "Talk it through with Pip instead" inside "Meet your

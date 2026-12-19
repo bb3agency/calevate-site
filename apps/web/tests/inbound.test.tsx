@@ -1,13 +1,16 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import InboundLinePage from "@/app/c/[slug]/inbound/[lineId]/page";
 import InboundPage from "@/app/c/[slug]/inbound/page";
+import { lineFacts } from "@/app/c/[slug]/inbound/lineFacts";
+import { useTaskBox } from "@/app/c/[slug]/campaigns/taskBox";
 import type { ActionsSettings, ActionTool } from "@/lib/api/actions";
 import type { Agent } from "@/lib/api/agents";
 import type { CampaignNumber } from "@/lib/api/campaigns";
 import type { Me } from "@/lib/api/client";
 import type { InboundLine } from "@/lib/api/inboundLines";
+import { useCopilotSurfaceHolder, type SurfaceHolder } from "@/lib/copilot/registry";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 
 import { businessProfileFixture } from "./businessProfileFixture";
@@ -235,6 +238,56 @@ describe("the inbound list", () => {
     await waitFor(() => expect(writes(rendered.calls).length).toBeGreaterThan(0));
     await new Promise((settle) => setTimeout(settle, 50));
     expect(writes(rendered.calls)).toHaveLength(1);
+  });
+});
+
+describe("what Pip is told on a line's page", () => {
+  /**
+   * The page declared nothing, so Pip knew only that some Inbound page was open and answered
+   * about another agent (19 Dec 2026). FAILS IF: the line stops saying which line it is.
+   */
+  it("names the line, its agent and that it has no main task", async () => {
+    let holder: SurfaceHolder | null = null;
+    function Probe() {
+      holder = useCopilotSurfaceHolder();
+      return null;
+    }
+    await renderClientPage(
+      <>
+        {linePage()}
+        <Probe />
+      </>,
+      lineRoutes(line()),
+    );
+    await screen.findByRole("textbox", { name: "What this line is for" });
+    const surface = (holder as SurfaceHolder | null)?.read();
+    const facts = Object.fromEntries((surface?.facts ?? []).map((fact) => [fact.key, fact.value]));
+    expect(surface?.route).toBe(`/c/acme/inbound/${LINE_ID}`);
+    expect(facts).toMatchObject({
+      inbound_line_id: LINE_ID,
+      agent_id: AGENT_ID,
+      agent_name: "Reception",
+      main_task: "not written yet",
+      script: "not written yet",
+      script_draft: "none",
+    });
+  });
+
+  it("keeps a long main task inside what the server accepts", () => {
+    const task = lineFacts(line({ main_task: "x".repeat(4000) })).find((fact) => fact.key === "main_task");
+    expect(task?.value.length).toBeLessThanOrEqual(2000);
+  });
+
+  it("shows the main task Pip saved in a box nobody typed in, and leaves typed words alone", () => {
+    const { result, rerender } = renderHook(({ saved }) => useTaskBox(saved), { initialProps: { saved: "" } });
+    expect(result.current.editing).toBe(true);
+    rerender({ saved: "Help callers." });
+    expect([result.current.editing, result.current.text]).toEqual([false, "Help callers."]);
+
+    const typing = renderHook(({ saved }) => useTaskBox(saved), { initialProps: { saved: "" } });
+    act(() => typing.result.current.setText("My own words"));
+    typing.rerender({ saved: "Help callers." });
+    expect([typing.result.current.editing, typing.result.current.text]).toEqual([true, "My own words"]);
   });
 });
 

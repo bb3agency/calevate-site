@@ -110,6 +110,7 @@ from apps.api.copilot.actions import (
     ActionTier,
     ActionTool,
     Executed,
+    OnScreen,
     Plan,
     ToolActor,
     Undo,
@@ -1152,6 +1153,7 @@ async def plan_write(
     *,
     actor: ToolActor | None,
     said: Sequence[str] | None = None,
+    on_screen: OnScreen | None = None,
 ) -> CopilotProposalEvent:
     """One write tool call → one signed proposal. READS ONLY.
 
@@ -1214,7 +1216,11 @@ async def plan_write(
         plan = await id_kinds.plan_correctably(
             tool.plan,
             session,
-            actor if said is None else replace(actor, said=tuple(said)),
+            replace(
+                actor,
+                said=actor.said if said is None else tuple(said),
+                on_screen=on_screen,
+            ),
             parsed_arguments,
         )
 
@@ -2108,6 +2114,7 @@ async def stage_for_approval(
     principal: Principal,
     job_id: UUID,
     said: Sequence[str] | None = None,
+    on_screen: OnScreen | None = None,
 ) -> StagedApproval:
     """Any action inside a background job: plan it, and park it in the inbox (D-694, D-729).
 
@@ -2152,7 +2159,11 @@ async def stage_for_approval(
         plan = await id_kinds.plan_correctably(
             tool.plan,
             session,
-            actor if said is None else replace(actor, said=tuple(said)),
+            replace(
+                actor,
+                said=actor.said if said is None else tuple(said),
+                on_screen=on_screen,
+            ),
             parsed_arguments,
         )
         pending = _pending_args(tool, plan, parsed_arguments)

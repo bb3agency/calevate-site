@@ -65,6 +65,7 @@ import { CopyScript } from "./CopyScript";
 import { NoSourcesHint, PipNote, TonePick, type Tone } from "./PipScriptAsk";
 import { PipAskRefused, PipFailed, PipWriting, retryable } from "./PipScriptStatus";
 import { FoldSection } from "./FoldSection";
+import { useTaskBox } from "./taskBox";
 import { SourcePicker, useChosenCount } from "./SourcePicker";
 import { CampaignFlow, FLOW_PART } from "./CampaignFlow";
 import { restoredToast } from "./ScriptVersions";
@@ -212,8 +213,7 @@ function GenerateScript({
 
 function MainTask({ campaignId, space, canWrite, refusal }: Props) {
   const { session } = useClientRealm();
-  const [editing, setEditing] = useState(space.main_task.trim() === "");
-  const [text, setText] = useState(space.main_task);
+  const { editing, setEditing, text, setText, reset } = useTaskBox(space.main_task);
   const save = useSaveMainTask(session, campaignId);
   const caps = useBusinessCapabilities();
   useActionFeedback(save, { errorDisplay: "inline" });
@@ -221,14 +221,13 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
   useUnsavedGuard(editing && dirty);
 
   const startEdit = () => {
-    setText(space.main_task);
+    reset();
     save.reset();
     setEditing(true);
   };
   const cancel = () => {
-    setText(space.main_task);
+    reset();
     save.reset();
-    setEditing(space.main_task.trim() === "");
   };
   const submit = () => save.mutate(text, { onSuccess: () => setEditing(false) });
 

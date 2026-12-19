@@ -16,7 +16,7 @@ from apps.api.agents import test_conversations
 from apps.api.campaigns import script_draft
 from apps.api.campaigns import workspace as campaign_workspace
 from apps.api.copilot import run_control, script_actions, write_tools
-from apps.api.copilot.actions import WriteRefusedError
+from apps.api.copilot.actions import OnScreen, WriteRefusedError
 from apps.api.copilot.schemas import CopilotDraftEvent, CopilotProposalEvent
 from apps.api.copilot.write_tools_test import _audit, _confirm, _outbox_jobs, _principal, _user_of
 from apps.api.db.base import uuid7
@@ -183,12 +183,20 @@ async def _campaign_of(tenant_id: UUID, agent_id: UUID, *, main_task: str | None
 
 
 async def _propose_draft(
-    tenant_id: UUID, token: str, args: dict[str, Any], *, role: str = "owner"
+    tenant_id: UUID,
+    token: str,
+    args: dict[str, Any],
+    *,
+    role: str = "owner",
+    said: tuple[str, ...] | None = None,
+    on_screen: OnScreen | None = None,
 ) -> CopilotProposalEvent:
     return await write_tools.plan_write(
         "script_draft",
         json.dumps(args),
         actor=write_tools.actor_for(_principal(tenant_id, _user_of(token), role=role)),
+        said=said,
+        on_screen=on_screen,
     )
 
 
@@ -383,3 +391,225 @@ async def test_an_approvals_re_plan_keeps_the_signed_words_and_invents_none() ->
             plan = await script_actions._plan_draft(session, staged_approver(actor, staged), staged)
         assert plan.args["owner_words"] == signed
         assert plan.args["instruction"] == base["instruction"]
+
+
+# --- the line or campaign on screen (founder, 19 Dec 2026) -----------------------------------
+
+ASKED = (
+    "People call this number for help with the Rytu Khata app. Greet them, ask what they "
+    "need, and help them install or use the app."
+)
+OLDER = "The users log in with a password instead of an OTP, so say that when they sign in."
+
+
+async def _another_agent(tenant_id: UUID, name: str) -> UUID:
+    """A second agent, a copy of the account's first, with no line or campaign."""
+    agent_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        columns = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT column_name FROM information_schema.columns "
+                        "WHERE table_name = 'agents' AND table_schema = 'public' "
+                        "AND is_generated = 'NEVER' "
+                        "AND column_name NOT IN ('id', 'name', 'engine_agent_ref')"
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        kept = ", ".join(f'"{c}"' for c in columns)
+        await session.execute(
+            text(
+                f"INSERT INTO agents (id, name, {kept}) "
+                f"SELECT :id, :name, {kept} FROM agents LIMIT 1"
+            ),
+            {"id": agent_id, "name": name},
+        )
+    return agent_id
+
+
+async def _line_of(
+    tenant_id: UUID, agent_id: UUID, name: str, *, main_task: str | None = None
+) -> UUID:
+    from apps.api.inbound import lines
+
+    async with tenant_session(tenant_id) as session:
+        return await lines.create_line(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            name=name,
+            main_task=main_task,
+            created_by=None,
+        )
+
+
+async def _holder_state(tenant_id: UUID, table: str, holder_id: UUID) -> tuple[Any, Any, Any]:
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text(f"SELECT main_task, script, script_proposal FROM {table} WHERE id = :h"),
+                {"h": holder_id},
+            )
+        ).one()
+    return row[0], row[1], row[2]
+
+
+async def test_the_line_on_screen_takes_their_words_though_the_model_named_another_agent() -> None:
+    """The production failure of 19 Dec 2026. FAILS IF: on a draft line with no main task, an
+    agent with no line picked by the model replaces the line on screen, the owner is sent off
+    to type the main task, an older topic is passed on as the request, or anything is saved
+    or goes live before the approval."""
+    tenant_id, _slug, token = await _make_tenant()
+    varsha = await _agent_of(tenant_id)
+    anjali = await _another_agent(tenant_id, "Anjali")
+    line_id = await _line_of(tenant_id, varsha, "Calls to your number")
+    await _campaign_of(tenant_id, varsha, main_task="Renew every policy.")
+
+    proposal = await _propose_draft(
+        tenant_id,
+        token,
+        {"agent_id": str(anjali), "instruction": OLDER},
+        said=(OLDER, ASKED),
+        on_screen=OnScreen("inbound_line", line_id),
+    )
+    assert "the Inbound line “Calls to your number”" in proposal.summary
+    assert "you can edit it there" in proposal.summary
+    assert proposal.proposed == ASKED
+    assert await _holder_state(tenant_id, "inbound_lines", line_id) == (None, None, None)
+
+    outcome = await _confirm(tenant_id, _user_of(token), proposal.token)
+    assert outcome.applied and outcome.queued is True
+    main_task, script, draft = await _holder_state(tenant_id, "inbound_lines", line_id)
+    assert main_task == ASKED
+    assert script is None and draft["status"] == "drafting"
+    assert "password" not in json.dumps(draft)
+
+
+async def test_a_campaign_on_screen_with_no_main_task_takes_their_words() -> None:
+    tenant_id, _slug, token = await _make_tenant()
+    campaign_id = await _campaign_of(tenant_id, await _agent_of(tenant_id), main_task=None)
+    proposal = await _propose_draft(
+        tenant_id,
+        token,
+        {"instruction": "Greet callers and help them install the app."},
+        said=(ASKED, "yes, do it"),
+        on_screen=OnScreen("campaign", campaign_id),
+    )
+    assert "the campaign “Renewals”" in proposal.summary
+    assert proposal.proposed == ASKED
+    await _confirm(tenant_id, _user_of(token), proposal.token)
+    main_task, script, draft = await _holder_state(tenant_id, "campaigns", campaign_id)
+    assert (main_task, script, draft["status"]) == (ASKED, None, "drafting")
+
+
+async def test_a_main_task_written_before_the_approval_is_kept() -> None:
+    tenant_id, _slug, token = await _make_tenant()
+    campaign_id = await _campaign_of(tenant_id, await _agent_of(tenant_id), main_task=None)
+    proposal = await _propose_draft(
+        tenant_id,
+        token,
+        {"holder_id": str(campaign_id), "instruction": ASKED},
+        said=(ASKED,),
+    )
+    async with tenant_session(tenant_id) as session:
+        await campaign_workspace.save_main_task(session, campaign_id, "Their own words.")
+    outcome = await _confirm(tenant_id, _user_of(token), proposal.token)
+    assert "saved as its main task" not in outcome.detail
+    assert (await _holder_state(tenant_id, "campaigns", campaign_id))[0] == "Their own words."
+
+
+async def test_the_line_on_screen_wins_until_their_words_name_another() -> None:
+    """FAILS IF: an id the person never named replaces the line on screen without a word, or
+    a line, or an agent, they did name is ignored."""
+    tenant_id, _slug, token = await _make_tenant()
+    varsha = await _agent_of(tenant_id)
+    anjali = await _another_agent(tenant_id, "Anjali")
+    here = await _line_of(tenant_id, varsha, "Front desk", main_task="Book visits.")
+    other = await _line_of(tenant_id, anjali, "Evening calls", main_task="Take messages.")
+    page = OnScreen("inbound_line", here)
+
+    async def summary(said: str, **args: Any) -> str:
+        args = {"instruction": "Use a warmer greeting.", **args}
+        return (await _propose_draft(tenant_id, token, args, said=(said,), on_screen=page)).summary
+
+    unnamed = await summary("Use a warmer greeting.", holder_id=str(other))
+    assert "what the Inbound line “Front desk” says" in unnamed
+    assert "If you meant the Inbound line “Evening calls”, say its name." in unnamed
+    assert "Front desk" in await summary("Use a warmer greeting.", agent_id=str(anjali))
+    assert "Front desk" in await summary("Use a warmer greeting.", agent_id=str(varsha))
+    # The id of the line on screen in the other slot is the line on screen.
+    assert "Front desk" in await summary("Use a warmer greeting.", agent_id=str(here))
+
+    by_name = await summary("Use a warmer greeting on evening calls.", holder_id=str(other))
+    assert "what the Inbound line “Evening calls” says" in by_name
+    by_agent = await summary("Give Anjali a warmer greeting.", agent_id=str(anjali))
+    assert "what the Inbound line “Evening calls” says" in by_agent
+    by_agents_line = await summary("Give Anjali a warmer greeting.", holder_id=str(other))
+    assert "what the Inbound line “Evening calls” says" in by_agents_line
+
+
+async def test_a_neighbours_line_on_screen_is_nobodys() -> None:
+    tenant_id, _slug, token = await _make_tenant()
+    neighbour, _, _ = await _make_tenant()
+    theirs = await _line_of(neighbour, await _agent_of(neighbour), "Theirs")
+    with pytest.raises(WriteRefusedError) as refused:
+        await _propose_draft(
+            tenant_id, token, {}, said=(ASKED,), on_screen=OnScreen("inbound_line", theirs)
+        )
+    assert "Theirs" not in refused.value.reason
+
+
+async def test_the_refusals_name_the_agent_and_never_send_them_off_to_type() -> None:
+    tenant_id, _slug, token = await _make_tenant()
+    anjali = await _another_agent(tenant_id, "Anjali")
+    with pytest.raises(WriteRefusedError) as none:
+        await _propose_draft(tenant_id, token, {"agent_id": str(anjali)})
+    assert none.value.plain == "“Anjali” has no Inbound line or campaign yet."
+
+    campaign_id = await _campaign_of(tenant_id, await _agent_of(tenant_id), main_task=None)
+    page = OnScreen("campaign", campaign_id)
+    with pytest.raises(WriteRefusedError) as unsaid:
+        await _propose_draft(tenant_id, token, {}, said=("Write the script.",), on_screen=page)
+    assert "Say it here" in unsaid.value.plain
+    with pytest.raises(WriteRefusedError) as long:
+        await _propose_draft(
+            tenant_id,
+            token,
+            {"instruction": "Help them install the app."},
+            said=("Help them install the app. " * 200,),
+            on_screen=page,
+        )
+    assert "4,000" in long.value.plain
+
+
+async def test_test_fixes_go_to_the_line_on_screen() -> None:
+    from whyb_shared.call_script import CallScript
+
+    from apps.api.inbound.lines import create_line
+
+    tenant_id, _slug, token = await _make_tenant()
+    agent_id = await _agent_of(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        ids = [
+            await create_line(
+                session,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                name=name,
+                script=CallScript(schema_version=2, opening_line="Namaskaram"),
+                created_by=None,
+            )
+            for name in ("Main line", "After hours")
+        ]
+    await _failed_run(tenant_id, agent_id, verdicts=("failed",))
+    proposal = await write_tools.plan_write(
+        "agent_tests_fix",
+        json.dumps({"agent_id": str(agent_id), "test_keys": None}),
+        actor=write_tools.actor_for(_principal(tenant_id, _user_of(token))),
+        on_screen=OnScreen("inbound_line", ids[1]),
+    )
+    assert "the Inbound line “After hours”" in proposal.summary

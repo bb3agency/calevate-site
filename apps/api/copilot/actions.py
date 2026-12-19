@@ -172,6 +172,15 @@ async def agent_name(session: AsyncSession, agent_id: UUID) -> str:
 
 
 @dataclass(frozen=True, slots=True)
+class OnScreen:
+    """The Inbound line or campaign whose page the person has open. Sent by the browser, so
+    a planner reads its row under RLS before acting on it."""
+
+    kind: Literal["inbound_line", "campaign"]
+    id: UUID
+
+
+@dataclass(frozen=True, slots=True)
 class ToolActor:
     """Who an action is run for. Ids only (hard rule 6).
 
@@ -193,6 +202,10 @@ class ToolActor:
     #: values, not messages in order, so a planner that picks out "the person's latest
     #: message" must use the words already signed into the arguments instead.
     staged: bool = False
+    #: The line or campaign on the page the conversation is beside. "This" means it, and so
+    #: does a request that names no other; a planner must not let an id the model picked
+    #: replace it (founder, 19 Dec 2026).
+    on_screen: OnScreen | None = None
 
 
 def actor_for(principal: Principal) -> ToolActor | None:

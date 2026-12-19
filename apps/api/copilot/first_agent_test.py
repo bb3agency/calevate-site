@@ -19,7 +19,11 @@ from apps.api.copilot import prompt, write_tools
 from apps.api.copilot.console_actions import _AgentEditArgs, _describe_edit
 from apps.api.copilot.console_actions_test import _draft_agent
 from apps.api.copilot.schemas import CopilotAskIn, CopilotScreen
-from apps.api.copilot.screen_guides import FIRST_AGENT_GUIDE, screen_guide
+from apps.api.copilot.screen_guides import (
+    FIRST_AGENT_GUIDE,
+    LINE_OR_CAMPAIGN_GUIDE,
+    screen_guide,
+)
 from apps.api.copilot.write_tools_test import _audit, _confirm, _principal, _user_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
@@ -436,3 +440,10 @@ def test_the_guide_names_only_tools_that_exist() -> None:
     tools |= {tool.name for tool in service.realm_read_tools("client")}
     arguments = {"job", "answer_calls", "call_new_leads", "call_leads", "opening_line", "inbound"}
     assert named - arguments <= tools, named - arguments - tools
+
+
+def test_only_one_lines_or_campaigns_own_page_says_what_this_means() -> None:
+    for route in ("/c/acme/inbound/0192f0aa", "/c/acme/campaigns/0192f0aa/edit"):
+        assert screen_guide(route) == LINE_OR_CAMPAIGN_GUIDE
+    for route in ("/c/acme/inbound", "/c/acme/campaigns", "/c/acme/campaigns/new", "/c/acme"):
+        assert screen_guide(route) == ""

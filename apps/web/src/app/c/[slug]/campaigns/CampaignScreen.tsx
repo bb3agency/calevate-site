@@ -22,7 +22,7 @@ import {
   useUnscheduleCampaign,
   useUpdateCampaign,
 } from "@/lib/api/campaigns";
-import { useCampaignQuestions } from "@/lib/api/campaignWorkspace";
+import { useCampaignQuestions, useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { SHOW_FINDING_EVENT } from "@/lib/api/scriptChecks";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
@@ -55,6 +55,7 @@ import {
 import { FoldGroup, FoldSection } from "./FoldSection";
 import { JobAlerts } from "./JobAlerts";
 import { jobBack } from "./jobBack";
+import { jobFacts } from "./jobFacts";
 import { OtherCallSettings } from "./OtherCallSettings";
 import { LaunchGate, useChecksLeft } from "./LaunchGate";
 import { ScheduleCards } from "./ScheduleCards";
@@ -215,8 +216,10 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
 
   /*
    * THIS CAMPAIGN, DECLARED TO THE ASSISTANT: facts only, no person. "Ask Pip about this
-   * campaign" reads its results through the `campaign_detail` tool by this id.
+   * campaign" reads its results through the `campaign_detail` tool by this id. The main task
+   * and script are read from what the script tab already loaded, never fetched for this.
    */
+  const workspace = useCampaignWorkspace(session, campaignId, false);
   useCopilotSurface(
     data
       ? {
@@ -226,6 +229,9 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
           fields: [],
           facts: [
             { key: "campaign_id", label: "This campaign's id", value: campaignId },
+            { key: "agent_id", label: "The id of the agent that makes its calls", value: data.agent_id },
+            { key: "agent_name", label: "The agent that makes its calls", value: data.agent_name },
+            ...(workspace.data ? jobFacts(workspace.data) : []),
             { key: "status", label: "Status", value: data.status },
             { key: "pause_reason", label: "Why it is paused", value: data.pause_reason ?? "not paused" },
             {

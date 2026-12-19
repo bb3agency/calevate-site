@@ -30,7 +30,11 @@ import { useInboundLine } from "@/lib/api/inboundLines";
 import { useLineCallers, type OwedCaller } from "@/lib/api/inboundToday";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
+import { useCopilotSurface } from "@/lib/copilot/registry";
+import { noFill } from "@/lib/copilot/types";
 import { owedFamily } from "@/lib/resultTone";
+
+import { lineFacts } from "./lineFacts";
 
 type Show = "missed" | "asked" | "message";
 
@@ -63,6 +67,19 @@ export function LineCallersScreen({ slug, lineId }: { slug: string; lineId: stri
   const params = useSearchParams();
   const [show, setShow] = useState<Show | null>(() => initialShow(params.get("show")));
   const back = { href: href(`/c/${slug}/inbound/${encodeURIComponent(lineId)}`), label: line.data?.name ?? "The line" };
+
+  useCopilotSurface(
+    line.data
+      ? {
+          route: `/c/${slug}/inbound/${lineId}/callers`,
+          title: `${line.data.name}: call them back`,
+          realm: "client",
+          fields: [],
+          facts: lineFacts(line.data),
+          apply: noFill,
+        }
+      : null,
+  );
 
   const all = callers.data?.callers ?? [];
   const shown = show ? all.filter((c) => kindOf(c) === show) : all;

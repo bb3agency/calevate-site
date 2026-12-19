@@ -90,6 +90,7 @@ import {
 } from "@/lib/api/scriptChecks";
 import { TestCallForm } from "../campaigns/CampaignBoosters";
 import { ScriptSummary } from "../campaigns/CampaignWorkspace";
+import { useTaskBox } from "../campaigns/taskBox";
 import { JobNotes, lineNotesTakeEffect } from "../campaigns/CampaignNotes";
 import { FoldGroup, FoldSection } from "../campaigns/FoldSection";
 import { JobAlerts } from "../campaigns/JobAlerts";
@@ -102,10 +103,13 @@ import { SourcePicker, useChosenCount } from "../campaigns/SourcePicker";
 
 import { NeedsYouMark } from "../calls/callColumns";
 import { CallBackButton, MissedCallBackSwitch, TodayCounts } from "./LineToday";
+import { lineFacts } from "./lineFacts";
 import { LineStatusPill, lineState } from "./lineStatus";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { useCopilotSurface } from "@/lib/copilot/registry";
+import { noFill } from "@/lib/copilot/types";
 import { NOT_ACTIVATED_CODE } from "@/lib/api/numberProvisioning";
 import { ApiProblem } from "@/lib/api/client";
 
@@ -166,6 +170,23 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
     list,
     agentHref: (id) => href(`/c/${slug}/agents/${id}`),
   });
+
+  /*
+   * This line, declared to the assistant. Without it Pip is told only that some Inbound page is
+   * open, and answers about whichever agent it picks.
+   */
+  useCopilotSurface(
+    line.data
+      ? {
+          route: `/c/${slug}/inbound/${lineId}`,
+          title: line.data.name,
+          realm: "client",
+          fields: [],
+          facts: lineFacts(line.data),
+          apply: noFill,
+        }
+      : null,
+  );
 
   if (line.isLoading) {
     return (
@@ -322,16 +343,14 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
   const { session } = useClientRealm();
   // What a good call does for THIS business (its written copy), a neutral goal before.
   const placeholder = `For example: ${useVerticalExamples().callGoal}`;
-  const [editing, setEditing] = useState(line.main_task.trim() === "");
-  const [text, setText] = useState(line.main_task);
+  const { editing, setEditing, text, setText, reset } = useTaskBox(line.main_task);
   const save = useUpdateInboundLine(session, line.id);
   useActionFeedback(save, { errorDisplay: "inline" });
   const dirty = text.trim() !== line.main_task.trim();
   useUnsavedGuard(editing && dirty);
   const cancel = () => {
-    setText(line.main_task);
+    reset();
     save.reset();
-    setEditing(line.main_task.trim() === "");
   };
   return (
     <FoldSection id="line-main-task" title="What this line is for" tone="task" hint="What should this line do for callers?" info={MAIN_TASK_INFO}>
@@ -390,7 +409,7 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
             disabled={!canWrite}
             title={refusal}
             onClick={() => {
-              setText(line.main_task);
+              reset();
               save.reset();
               setEditing(true);
             }}
