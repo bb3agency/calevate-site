@@ -8,6 +8,7 @@ import type { Agent } from "@/lib/api/agents";
 import type { CallOutcomes } from "@/lib/api/callOutcomes";
 import type { LaunchCheck } from "@/lib/api/campaigns";
 import type { Me } from "@/lib/api/client";
+import { useCopilotSurfaceHolder, type SurfaceHolder } from "@/lib/copilot/registry";
 
 import {
   FIXTURE_AGENT_ID as AGENT_ID,
@@ -941,6 +942,28 @@ describe("what a campaign is for", () => {
     await screen.findByText(/3 of 4/);
     expect(container.textContent).toContain("3 of 4");
     expect(container.textContent).toContain("1 unclear");
+  });
+});
+
+describe("what Pip is told on a campaign's page", () => {
+  it("names the campaign, its agent and its main task", async () => {
+    let holder: SurfaceHolder | null = null;
+    function Probe() {
+      holder = useCopilotSurfaceHolder();
+      return null;
+    }
+    await renderClientPage(
+      <>
+        {campaignPage()}
+        <Probe />
+      </>,
+      detail(progressFixture()),
+    );
+    await vi.waitFor(() => {
+      const facts = (holder as SurfaceHolder | null)?.read().facts ?? [];
+      expect(facts.find((fact) => fact.key === "campaign_id")?.value).toBe(CAMPAIGN_ID);
+      expect(facts.map((fact) => fact.key)).toEqual(expect.arrayContaining(["agent_name", "main_task", "script"]));
+    });
   });
 });
 
