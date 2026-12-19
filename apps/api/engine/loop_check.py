@@ -19,7 +19,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import Final, Literal
 
-import websockets
+from websockets import WebSocketException, connect
 from whyb_shared.config import Settings
 from whyb_shared.loop_places import LoopPlace, address_of, shared_build
 from whyb_shared.plivo_signature import (
@@ -100,7 +100,7 @@ async def _ring(cfg: Settings, place: LoopPlace) -> tuple[bool, _Seen | None]:
     until = time.monotonic() + WAIT_S[place]
     opened = False
     try:
-        async with websockets.connect(
+        async with connect(
             url, additional_headers=_headers(cfg, url), open_timeout=WAIT_S[place], close_timeout=2
         ) as socket:
             opened = True
@@ -112,7 +112,7 @@ async def _ring(cfg: Settings, place: LoopPlace) -> tuple[bool, _Seen | None]:
                 # Read so that the loop's own closing is noticed; nothing it sends is wanted.
                 with suppress(TimeoutError):
                     await asyncio.wait_for(socket.recv(), _LOOK_EVERY_S)
-    except (OSError, TimeoutError, websockets.WebSocketException) as exc:
+    except (OSError, TimeoutError, WebSocketException) as exc:
         log.warning("loop_check_closed", extra={"place": place, "error": type(exc).__name__})
     return opened, await _seen(call_id)
 

@@ -378,8 +378,8 @@ async def test_nobody_joining_brings_the_caller_back_to_the_agent(
 ) -> None:
     ref, _ = call
 
-    async def takes_calls() -> str:
-        return "takes_calls"
+    async def takes_calls() -> tuple[str, str]:
+        return "takes_calls", "own_server"
 
     monkeypatch.setattr(carrier_routes, "_loop_stands", takes_calls)
     came = {"CallUUID": "caller-leg", "CallStatus": "in-progress"}
@@ -397,8 +397,8 @@ async def test_nobody_joining_while_our_loop_is_full_is_told_and_ended(
 ) -> None:
     ref, _ = call
 
-    async def full() -> str:
-        return "full"
+    async def full() -> tuple[str, str]:
+        return "full", "own_server"
 
     monkeypatch.setattr(carrier_routes, "_loop_stands", full)
     came = {"CallUUID": "caller-leg", "CallStatus": "in-progress"}
@@ -411,8 +411,8 @@ async def test_nobody_joining_with_no_call_service_address_is_told_and_ended(
 ) -> None:
     ref, _ = call
 
-    async def takes_calls() -> str:
-        return "takes_calls"
+    async def takes_calls() -> tuple[str, str]:
+        return "takes_calls", "own_server"
 
     def nowhere(*args: Any, **kwargs: Any) -> str:
         raise ProblemError.business_rule("voice_worker_unset", "No call service address is saved.")

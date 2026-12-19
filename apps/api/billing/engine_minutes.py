@@ -439,8 +439,8 @@ async def engine_minute_cost(
     unpriced and names that key: a cost with two legs missing would read as complete.
 
     `hosted_seconds` is how long the call was on Pipecat Cloud. Its minute is added, unrounded (it
-    is "measured to the second", `pipecat-cloud/fundamentals/scaling.md:274`), unless the rung's price
-    holds hosting already; with no price attested for it the call is unpriced and names it.
+    is "measured to the second", `pipecat-cloud/fundamentals/scaling.md:274`), unless the rung's
+    price holds hosting already; with no price attested for it the call is unpriced and names it.
     """
     _require_engine(engine)
     # `currency_stated=True` on both returns below: the figure is an operator-attested
