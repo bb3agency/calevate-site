@@ -43,6 +43,7 @@ from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.utils.text.word_count import count_spoken_words
 from whyb_shared.speech_stops import Note, SpeechWatch
 
+from voice_worker.guard import never_costs_a_reply
 from voice_worker.ledger import CallLedger
 from voice_worker.manners import Conductor
 from voice_worker.providers import told
@@ -330,7 +331,9 @@ class Turns(FrameProcessor):
         """The conversation with a line about this turn after it, when there is one to say. Last, so
         what the model's provider has cached of the request still serves; on a copy, so the next
         turn does not read it."""
-        self._note = self._watch.note(self._ledger.conversation(asked.messages))
+        self._note = None
+        with never_costs_a_reply("note"):
+            self._note = self._watch.note(self._ledger.conversation(asked.messages))
         if self._note is None:
             return asked
         return LLMContext([*asked.messages, told(self._note.text)], asked.tools, asked.tool_choice)

@@ -17,7 +17,8 @@ from __future__ import annotations
 import asyncio
 import re
 import unicodedata
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
+from contextlib import contextmanager
 from typing import Final
 
 from loguru import logger
@@ -131,6 +132,15 @@ class LeakCheck:
         )
 
 
+@contextmanager
+def never_costs_a_reply(step: str) -> Iterator[None]:
+    """A check that breaks is logged, and the model is then said as it wrote."""
+    try:
+        yield
+    except Exception as exc:
+        logger.bind(step=step, error=type(exc).__name__).error("speech_check_failed")
+
+
 class SpokenGuard(FrameProcessor):
     """Between the model and the voice: text in, finished sentences out, without the mistakes the
     call's `SpeechWatch` can see coming."""
@@ -202,7 +212,8 @@ class SpokenGuard(FrameProcessor):
             if reply is not None:
                 await self._on_end(reply, self._spoke, self._called)
             if gate is not None:
-                gate.over()
+                with never_costs_a_reply("reply_over"):
+                    gate.over()
             return
         await self.push_frame(frame, direction)
 
@@ -219,9 +230,10 @@ class SpokenGuard(FrameProcessor):
         note = self._note_sent()
         if note is not None:
             self._watch.note_used(note)
-        self._gate = (
-            self._watch.reply(self._ledger.conversation()) if self._watch.anything_on else None
-        )
+        self._gate = None
+        if self._watch.anything_on:
+            with never_costs_a_reply("reply"):
+                self._gate = self._watch.reply(self._ledger.conversation())
 
     async def _release(self, written: str) -> None:
         text = await self._fit_to_say(written)
@@ -231,7 +243,10 @@ class SpokenGuard(FrameProcessor):
         if gate is None:
             await self._say(text)
             return
-        await self._say_all(gate.offer(text))
+        said = [text]
+        with never_costs_a_reply("sentence"):
+            said = gate.offer(text)
+        await self._say_all(said)
         if self._called:
             await self._say_all(gate.tool_called())
         elif gate.needs_another and self._second is None:
@@ -286,7 +301,7 @@ class SpokenGuard(FrameProcessor):
             self._drop_second()
             if answer is not None:
                 return answer
-        if not self._closing():
+        if not (self._closing() or self._silenced):
             await self._say_all(gate.close())
         return gate
 
@@ -326,4 +341,4 @@ class SpokenGuard(FrameProcessor):
         await self.push_frame(Sentence(text=text, text_type=TextType.SENTENCE, anchor=self._anchor))
 
 
-__all__ = ["LeakCheck", "SpokenGuard", "said_aloud"]
+__all__ = ["LeakCheck", "SpokenGuard", "never_costs_a_reply", "said_aloud"]

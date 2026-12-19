@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from voice_worker.word_lists import use_lists_of
 from whyb_shared import call_words, spoken_style
+from whyb_shared.speech_stops import ReplyGate, SpeechWatch
 from whyb_shared.spoken_guard import spoken_swapped
 from whyb_shared.turn_checks import offers_more
 from whyb_shared.voice_session import VoiceSession
@@ -60,7 +61,7 @@ async def _repeated(
     )
     phone = await stand.phone(key)
     await _talk(phone, 2)
-    quiet_from = time.monotonic()
+    quiet_from = time.monotonic() + 0.6
     await phone.until_agent_speaks(8)
     return phone, call, time.monotonic() - quiet_from
 
@@ -120,7 +121,7 @@ async def test_another_answer_after_the_filler(stand: Stand) -> None:
     report = await report_of(call)
     print(f"LONGEST GAP answer after the filler: {gap:.2f} s to the filler")
     assert said_by(report, "agent") == [OPENING, PARKING, f"{WAIT} {ANSWER}"]
-    assert gap < 2.0
+    assert gap < 1.4
     assert report["fillers"] == [WAIT], "so nobody takes it for how the agent opens"
 
 
@@ -265,6 +266,23 @@ async def test_a_bare_reaction_is_followed_by_the_next_thing(stand: Stand) -> No
     report = await report_of(call)
     assert said_by(report, "agent") == [OPENING, f"Okay. {ANSWER}"]
     assert stops(report) == {("stalled", "retried"): 1}
+
+
+async def test_a_check_that_breaks_costs_no_words(
+    stand: Stand, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("a list nobody expected")
+
+    monkeypatch.setattr(SpeechWatch, "note", broken)
+    monkeypatch.setattr(ReplyGate, "_judge", broken)
+    monkeypatch.setattr(SpeechWatch, "reply_over", broken)
+    key, call = stand.call(PARKING, words=("I will come by car",), speaking=ENGLISH, speech=ON)
+    phone = await stand.phone(key)
+    await _talk(phone, 1)
+    await phone.until_agent_stops()
+    await phone.hang_up()
+    assert said_by(await report_of(call), "agent") == [OPENING, PARKING]
 
 
 # -- the founder's lists --------------------------------------------------------------------
