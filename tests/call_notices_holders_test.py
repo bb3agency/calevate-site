@@ -160,6 +160,10 @@ async def test_switching_the_ai_notice_off_rewrites_an_inbound_lines_own_opening
     tenant_id, agent_id = await _tenant()
     await _switch(tenant_id, ai=True)
     line_id = await _line(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET direction = 'outbound' WHERE id = :a"), {"a": agent_id}
+        )
 
     await set_account_notices(
         tenant_id=tenant_id, ai_disclosure_enabled=False, recording_notice_enabled=None
@@ -170,6 +174,9 @@ async def test_switching_the_ai_notice_off_rewrites_an_inbound_lines_own_opening
     briefs = _stub_writer(monkeypatch, PLAIN, NONE_SAID)
     assert await weave_worker.weave_holder_opening_notices({}, jobs[0]) == "woven"
     assert briefs[0][1] is False, "a line answers calls"
+    # Its agent only places calls elsewhere; the line's opening is still not written as one.
+    manifest = briefs[0][0].capabilities
+    assert (briefs[0][0].direction, manifest.direction) == ("inbound", "inbound")
     assert (await _script(tenant_id, "inbound_lines", line_id)).opening_line == PLAIN
 
 

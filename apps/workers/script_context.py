@@ -94,6 +94,9 @@ class ScriptContext:
     quota_exhausted: bool = False
     #: The agent's AI and recording sentences, said outside the script.
     spoken_elsewhere: tuple[str, ...] = ()
+    #: The lines of an Inbound line's draft found to fit only a placed call, by their text
+    #: (`workers/answered_lines`), set by the writer as it reads them.
+    reads_placed: frozenset[str] = frozenset()
     #: The main task's numbered list read as steps by the writer, when that was asked.
     task_plan: OwnerPlan | None = None
 
@@ -232,6 +235,7 @@ class ScriptContext:
             call_back=details.call_back if details is not None else (),
             judged=details.judged if details is not None else (),
             spoken_elsewhere=self.spoken_elsewhere,
+            reads_placed=self.reads_placed,
         )
 
 
@@ -338,11 +342,11 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         # A campaign only places calls, so its steps never ask the name of the contact it
         # dialled (`JobDetails.placed`).
         details = (await campaign_details(session, campaign_id)).placed()
+        brief = await script_proposals.brief_for(
+            session, tenant_id, space.agent_id, language=part_language or row.main_language
+        )
         brief = replace(
-            await script_proposals.brief_for(
-                session, tenant_id, space.agent_id, language=part_language or row.main_language
-            ),
-            direction="outbound",
+            brief.on_calls(placed=True),
             collect=collect_labels(details.asked),
         )
         lint = await lint_context_for(session, tenant_id=tenant_id, agent_id=space.agent_id)
@@ -408,15 +412,10 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         ).one()
         focus = row.focus if asked and isinstance(row.focus, dict) else None
         part_language = focus.get("language") if focus is not None else None
-        brief = replace(
-            await script_proposals.brief_for(
-                session, tenant_id, line.agent_id, language=part_language
-            ),
-            collect=collect_labels(details.asked),
+        brief = await script_proposals.brief_for(
+            session, tenant_id, line.agent_id, language=part_language
         )
-        # A line answers its calls; only a "both" voice also places its call-backs.
-        if brief.direction != "both":
-            brief = replace(brief, direction="inbound")
+        brief = replace(brief.on_calls(placed=False), collect=collect_labels(details.asked))
         lint = await lint_context_for(session, tenant_id=tenant_id, agent_id=line.agent_id)
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)

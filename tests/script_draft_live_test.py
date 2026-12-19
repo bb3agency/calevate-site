@@ -43,6 +43,8 @@ pytestmark = pytest.mark.rls
 
 OLD = _script("Which phone do you use?")
 NEW = _script("Which phone do you use, Android or iPhone?", "When can you install it?")
+#: The same draft on an Inbound line, whose opening answers a call.
+LINE_NEW = NEW.model_copy(update={"opening_line": "Hello, Sunrise Homes. How can I help you?"})
 
 
 async def _campaign(script: CallScript | None = OLD) -> tuple[UUID, UUID, str]:
@@ -200,7 +202,7 @@ async def _line_with_draft(status: str) -> tuple[UUID, UUID, str, UUID]:
                     "jsonb_build_object('status', 'ready', 'script', CAST(:s AS jsonb)) "
                     "WHERE id = :l"
                 ),
-                {"s": NEW.model_dump_json(), "l": line_id},
+                {"s": LINE_NEW.model_dump_json(), "l": line_id},
             )
     return tenant_id, line_id, token, proposal.id
 
@@ -224,7 +226,7 @@ async def test_a_line_draft_is_kept_live_or_cancelled_by_its_twin_routes(
         token, "POST", f"/v1/inbound-lines/{line_id}/script-draft/{proposal_id}/keep-live"
     )
     assert kept.status_code == 200, kept.text
-    assert CallScript.model_validate(kept.json()["script"]) == NEW
+    assert CallScript.model_validate(kept.json()["script"]) == LINE_NEW
     assert kept.json()["proposal"] is None and put_live == [line_id]
 
     tenant_id, line_id, token, proposal_id = await _line_with_draft("drafting")

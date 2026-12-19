@@ -1526,6 +1526,12 @@ _ASKS_IF_NOW_SUITS: Final = _LivePattern(
 )
 
 
+def asks_if_now_suits(text: str) -> bool:
+    """Whether `text` asks if the person can talk now, which only the one who placed the call
+    asks."""
+    return _ASKS_IF_NOW_SUITS.search(text) is not None
+
+
 def opened_again(reply: str) -> str | None:
     """Why the first reply after the opening starts the call over, or None: a second greeting,
     or asking again whether now is a good time (D-864). The opening already greeted, so a
@@ -3336,6 +3342,7 @@ __all__ = [
     "asked_again",
     "asked_opening_again",
     "asks_for_english",
+    "asks_if_now_suits",
     "asks_name",
     "asks_question",
     "asks_to_repeat",

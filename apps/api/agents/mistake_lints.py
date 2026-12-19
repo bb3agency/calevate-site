@@ -156,13 +156,17 @@ def wrong_language_problems(script: CallScript, context: LintContext) -> list[st
     return found
 
 
-def false_history_problems(script: CallScript, _context: LintContext) -> list[str]:
+def false_history_problems(script: CallScript, context: LintContext) -> list[str]:
     # `caller_asked=True`: "earlier you asked" may mean earlier on this call, which a script
     # line cannot rule out, so only an outright claim of earlier contact counts.
+    instead = (
+        "ask how you can help instead"
+        if context.answers_calls
+        else "say why you are calling without claiming one"
+    )
     return [
         f"{path}: tells the person they enquired or spoke with the business before, which is "
-        "untrue for anyone with no earlier enquiry or call; say why you are calling without "
-        "claiming one."
+        f"untrue for anyone with no earlier enquiry or call; {instead}."
         for path, text in _agent_lines(script, openings=True)
         if turn_checks.false_history(_heard(text), caller_asked=True)
     ]

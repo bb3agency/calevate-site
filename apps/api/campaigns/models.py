@@ -258,7 +258,7 @@ class Campaign(PKMixin, TimestampMixin, Base):
     script_heal_at: Mapped[datetime | None]
     script_heal_inputs: Mapped[str | None] = mapped_column(Text)
     #: Each call mistake kind a repair cleared from the script, to when (ISO instant).
-    script_heal_fixed: Mapped[dict[str, str]] = mapped_column(
+    script_heal_fixed: Mapped[dict[str, object]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
     #: The calls its Test call placed, newest last (migration b3d8e1f6a2c9). Kept here rather

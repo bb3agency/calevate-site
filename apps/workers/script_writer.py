@@ -75,7 +75,11 @@ from whyb_shared.spoken_guard import (
 
 from apps.api.agents import script_checks, script_proposals
 from apps.api.agents.business_fit_rails import with_sensitive_rails, with_sensitive_steps
-from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE, task_first_problem
+from apps.api.agents.call_rules import (
+    ANSWERED_CALL_RULE,
+    PLACED_FIRST_STAGE_RULE,
+    task_first_problem,
+)
 from apps.api.agents.owner_plan import OwnerPlan, numbered_items, opening_folded, owner_plan
 from apps.api.agents.owner_plan_shapes import (
     ADOPTION_REASON_FIELD,
@@ -112,6 +116,7 @@ from apps.api.agents.owner_words import named_items, owner_tasks
 from apps.api.agents.retired_lines import retired_line_problem
 from apps.api.agents.script_lint import (
     LintContext,
+    answered_opening_problem,
     instruction_fields,
     kept_step,
     offers_call_back,
@@ -149,6 +154,7 @@ from apps.api.core.queue import WORKER_JOB_TIMEOUT_S
 from apps.api.core.settings import get_settings
 from apps.api.crm import assist as crm_assist
 from apps.api.tenancy.business_copy import provider_problem
+from apps.workers.answered_lines import lines_to_read, read_placed
 from apps.workers.campaign_script_ask import (
     TASK_STEPS_FORMAT,
     TASK_STEPS_INSTRUCTION,
@@ -889,6 +895,8 @@ def outline_request(
     lines = [f"What the call is for:\n{context.main_task.strip()}"]
     if context.placed:
         lines.append(f"{PLACED_FIRST_STAGE_RULE}.")
+    else:
+        lines.append(f"{ANSWERED_CALL_RULE}.")
     if adopting(context):
         lines.append(ADOPTION_OUTLINE_NOTE)
     if owner_sections(context.owners_words):
@@ -1568,10 +1576,11 @@ async def _opening(
     """Each opening line written where it is empty (or `force`), and repaired where Pip's
     breaks the opening rule; a line the owner had or wrote word for word is theirs."""
     script = openings_kept(script, base, fields=[name for name, _ in _opening_fields(context)])
-    brief = replace(context.written_brief(), description=context.main_task)
-    dialled_all = brief.direction == "outbound"
+    written_for = replace(context.written_brief(), description=context.main_task)
+    dialled_all = written_for.direction == "outbound"
     spends: list[Spent] = []
     for name, placed in _opening_fields(context):
+        brief = _answering(written_for) if not placed else written_for
         line = str(getattr(script, name)).strip()
         # A line carried over from a script Pip still owns is Pip's own earlier draft, so it
         # is checked and repaired like a new one; kept unchecked, a broken opening survived
@@ -1616,6 +1625,60 @@ async def _opening(
         if written is not None:
             script = with_opening(script, written, placed=placed)
     return script, spends
+
+
+def _answering(brief: ScriptBrief) -> ScriptBrief:
+    """The brief of an Inbound line's `opening_line`, which a "both" voice's line says only on
+    the calls it answers: told that the agent also places calls, the writer may open it as
+    one."""
+    return replace(brief, direction="inbound") if brief.answers_calls() else brief
+
+
+async def _read_for_placed(
+    context: ScriptContext, script: CallScript, started: float, *, fix_opening: bool
+) -> tuple[ScriptContext, CallScript, list[Spent]]:
+    """An Inbound line's draft read for lines that fit only a call the agent places
+    (`answered_lines.read_placed`): the context that names them, for the repair rounds and the
+    warnings, and the script with its opening written again where the opening is at fault and
+    `fix_opening` says it is the writer's to change. A campaign's comes back as it was."""
+    lines = lines_to_read(script)
+    timeout_s = request_timeout(started)
+    if context.placed or not lines or timeout_s is None:
+        return context, script, []
+    spends: list[Spent] = []
+    try:
+        answer = await read_placed(
+            lines,
+            tenant_leg=context.tenant_leg,
+            quota_exhausted=context.quota_exhausted,
+            timeout_s=timeout_s,
+        )
+    except ProblemError as refused:
+        # The opening is still held to what code can read of it.
+        log.info("script_answered_lines_unread", extra={"reason": refused.code})
+        spends.append(refused)
+    else:
+        spends.append(answer)
+        context = replace(context, reads_placed=answer.value)
+    line = script.opening_line.strip()
+    problem = answered_opening_problem("opening_line", line, context.lint())
+    if problem is None or not fix_opening:
+        return context, script, spends
+    brief = _answering(replace(context.written_brief(), description=context.main_task))
+    written, spent = await _opening_written(
+        context,
+        brief,
+        "opening_line",
+        line,
+        asked=(line, [problem]),
+        placed=False,
+        dialled=False,
+        started=started,
+    )
+    spends += spent
+    if written is not None:
+        script = with_opening(script, written, placed=False)
+    return context, script, spends
 
 
 #: Ladders the opening writer may run for an opening that would otherwise stay EMPTY. A
@@ -1786,6 +1849,14 @@ async def _whole(request: WriteRequest) -> WriteResult:
     # After the owner's pins, whose outcomes stay theirs: an acting step held to a point on the
     # way is never repaired to finish its task (30 Nov 2026, a sign-in held to the OTP).
     script = finished_outcomes(script, owners=_owners_outcomes(context))
+    said = script.opening_line.strip()
+    owners = (
+        base is not None and said == base.opening_line.strip() and not context.pip_owned
+    ) or said in context.owners_words
+    context, script, read_spends = await _read_for_placed(
+        context, script, started, fix_opening=not owners
+    )
+    spends += read_spends
     done = await _rounds(context, plan, script, keys, started, check=lambda s: checked(s, context))
     script, fixed = await _frame_fixed(context, done.script, started)
     script = _policies(context, script, base)
@@ -1829,6 +1900,7 @@ async def _frame_fixed(
             tenant_leg=context.tenant_leg,
             quota_exhausted=context.quota_exhausted,
             timeout_s=timeout_s,
+            answered=not context.placed,
         )
     except ProblemError as refused:
         return script, [refused]
@@ -1887,13 +1959,19 @@ async def _steps(request: WriteRequest) -> WriteResult:
         raise WriteRefusedError(first.refused or _nothing_written(), first.spends)
     only = dict.fromkeys(keys, request.fields) if request.fields is not None else None
     script = laid(base, first.words, only=only)
+    context, script, read_spends = await _read_for_placed(
+        context, script, started, fix_opening=False
+    )
 
     def check(s: CallScript) -> list[str]:
         return checked(s, context, before=base)
 
     done = await _rounds(context, plan, script, keys, started, check=check, only=only)
     return WriteResult(
-        done.script, [*first.spends, *done.spends], _warnings(done.left, done.script), plan
+        done.script,
+        [*first.spends, *read_spends, *done.spends],
+        _warnings(done.left, done.script),
+        plan,
     )
 
 
@@ -1933,6 +2011,7 @@ async def _lines(request: WriteRequest) -> WriteResult:
                 tenant_leg=context.tenant_leg,
                 quota_exhausted=context.quota_exhausted,
                 timeout_s=timeout_s,
+                answered=not context.placed,
             )
             spends.append(answer)
             script = with_parts(script, answer.value)
@@ -1966,7 +2045,10 @@ async def _opening_only(request: WriteRequest) -> WriteResult:
     written, spends = await _opening(
         request.context, script, request.base, request.started, force=True
     )
-    return WriteResult(written, spends)
+    _context, written, read_spends = await _read_for_placed(
+        request.context, written, request.started, fix_opening=True
+    )
+    return WriteResult(written, [*spends, *read_spends])
 
 
 async def _outcomes(request: WriteRequest) -> WriteResult:
@@ -2177,6 +2259,9 @@ def _only_where_mapped(base: CallScript, script: CallScript, mapped: EditMap) ->
     edited = script.model_dump(mode="json")
     for key in named:
         data[key] = edited[key]
+    if "opening_line" in named:
+        # The words of the line that say each notice go with the line they are in (D-971).
+        data["opening_notices"] = edited["opening_notices"]
     data["stages"] = [s.model_dump(mode="json") for s in stages]
     return CallScript.model_validate(data)
 
@@ -2252,11 +2337,16 @@ async def _edit(request: WriteRequest) -> WriteResult:
                 tenant_leg=context.tenant_leg,
                 quota_exhausted=context.quota_exhausted,
                 timeout_s=part_timeout,
+                answered=not context.placed,
             )
             spends.append(parts)
             script = with_parts(script, parts.value)
         except ProblemError as refused:
             spends.append(refused)
+    context, script, read_spends = await _read_for_placed(
+        context, script, started, fix_opening="opening_line" in mapped.parts
+    )
+    spends += read_spends
 
     def check(s: CallScript) -> list[str]:
         return checked(s, context, before=base)
@@ -2272,7 +2362,10 @@ async def _edit(request: WriteRequest) -> WriteResult:
         **{_part_key(path): change for path, change in mapped.parts.items()},
     }
     changed = {part: change for part, change in changed.items() if part not in kept_as_was}
-    left = [p for p in check(script) if _touched(p, script, mapped)]
+    opening = answered_opening_problem("opening_line", script.opening_line, context.lint())
+    left = [
+        p for p in (*check(script), *([opening] if opening else ())) if _touched(p, script, mapped)
+    ]
     return WriteResult(
         script,
         [*spends, *done.spends],

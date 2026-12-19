@@ -79,6 +79,7 @@ TASKS: Final[Mapping[str, TaskSettings]] = MappingProxyType(
         "gap_topics": _draft("names the topics callers asked that knowledge lacks", 0.1),
         "caller_help": _draft("answers a caller's question from the business's facts", 0.1),
         "teach_questions": _draft("drafts a question the owner can answer", 0.1),
+        "answered_lines": _classify("which lines fit only a call the agent places"),
         "script_edit_map": _draft("places the owner's change on the script's steps", 0.1),
         "kb_gloss": _classify("an English gloss of a knowledge chunk, a retrieval key"),
         "copilot_memory": _classify("distils facts the person stated; nothing invented"),

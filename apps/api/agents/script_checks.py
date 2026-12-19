@@ -59,6 +59,8 @@ from apps.api.agents.script_lint import (
     LintContext,
     address_problem,
     agent_lines,
+    answered_line_problem,
+    answered_opening_problem,
     asks_when_done_problems,
     assurance_problem,
     bracket_problems,
@@ -492,6 +494,14 @@ def _opening_shape(script: CallScript, ctx: CheckContext) -> list[str]:
         for path, text in agent_lines(script)
         if path in OPENING_FIELDS
         for problem in opening_shape_problems(path, text, ctx.lint)
+    ]
+
+
+def _answered_lines(script: CallScript, ctx: CheckContext) -> list[str]:
+    return [
+        problem
+        for path, text in (*instruction_fields(script), *agent_lines(script))
+        if (problem := answered_line_problem(path, text, ctx.lint)) is not None
     ]
 
 
@@ -1150,6 +1160,32 @@ CHECKS: Final[tuple[Check, ...]] = (
         "Open with the person's name and one question, reading without the name too.",
         "structure (merge fields, punctuation)",
         _opening_shape,
+    ),
+    # An Inbound line's opening written for a call we place is wrong for every caller who
+    # rings it. Never healed: the owner's saved words are theirs, and "Let Pip fix it" asks.
+    Check(
+        "answered_opening",
+        frozenset({"opening"}),
+        ANY_LANGUAGE,
+        BOTH_LETTERS,
+        "block",
+        "Greet the caller, say who is speaking and ask how you can help.",
+        "workers/answered_lines (a model's reading); turn_checks._ASKS_IF_NOW_SUITS; structure",
+        _spoken(answered_opening_problem),
+        heals=False,
+    ),
+    # The same in a step is one line among many, read by a model that may be wrong: it warns.
+    Check(
+        "answered_step",
+        frozenset({*STEP_LINES, "instruction"}),
+        ANY_LANGUAGE,
+        BOTH_LETTERS,
+        "warn",
+        "The caller rang you, so say only what fits a call you answer.",
+        "workers/answered_lines (a model's reading)",
+        _answered_lines,
+        heals=False,
+        writer_repairs=True,
     ),
     # Blocks (founder, 28 Nov 2026): an opening that names the task before who is calling
     # and why is said on every call it reaches, and the person is left asking what is going

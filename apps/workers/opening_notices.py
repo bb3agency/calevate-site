@@ -14,6 +14,7 @@ Pip's other script writing is (hard rule 7).
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any, Final
 from uuid import UUID
 
@@ -237,6 +238,11 @@ async def weave_holder_opening_notices(ctx: dict[str, Any], payload: dict[str, A
         brief = await script_proposals.brief_for(
             session, tenant_id, state.agent_id, language=state.language
         )
+        if kind == "line":
+            # A line answers its calls whatever its agent does, so its opening is never asked
+            # for what a placed call's says. Only its notices are written here, so the other
+            # rules of an answered call's script stay off (`placed_calls`).
+            brief = replace(brief.on_calls(placed=False), placed_calls=None)
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
     names = (brief.business_name, brief.agent_name)

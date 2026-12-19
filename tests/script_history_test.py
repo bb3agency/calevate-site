@@ -192,7 +192,13 @@ async def test_an_inbound_lines_put_back_restores_the_owners_script(
 ) -> None:
     """FAILS IF: a line has no put-back, or it is not put live after a restore."""
     tenant_id, agent_id = await _account("line")
-    line_id = await _line(tenant_id, agent_id, _script(OWNERS_LINE))
+    line_id = await _line(
+        tenant_id,
+        agent_id,
+        _script(OWNERS_LINE).model_copy(
+            update={"opening_line": "Hello, Asha from Sunrise Homes. How can I help you?"}
+        ),
+    )
     async with tenant_session(tenant_id) as session:
         await lines.save_script(session, line_id, _script(BRACKETED), author="pip_draft")
         await lines.save_script(session, line_id, _script(PLAIN), author="pip_repair")

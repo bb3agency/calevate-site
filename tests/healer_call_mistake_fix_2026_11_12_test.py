@@ -500,6 +500,8 @@ def _heal_writer(
         return None
 
     monkeypatch.setattr(step_writer, "ask_json", ask)
+    # Reading a line's script for a placed call's words is its own test's.
+    monkeypatch.setattr(heal_job, "_read_answered_lines", nothing)
     monkeypatch.setattr(script_writer.crm_assist, "meter_earlier", nothing)
     monkeypatch.setattr(script_writer.crm_assist, "meter_assist", meter)
     monkeypatch.setattr(script_writer.crm_assist, "meter_refusal", refusal)

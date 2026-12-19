@@ -2510,11 +2510,12 @@ class InboundLine(PKMixin, TimestampMixin, Base):
     #: f7a3c9d1b5e2, which holds the CHECK).
     step_outcomes_pip: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     #: Pip's repair of the script's faulted lines and its pass, as on `campaigns` (migration
-    #: a6d2f8c4e1b7, which holds their CHECKs).
+    #: a6d2f8c4e1b7, which holds their CHECKs). `script_heal_fixed` also holds the lines that
+    #: read as a call we place (`script_heal.READS_PLACED_KEY`).
     script_heal_state: Mapped[str | None] = mapped_column(Text)
     script_heal_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     script_heal_inputs: Mapped[str | None] = mapped_column(Text)
-    script_heal_fixed: Mapped[dict[str, str]] = mapped_column(
+    script_heal_fixed: Mapped[dict[str, object]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
     #: The agent's actions this line switches off; every other action of the agent is on.

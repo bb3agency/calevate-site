@@ -54,6 +54,8 @@ from whyb_shared.spoken_guard import (
 )
 
 from apps.api.agents.call_rules import (
+    ANSWERED_CALL_RULE,
+    ANSWERED_OPENING_RULE,
     OPENING_CEILING_CHARS,
     OPENING_LINE_MAX_CHARS,
     PLACED_OPENING_MAX_CHARS,
@@ -202,8 +204,10 @@ def opening_rules(
     woven: WovenNotices | None = None,
     placed: bool = False,
     agent_name: str = "",
+    answered: bool = False,
 ) -> str:
-    """`opening_problems`' rules as the writer is told them, in the same words."""
+    """`opening_problems`' rules as the writer is told them, in the same words. `answered`: the
+    line opens an Inbound line's calls."""
     kept = [name.strip() for name in names if name.strip()]
     introduced = introduced and not (woven is not None and woven.ai)
     most = PLACED_OPENING_MAX_CHARS if placed else OPENING_MAX_CHARS
@@ -236,6 +240,10 @@ def opening_rules(
             else f"on this call the agent places, the line {PLACED_OPENING_RULE}"
             + (f"; the agent's name is {agent_name.strip()}" if agent_name.strip() else "")
         )
+    if answered:
+        rules.append(ANSWERED_CALL_RULE)
+        if not introduced:
+            rules.append(f"on this call the agent answers, the line {ANSWERED_OPENING_RULE}")
     if woven is not None:
         rules += woven.rules()
     return "\n".join(f"- {rule}" for rule in rules)
@@ -315,6 +323,7 @@ def opening_request(
         woven=brief.woven,
         placed=placed_rules,
         agent_name=brief.agent_name,
+        answered=brief.answers_calls() and not placed,
     )
     return f"{brief.user_message()}\n\nRules for opening_line:\n{rules}\n\n{task}"
 

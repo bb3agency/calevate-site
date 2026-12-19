@@ -42,6 +42,7 @@ from apps.api.agents.script_heal import (
     CHECKS_VERSION,
     DEBOUNCE_S,
     JOB,
+    READS_PLACED_KEY,
     REWRITE_KEY,
     SLOTS,
     HolderKind,
@@ -62,9 +63,17 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for
 from apps.api.db.session import admin_session, tenant_session
+from apps.workers.answered_lines import lines_to_read, read_placed
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
+from apps.workers.script_assist import JsonAnswer
 from apps.workers.script_context import ScriptContext, holder_context
-from apps.workers.script_writer import WriteRefusedError, WriteRequest, meter, write_script
+from apps.workers.script_writer import (
+    REQUEST_TIMEOUT_S,
+    WriteRefusedError,
+    WriteRequest,
+    meter,
+    write_script,
+)
 
 log = get_logger(__name__)
 
@@ -248,6 +257,8 @@ async def _run(tenant_id: UUID, kind: HolderKind, holder_id: UUID, previous: str
     async with tenant_session(tenant_id) as session:
         lint = await holder_lint_context(session, kind, holder_id, holder.agent_id)
     context = await holder_context(tenant_id, kind, holder_id, asked=False)
+    if kind == "line":
+        await _read_answered_lines(tenant_id, holder, context)
     # Structure first, by code: a way out stated only in words becomes a branch (no model, so
     # no gate), then the model is asked only about the lines.
     wired = wired_ways_out(holder.script, lint)
@@ -273,6 +284,44 @@ async def _run(tenant_id: UUID, kind: HolderKind, holder_id: UUID, previous: str
         await _finish(tenant_id, kind, holder_id, "done", checked=holder.digest)
         return "clean"
     return await _repair(tenant_id, holder, context, lint, findings, wired)
+
+
+async def _read_answered_lines(tenant_id: UUID, holder: _Holder, context: ScriptContext) -> None:
+    """Which lines of a saved Inbound line's script fit only a call the agent places
+    (`answered_lines.read_placed`), kept beside the script for its checks
+    (`script_heal.holder_lint_context`). It changes no line: the owner sees the finding and
+    has Pip fix it. Left as last read where no model may or can read it now."""
+    assert holder.script is not None
+    lines = lines_to_read(holder.script)
+    async with tenant_session(tenant_id) as session:
+        allowed = await account_content_may_reach_models(session, tenant_id=tenant_id)
+    if not lines or not allowed or context.quota_exhausted:
+        return
+    spent: JsonAnswer[frozenset[str]] | ProblemError
+    try:
+        spent = await read_placed(
+            lines,
+            tenant_leg=context.tenant_leg,
+            quota_exhausted=False,
+            timeout_s=REQUEST_TIMEOUT_S,
+        )
+    except ProblemError as refused:
+        log.info("script_answered_lines_unread", extra={"reason": refused.code})
+        spent = refused
+    async with tenant_session(tenant_id) as session:
+        await meter(session, tenant_id, [spent])
+        if not isinstance(spent, ProblemError):
+            await session.execute(
+                text(
+                    "UPDATE inbound_lines SET script_heal_fixed = script_heal_fixed || "
+                    "jsonb_build_object(CAST(:key AS text), CAST(:lines AS jsonb)) WHERE id = :h"
+                ),
+                {
+                    "key": READS_PLACED_KEY,
+                    "lines": json.dumps(sorted(spent.value)),
+                    "h": holder.id,
+                },
+            )
 
 
 async def _rewrite_wanted(tenant_id: UUID, kind: HolderKind, holder_id: UUID) -> bool:

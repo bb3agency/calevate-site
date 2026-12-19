@@ -44,7 +44,7 @@ from whyb_shared.call_script import CallScript
 from apps.api.agents import agent_pass, script_checks
 from apps.api.agents.agent_pass import dead_sql
 from apps.api.agents.owner_plan_text import laid_out
-from apps.api.agents.script_lint import LintContext
+from apps.api.agents.script_lint import LintContext, on_calls
 from apps.api.agents.script_structure import (
     ways_out_wired,
     without_echo_ways,
@@ -66,6 +66,10 @@ CHECKS_VERSION: Final = "heal-8"
 #: The key in `script_heal_fixed` that records a whole-script rewrite asked for under the
 #: current rules (`workers/script_heal._ask_rewrite`), so it is asked once per holder.
 REWRITE_KEY: Final = f"pip_rewrite:{REWRITE_RULES}"
+
+#: The key in `script_heal_fixed` that holds the lines of an Inbound line's script found to fit
+#: only a call the agent places (`LintContext.reads_placed`), as the last pass read them.
+READS_PLACED_KEY: Final = "reads_placed"
 
 HolderKind = Literal["campaign", "line"]
 
@@ -142,20 +146,22 @@ async def holder_lint_context(
         await session.execute(
             text(
                 "SELECT main_task, COALESCE(script_proposal->'ask'->>'instruction', "
-                f"script_request) FROM {table_of(kind)} WHERE id = :h"
+                f"script_request), script_heal_fixed->'{READS_PLACED_KEY}' "
+                f"FROM {table_of(kind)} WHERE id = :h"
             ),
             {"h": holder_id},
         )
-    ).one_or_none()
+    ).one()
     # Laid out as the writer reads them (`ScriptContext.owners_words`), so a main task under
     # bare headings is cut into the same parts the script was written from.
-    owner_text = "\n".join(laid_out(str(p)) for p in (owned or ()) if p)
+    owner_text = "\n".join(laid_out(str(p)) for p in owned[:2] if p)
     return replace(
-        lint,
+        on_calls(lint, placed=kind == "campaign"),
         promo=False,
         language=str(language or lint.language),
         judged=details.judged,
         owner_text=owner_text,
+        reads_placed=frozenset(owned[2] or ()),
     )
 
 
@@ -327,6 +333,7 @@ __all__ = [
     "CHECKS_VERSION",
     "DEBOUNCE_S",
     "JOB",
+    "READS_PLACED_KEY",
     "REWRITE_KEY",
     "SLOTS",
     "CallFix",

@@ -53,7 +53,12 @@ from whyb_shared.spoken_guard import (
 )
 from whyb_shared.spoken_style import style_for
 
-from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE, fact_labels_rule
+from apps.api.agents.call_rules import (
+    ANSWERED_CALL_RULE,
+    ANSWERED_OPENING_RULE,
+    PLACED_FIRST_STAGE_RULE,
+    fact_labels_rule,
+)
 from apps.api.agents.owner_plan_shapes import CHECK_KEY, CHECK_TURN_NOTE, REASON_FIRST
 from apps.api.agents.owner_plan_text import OwnerAction, says_first
 from apps.api.agents.script_lint import PLACED_LATER_RULE, names_caller_action, split_actions
@@ -455,6 +460,8 @@ def step_request(ask: StepAsk) -> str:
         lines.append(f"This is the first step. {OPENING_NOTE}")
         if brief.places_calls():
             lines.append(f"{PLACED_FIRST_STAGE_RULE}.")
+    if brief.answers_calls():
+        lines.append(f"{ANSWERED_CALL_RULE}.")
     if close:
         lines.append(CLOSE_NOTE)
     said_first = says_first(step.intent) or says_first(ask.owner_words)
@@ -724,6 +731,7 @@ def frame_request(
             if owners
             else "",
             f"{PLACED_LATER_RULE}." if brief.places_calls() else "",
+            f"{ANSWERED_CALL_RULE}." if brief.answers_calls() else "",
         )
         if line
     )
@@ -804,8 +812,14 @@ _PARTS_FORMAT: Final[dict[str, object]] = {
 }
 
 
-def parts_request(lines: Sequence[tuple[str, str, Sequence[str]]], language: str) -> str:
+def parts_request(
+    lines: Sequence[tuple[str, str, Sequence[str]]], language: str, *, answered: bool = False
+) -> str:
     out = [f"Call language: {language}"]
+    if answered:
+        out.append(f"{ANSWERED_CALL_RULE}.")
+        if any(path == "opening_line" for path, _said, _problems in lines):
+            out.append(f"The opening_line {ANSWERED_OPENING_RULE}.")
     for path, said, problems in lines:
         out.append(f"{path}: {said}\n  failed: {'; '.join(problems)}")
     return "\n".join(out)
@@ -830,12 +844,13 @@ async def write_parts(
     tenant_leg: TenantModelLeg | None,
     quota_exhausted: bool,
     timeout_s: float,
+    answered: bool = False,
 ) -> JsonAnswer[dict[str, str]]:
     """Lines outside the steps (a quick fact's answer, an objection's, the goal) fixed one by
-    one, in one small request."""
+    one, in one small request. `answered`: an Inbound line's, told what its calls are."""
     paths = [path for path, _said, _problems in lines]
     return await ask_json(
-        parts_request(lines, language),
+        parts_request(lines, language, answered=answered),
         PARTS_INSTRUCTION,
         parse=lambda raw: parsed_parts(raw, paths),
         azure_format=_PARTS_FORMAT,

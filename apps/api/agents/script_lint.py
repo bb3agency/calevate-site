@@ -38,7 +38,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from typing import Final, Literal
 
@@ -99,6 +99,7 @@ from whyb_shared.spoken_moves import (
     unbacked_promise,
     unbacked_thing,
 )
+from whyb_shared.turn_checks import asks_if_now_suits
 
 from apps.api.compliance.call_purpose import Finding, first_finding
 
@@ -145,6 +146,13 @@ class CapabilityManifest:
     #: The agent's calling direction (`agents.direction`): an outbound agent's opening line is
     #: said on calls it places. Empty when unread, and then no opening is judged as one.
     direction: str = ""
+
+    def on_calls(self, *, placed: bool) -> CapabilityManifest:
+        """The manifest for one holder's calls: a campaign only places them, and an Inbound
+        line answers them whatever its agent does elsewhere. A "both" voice's line keeps
+        "both", since it also opens that voice's call-backs (`outbound_opening_line`)."""
+        kept = "both" if self.direction == "both" else "inbound"
+        return replace(self, direction="outbound" if placed else kept)
 
     def brief_lines(self) -> str:
         """The manifest as the writer reads it."""
@@ -236,6 +244,14 @@ class LintContext:
     #: The script is said on calls the agent places, so its steps need the ways out every
     #: placed call does (`script_assist.way_out_problems`).
     places_calls: bool = False
+    #: The script is an Inbound line's: the caller rang, so no line may read as said on a call
+    #: we placed (`answered_opening_problem`). False with `places_calls` False is an agent's
+    #: own script, which may serve both.
+    answers_calls: bool = False
+    #: The lines of an Inbound line's script that a model, reading their meaning in any
+    #: language, found to fit only a call the agent places (`workers/answered_lines`). Held by
+    #: their text, so a line changed since is not judged by the old one.
+    reads_placed: frozenset[str] = frozenset()
     #: What the agent says on a call outside the script, word for word: its AI and recording
     #: sentences where they are switched on. Names in them need the script's pronunciations.
     spoken_elsewhere: tuple[str, ...] = ()
@@ -253,6 +269,17 @@ class LintContext:
     #: to. Set only by the writer, which rewrites it; a saved script is not its own source.
     kept: str = ""
     kept_steps: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+
+def on_calls(context: LintContext, *, placed: bool) -> LintContext:
+    """`context` for a campaign's script (`placed`) or an Inbound line's."""
+    manifest = context.manifest
+    return replace(
+        context,
+        manifest=None if manifest is None else manifest.on_calls(placed=placed),
+        places_calls=placed,
+        answers_calls=not placed,
+    )
 
 
 def _promo(text: str, context: LintContext) -> Finding | None:
@@ -1226,6 +1253,30 @@ def answered_opening(where: str, context: LintContext) -> bool:
     )
 
 
+def answered_opening_problem(where: str, text: str, context: LintContext) -> str | None:
+    """An Inbound line's opening that fits only a call the agent places, or None: judged so by
+    its meaning (`LintContext.reads_placed`), asking whether the caller can talk now, or
+    giving the caller's name a title that is left alone when the number is unknown (19 Dec
+    2026: a line opened with the caller's name, "you requested the app" and "can you talk
+    now?")."""
+    if not context.answers_calls or where != "opening_line":
+        return None
+    if text.strip() in context.reads_placed or asks_if_now_suits(text):
+        return (
+            f"{where}: sounds like a call you place; greet the caller, say who is speaking and "
+            "ask how you can help."
+        )
+    return name_segment_problem(where, text, placed=False)
+
+
+def answered_line_problem(where: str, text: str, context: LintContext) -> str | None:
+    """A step's line or instruction in an Inbound line's script that its meaning shows fits
+    only a call the agent places (`LintContext.reads_placed`), or None."""
+    if where in OPENING_FIELDS or text.strip() not in context.reads_placed:
+        return None
+    return f"{where}: sounds like a call you place; here the caller rang you, so say what fits."
+
+
 def placed_opening_problem(where: str, text: str) -> str | None:
     """What a placed call's opening misses: the person's name, or a question that hands them
     the turn. Any merge field whose key names a name counts (`{{lead_name}}`, a list's
@@ -1653,7 +1704,8 @@ def opening_shape_problems(where: str, text: str, context: LintContext) -> list[
         opening = placed_opening_problem(where, text)
         if opening:
             problems.append(opening)
-    if where in OPENING_FIELDS:
+    # An Inbound line's own opening has its name read by `answered_opening_problem`.
+    if where in OPENING_FIELDS and not (context.answers_calls and where == "opening_line"):
         nameless = name_segment_problem(where, text, placed=not answered_opening(where, context))
         if nameless:
             problems.append(nameless)
@@ -1691,6 +1743,7 @@ def spoken_line_problems(where: str, text: str, context: LintContext) -> list[st
             figure_problem(where, text, context),
             questions_problem(where, text),
             *opening_shape_problems(where, text, context),
+            answered_opening_problem(where, text, context),
             persona_problem(where, text, context),
         )
         if problem
@@ -2747,7 +2800,9 @@ __all__ = [
     "agent_claims_caller_action_problems",
     "agent_lines",
     "answer_lines",
+    "answered_line_problem",
     "answered_opening",
+    "answered_opening_problem",
     "asks_a_time",
     "asks_caller_to_act",
     "asks_count",
@@ -2786,6 +2841,7 @@ __all__ = [
     "next_steps",
     "offer_problem",
     "offers_call_back",
+    "on_calls",
     "opening_redone_problems",
     "order_problems",
     "other_persona",

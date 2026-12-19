@@ -122,6 +122,21 @@ PLACED_OPENING_RULE: Final = (
     "short sentences, each ending with a full stop, the question last"
 )
 
+#: An Inbound line's calls, for every writer of its script. The sources an owner picks often
+#: describe the calls the business places (19 Dec 2026: a line's opening came back as "you
+#: requested the app, can you talk now?"), so the rule says what of them to use.
+ANSWERED_CALL_RULE: Final = (
+    "On a call the agent answers, the person rang the business: no line says why they were "
+    "called, says or implies that they asked for, requested or signed up for something "
+    "before, or asks whether they can talk now. Where a source describes calls the business "
+    "places, take its facts and never its way of opening or running the call"
+)
+ANSWERED_OPENING_RULE: Final = (
+    "greets, says who is speaking (the agent's name and the business), and offers help with "
+    f"one short question; {NAME_FIELD} is used, if at all, right after the greeting with a "
+    "comma straight after it and no title, and the line reads well without it"
+)
+
 #: What the first step of a placed call does, for every writer of a plan, a step or a whole
 #: script: the opening said who and why, so the step carries what the opening held back.
 PLACED_FIRST_STAGE_RULE: Final = (
@@ -884,6 +899,8 @@ def broken_rule_reason(rule: OwnerRule) -> str:
 
 
 __all__ = [
+    "ANSWERED_CALL_RULE",
+    "ANSWERED_OPENING_RULE",
     "BASED_IN",
     "CALLS_BETWEEN",
     "CALL_RULES",

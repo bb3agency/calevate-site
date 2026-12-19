@@ -205,8 +205,13 @@ def _writer(monkeypatch: pytest.MonkeyPatch, written: CallScript | None) -> dict
     async def meter(_session: Any, _tenant: Any, spends: Any) -> None:
         seen["metered"] += len(spends)
 
+    async def unread(*_args: Any) -> None:
+        # Reading a line's script for a placed call's words is its own test's.
+        return None
+
     monkeypatch.setattr(heal_job, "write_script", write)
     monkeypatch.setattr(heal_job, "meter", meter)
+    monkeypatch.setattr(heal_job, "_read_answered_lines", unread)
     return seen
 
 

@@ -400,6 +400,22 @@ class ScriptBrief:
     #: is written and checked against them instead of the trade's step plan.
     owner_plan: OwnerPlan | None = None
 
+    def on_calls(self, *, placed: bool) -> ScriptBrief:
+        """The brief of a campaign's script (`placed`) or an Inbound line's, whatever its
+        agent does elsewhere (`CapabilityManifest.on_calls`)."""
+        kept = "both" if self.direction == "both" else "inbound"
+        manifest = self.capabilities
+        return replace(
+            self,
+            direction="outbound" if placed else kept,
+            capabilities=None if manifest is None else manifest.on_calls(placed=placed),
+            placed_calls=placed,
+        )
+
+    def answers_calls(self) -> bool:
+        """Whether this is an Inbound line's script: every call it opens was answered."""
+        return self.placed_calls is False
+
     def places_calls(self) -> bool:
         return self.placed_calls if self.placed_calls is not None else self.direction == "outbound"
 
@@ -418,6 +434,7 @@ class ScriptBrief:
             agent_name=self.agent_name,
             business_name=self.business_name,
             places_calls=self.places_calls(),
+            answers_calls=self.answers_calls(),
             owner_rules=owner_prohibitions(self.facts),
         )
 
