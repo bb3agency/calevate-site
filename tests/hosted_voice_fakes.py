@@ -180,6 +180,10 @@ class CatalogueRows:
         voice_id = hosted_voice_id(source, vendor)
         self.ids.append(voice_id)
         async with admin_session() as session:
+            # A real voice's row may be there from a suite that read the engine's whole list.
+            await session.execute(
+                text("DELETE FROM platform_voice_catalog WHERE voice_id = :id"), {"id": voice_id}
+            )
             await session.execute(
                 text(
                     "INSERT INTO platform_voice_catalog (voice_id, engine_voice_id, label, "
