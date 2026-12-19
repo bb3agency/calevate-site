@@ -134,11 +134,6 @@ def _speaking(cfg: AgentConfig, *, own_voice: bool) -> SpeakingConfig:
     )
 
 
-def own_speaking(cfg: AgentConfig) -> SpeakingConfig:
-    """How this agent speaks on a call that has its own voice."""
-    return _speaking(cfg, own_voice=True)
-
-
 def _figures_in_english(language: str) -> bool:
     """Whether the founder's number rules for `language` have prices said the English way
     (`spoken_style.json`, `number_rules`). The model is told to write them in words; this is for
@@ -399,7 +394,6 @@ __all__ = [
     "build_session",
     "call_prompt",
     "first_words",
-    "own_speaking",
     "prompt_digest",
     "session_tools",
 ]

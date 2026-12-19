@@ -18,7 +18,6 @@ from apps.api.engine import cartesia_voices, opening_sound, sarvam_voices
 from apps.api.engine import voice_records as records
 from apps.api.engine.own_stack import STUDIO_PROVIDER
 from apps.api.engine.pipecat import PipecatEngine
-from apps.api.engine.voice_sessions import own_speaking
 from apps.api.worker import voice_service
 from apps.workers.opening_sound import make_opening_sound
 from arq import Retry
@@ -212,7 +211,9 @@ async def test_a_studio_voice_is_asked_as_a_calls_socket_would_ask_it(
     voices.sound = wav(SOUND)
     assert await make_opening_sound({}, {"ref": studio.ref}) == "made"
     asked = voices.asked[0]
-    speaks = own_speaking((await records.read_agent(studio.ref)).config)
+    want = opening_sound.wanted(await records.read_agent(studio.ref))
+    assert want is not None
+    speaks = want.speaking
     assert speaks.provider == STUDIO_PROVIDER == "cartesia"
     assert asked["voice"] == {"mode": "id", "id": "studio-voice"}
     assert asked["model_id"] == speaks.model

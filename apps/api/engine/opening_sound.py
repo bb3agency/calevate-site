@@ -25,7 +25,7 @@ from typing import Final
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.call_script import extract_variable_names, fill_spoken_line
+from whyb_shared.call_script import extract_variable_names
 from whyb_shared.engine import EngineAgentRef, tenant_of_pipecat_ref
 from whyb_shared.voice_session import OpeningSound, SpeakingConfig
 
@@ -35,7 +35,7 @@ from apps.api.db.session import joined_tenant_session
 from apps.api.engine import cartesia_voices, sarvam_voices
 from apps.api.engine.vendor_http import unreadable_answer
 from apps.api.engine.voice_records import HeldAgent, read_agent
-from apps.api.engine.voice_sessions import first_words, own_speaking
+from apps.api.engine.voice_sessions import SessionCall, build_session, first_words
 
 log = get_logger(__name__)
 
@@ -67,12 +67,15 @@ def wanted(agent: HeldAgent) -> Wanted | None:
     """The opening to make for this agent; None when it is spoken live."""
     if not get_settings().own_loop_opening_ahead or agent.override is not None:
         return None
-    line = first_words(agent)
-    speaking = own_speaking(agent.config)
-    if extract_variable_names(line) or speaking.provider not in ("cartesia", "sarvam"):
+    if extract_variable_names(first_words(agent)):
         return None
-    said = fill_spoken_line(line, {}).strip()
-    return Wanted(key_of(said, speaking), said, speaking) if said else None
+    # The words and the voice are read off a session and not worked out again: whatever a call
+    # does to the opening before a voice has it is then done to this one too.
+    call = build_session(agent, SessionCall(ref="", direction="inbound", time_limit_s=60, values={}))
+    said, speaking = call.first_words.strip(), call.speaking
+    if not said or speaking.provider not in ("cartesia", "sarvam"):
+        return None
+    return Wanted(key_of(said, speaking), said, speaking)
 
 
 _KEPT_SQL: Final = (
