@@ -43,7 +43,7 @@ shapes and our own stub servers.
 | The healer: moving off a failed voice | yes | yes | from the finished call (`apps/workers/engine_signals.py`); every Clear voice on our key fails together, so the backup is Studio |
 | The healer: ringing callers through to the owner's phone | carrier, else best effort | carrier | `can_forward_line`, `apps/api/agents/service.py`. On Bolna a number of our own Plivo account is pointed at the owner's phone by Plivo and given back as it was (`apps/api/engine/carrier_hold.py`); every other number reaches the agent, told to hand each caller over with Bolna's transfer tool, which a broken agent may not do (`apps/api/engine/bolna_line.py`). Bolna documents no setting that sends every call to a phone |
 | Drift: the live script against ours | yes | yes | `apps/workers/engine_reconciliation.py` |
-| Drift: each call setting | yes | absent | `settings_drift`, `apps/api/engine/bolna.py`: every setting a publish sends, in the version that answers and the one that places calls, put back within half an hour; fields Bolna fills in itself are not compared. Our own loop reads the agent from our records on every call |
+| Drift: each call setting | yes | yes | `settings_drift`, `apps/api/engine/bolna.py`: every setting a publish sends, in the version that answers and the one that places calls, put back within half an hour; fields Bolna fills in itself are not compared. Our own loop: `apps/api/engine/pipecat.py`, the agent's record against what a publish now would write (a release that sets one differently), never its words, recording or who takes a hand-over |
 | Alarms when money or a key runs out | yes | yes | raised by the refusal that meets it; Bolna's wallet is also read every hour (`apps/workers/bolna_keys.py`) |
 | What each call cost us | yes | yes | attested prices |
 | Erasing a person | by request | yes | Bolna has no per-call deletion we may call, so the erasure job emails Bolna's support the call ids, once (`apps/workers/engine_erasure_requests.py`), and an operator records Bolna's written answer (`apps/api/compliance/processor_erasure.py`) |
@@ -92,4 +92,4 @@ Every `runtime_checkable` protocol that either adapter answers.
 | `NamesPlacedCalls` | yes | yes | |
 | `PlacesForwardingTests` | yes | yes | |
 | `ReadsDeliveries` | no | yes | the call is read by its id instead |
-| `ReconcilesAgentSettings` | yes | no | our own loop reads the agent from our records on every call |
+| `ReconcilesAgentSettings` | yes | yes | |

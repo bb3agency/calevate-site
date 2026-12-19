@@ -25,6 +25,7 @@ from whyb_shared.voice_session import (
 )
 
 from apps.api.core.errors import ProblemError
+from apps.api.reliability.loop_reading import note_secret_refused
 from apps.api.reliability.voice_server import ServerReport, keep_report
 from apps.api.worker import voice_service as service
 from apps.api.worker.voice_measure import measure_session
@@ -35,10 +36,12 @@ _Bearer = Annotated[str | None, Header(alias="Authorization")]
 _NO_STORE: Final = {"Cache-Control": "no-store"}
 
 
-def _require_loop(authorization: _Bearer = None) -> None:
+async def _require_loop(authorization: _Bearer = None) -> None:
     """A dependency of the whole router, so it is answered before any body is read: a stranger
     is told 401, never which fields a call report has."""
     if not service.verify_loop(authorization):
+        if authorization:
+            await note_secret_refused()
         raise ProblemError.unauthorized("Only our own call service can use this.")
 
 
@@ -128,7 +131,7 @@ async def so_far(
     engine_call_id: _Ref, body: _Reported, authorization: _Bearer = None
 ) -> JSONResponse:
     """The report as it would be if the call ended now."""
-    _require_loop(authorization)
+    await _require_loop(authorization)
     await service.keep_so_far(engine_call_id, body)
     return JSONResponse({"status": "kept"})
 
@@ -140,7 +143,7 @@ async def leaving(
     authorization: _Bearer = None,
 ) -> JSONResponse:
     """Asked before the loop closes a caller's stream of its own accord."""
-    _require_loop(authorization)
+    await _require_loop(authorization)
     await service.leaving(engine_call_id, part)
     return JSONResponse({"status": "ok"})
 

@@ -11,8 +11,9 @@ and a silent call is the one failure a caller cannot wait out.
 One step per due incident, on `run_healer`'s tick; the switch row (`agent_voice_switches`)
 is the truth each step branches on:
 
-SWITCH   Studio: probe the failed voice on our key and read our voice provider's status;
-         a failed probe pages. Clear: no probe exists, the call is the evidence. Then, under
+SWITCH   Probe the failed voice on our key for it (and for Studio read our voice provider's
+         status); a failed probe pages. Clear refused for our account: handed to a person,
+         because the same company hears every caller, on Studio voices too. Then, under
          the per-agent cap (one switch per `healer_voice_switch_window_minutes`) and the fleet
          breaker (more than `healer_voice_breaker_agents` agents in
          `healer_voice_breaker_minutes` is an outage, so it stops and pages), the agent is
@@ -24,11 +25,10 @@ SWITCH   Studio: probe the failed voice on our key and read our voice provider's
 WATCH    Every `healer_voice_probe_minutes`. The owner chose a voice (the agent holds neither
          the backup nor its own): the healer stands down. A failure on the backup too:
          held there and paged. Studio: `healer_voice_restore_probes` passing probes in a row
-         with the provider not reporting a fault. Clear: the platform reporting calls
-         working, at least `healer_voice_clear_recovery_minutes` on the backup, no failure
-         on any agent of that voice since the switch, and `healer_voice_clear_recovery_calls`
-         clean calls on other agents of it (or, with none, `healer_voice_clear_blind_
-         restore_minutes`). Then the agent's own voice goes back with a verified publish.
+         with the provider not reporting a fault. Clear: the same passing probes, at least
+         `healer_voice_clear_recovery_minutes` on the backup and no failure on any agent of
+         that voice in that time. Then the agent's own voice goes back with a verified
+         publish.
 PROBATION For `healer_voice_watch_minutes`: a failure puts the backup voice back, holds it
          and pages (`voice_switch_relapsed`); quiet closes the incident.
 
@@ -86,6 +86,10 @@ REPEAT: Final = "caller_heard_failure_repeat"
 RESTORED: Final = "voice_restored"
 
 _REASON_BY_TRIGGER: Final = {AGENT_VOICE_FAILED: "voice_failed", AGENT_SILENT_CALL: "silent_call"}
+
+
+#: The rung a failed voice's backup is on.
+_OTHER: Final[dict[voices.Rung, str]] = {"studio": "Clear", "clear": "Studio"}
 
 
 def _now() -> datetime:
@@ -453,32 +457,42 @@ async def _switch(incident: Incident) -> None:
     failed = agent.voice_id
     shadow = in_shadow(PLAYBOOK)
     findings: list[str] = [f"voice {voices.rung_of(failed)}"]
-    if voices.rung_of(failed) == "studio":
-        probe = await voices.probe_studio_voice(failed, agent)
-        status = await own_voice_provider_status()
-        findings += [f"probe {'passed' if probe.ok else 'failed'} ({probe.why})", status.words()]
-        if not probe.ok:
-            alert(
-                "CORE_LOGIC",
-                PROBE_FAILED,
-                detail=f"a Studio voice failed its probe on our key ({probe.why}); "
-                f"{status.words()}. "
-                + (
-                    "Dry run: the agent stays on it."
-                    if shadow
-                    else "The agent is being moved to a Clear voice."
-                ),
-                episode=str(agent_id),
-                **_ids(incident),
-            )
-    else:
-        findings.append("no probe exists for a Clear voice; the call is the evidence")
+    rung = voices.rung_of(failed)
+    probe = await voices.probe_voice(failed, agent)
+    findings.append(f"probe {'passed' if probe.ok else 'failed'} ({probe.why})")
+    if rung == "studio":
+        findings.append((await own_voice_provider_status()).words())
+    nothing_helps = rung == "clear" and probe.account_refused
+    if not probe.ok:
+        alert(
+            "CORE_LOGIC",
+            PROBE_FAILED,
+            detail=f"a {rung.capitalize()} voice failed its probe on our key: "
+            f"{'; '.join(findings[1:])}. "
+            + (
+                "Dry run: the agent stays on it."
+                if shadow
+                else "No other voice would help: the same account hears callers."
+                if nothing_helps
+                else f"The agent is being moved to a {_OTHER[rung]} voice."
+            ),
+            episode=str(agent_id),
+            **_ids(incident),
+        )
     candidates = await voices.backup_voices(
         tenant_id, agent_id, failed=failed, language=agent.language
     )
     reason = _REASON_BY_TRIGGER.get(incident.trigger_code, "voice_failed")
     if shadow:
         await _shadow(incident, failed=failed, candidates=candidates, reason=reason)
+        return
+    if nothing_helps:
+        await _escalate(
+            incident,
+            code=NO_FALLBACK,
+            why="the company that speaks Clear voices refuses our key or account, and it also "
+            f"hears callers on Studio voices, so moving the agent would not help ({probe.why})",
+        )
         return
     if await _switches_since(
         agent_id=agent_id, minutes=settings.healer_voice_switch_window_minutes
@@ -642,12 +656,13 @@ async def _stand_down(incident: Incident, switch: Switch) -> None:
     await _advance(incident, state="resolved", next_in_s=None, outcome="stood_down")
 
 
-async def _clear_voice_back(switch: Switch) -> tuple[bool, str]:
-    """Whether a failed Clear catalogue voice is proven back, and the evidence, read across
-    every client's agents on that voice since the switch."""
+async def _clear_voice_back(switch: Switch, *, probes: int) -> tuple[bool, str]:
+    """Whether a failed Clear voice is proven back, and the evidence: every client's calls on
+    it over the recovery time, and `probes`, how many in a row have passed. Not every call since
+    the switch: the next agent's failure in the same fault would keep this one away for ever."""
     settings = get_settings()
-    now = _now()
-    if now - switch.switched_at < timedelta(minutes=settings.healer_voice_clear_recovery_minutes):
+    since = _now() - timedelta(minutes=settings.healer_voice_clear_recovery_minutes)
+    if switch.switched_at > since:
         return False, "not long enough on the backup voice"
     clean = failed = 0
     async with admin_session() as directory:
@@ -673,18 +688,15 @@ async def _clear_voice_back(switch: Switch) -> tuple[bool, str]:
                         "WHERE c.created_at > :since AND c.status = 'completed' AND "
                         "c.voice_settings ->> 'engine_voice' = :v"
                     ),
-                    {**call_check_params(), "since": switch.switched_at, "v": switch.from_voice},
+                    {**call_check_params(), "since": since, "v": switch.from_voice},
                 )
             ).one()
         clean, failed = clean + int(row[0]), failed + int(row[1])
     if failed:
-        return False, f"{failed} call(s) on that voice failed since the switch"
-    if clean >= settings.healer_voice_clear_recovery_calls:
-        return True, f"{clean} clean call(s) on that voice since the switch"
-    blind = timedelta(minutes=settings.healer_voice_clear_blind_restore_minutes)
-    if clean == 0 and now - switch.switched_at >= blind:
-        return True, "no other agent took calls on that voice; waited the full blind period"
-    return False, f"only {clean} clean call(s) on that voice since the switch"
+        return False, f"{failed} call(s) on that voice failed in the recovery time"
+    return probes >= settings.healer_voice_restore_probes, (
+        f"{probes} passing probe(s) in a row, {clean} clean call(s) on that voice"
+    )
 
 
 async def _watch(incident: Incident, switch: Switch) -> None:
@@ -704,31 +716,25 @@ async def _watch(incident: Incident, switch: Switch) -> None:
             why="callers heard a failure on the backup voice too; the agent is held on it",
         )
         return
+    async with tenant_session(tenant_id) as session:
+        agent = await voices.agent_voice(session, agent_id)
+    assert agent is not None
+    probe = await voices.probe_voice(switch.from_voice, agent)
+    passed, said = probe.ok, f"probe {probe.why}"
     if switch.from_rung == "studio":
-        async with tenant_session(tenant_id) as session:
-            agent = await voices.agent_voice(session, agent_id)
-        assert agent is not None
-        probe = await voices.probe_studio_voice(switch.from_voice, agent)
         status = await own_voice_provider_status()
-        passed = probe.ok and status.operational is not False
-        async with tenant_session(tenant_id) as session:
-            await _set_switch(
-                session,
-                switch,
-                "probes_passed = CASE WHEN :ok THEN probes_passed + 1 ELSE 0 END",
-                ok=passed,
-            )
-        await _record(
-            incident,
-            step="verify",
-            outcome="ok" if passed else "failed",
-            detail=f"probe {probe.why}; {status.words()}",
-        )
-        back = passed and switch.probes_passed + 1 >= settings.healer_voice_restore_probes
-        evidence = f"{switch.probes_passed + 1 if passed else 0} passing probe(s) in a row"
+        passed, said = passed and status.operational is not False, f"{said}; {status.words()}"
+    in_a_row = switch.probes_passed + 1 if passed else 0
+    async with tenant_session(tenant_id) as session:
+        await _set_switch(session, switch, "probes_passed = :n", n=in_a_row)
+    if switch.from_rung == "studio":
+        back = in_a_row >= settings.healer_voice_restore_probes
+        evidence = f"{in_a_row} passing probe(s) in a row"
     else:
-        back, evidence = await _clear_voice_back(switch)
-        await _record(incident, step="verify", outcome="ok" if back else "failed", detail=evidence)
+        back, evidence = await _clear_voice_back(switch, probes=in_a_row)
+    await _record(
+        incident, step="verify", outcome="ok" if passed else "failed", detail=f"{said}; {evidence}"
+    )
     if not back:
         await _advance(incident, state="mitigated", next_in_s=_probe_s(), outcome="voice_switched")
         return

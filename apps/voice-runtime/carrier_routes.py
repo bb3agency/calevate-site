@@ -635,8 +635,9 @@ async def _after_stream(
     otherwise be handed the same one for ever.
 
     `next_place`: Pipecat Cloud, when the stream was to our own server and that one may stand in. A
-    caller our server never had is sent there at once, before any reading says our server is down; one
-    it lost is given back to it first, because a loop that died is there again in two seconds."""
+    caller our server never had is sent there at once, before any reading says our server is down;
+    one it lost is given back to it first, because a loop that died is there again in two
+    seconds."""
     lost = await held(call_id)
     if lost is None and ours and next_place is None:
         return _OVER

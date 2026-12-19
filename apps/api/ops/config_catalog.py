@@ -415,8 +415,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Pipecat Cloud stands in for our own server",
         "While our own server is down or full, new calls go to Pipecat Cloud.",
         _OWN_LOOP,
-        details="Works once Pipecat Cloud's address and name are saved and the loop runs on our own "
-        "server. Calls come back by themselves. With no instance kept warm there, the "
+        details="Works once Pipecat Cloud's address and name are saved and the loop runs on our "
+        "own server. Calls come back by themselves. With no instance kept warm there, the "
         "first caller may hear ten seconds or more of silence.",
     ),
     "voice_server_disk_percent": _m(
@@ -2178,26 +2178,13 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "voice-fallback",
         "Passing probes before going back",
-        "Passing checks in a row before a Studio agent gets its own voice back.",
+        "Passing checks in a row before an agent gets its own voice back.",
     ),
     "healer_voice_clear_recovery_minutes": _m(
         "healer",
         "voice-fallback",
         "Least time on the backup voice",
         "A Clear agent stays on its backup voice at least this long.",
-    ),
-    "healer_voice_clear_recovery_calls": _m(
-        "healer",
-        "voice-fallback",
-        "Clean calls that prove a voice is back",
-        "Clean calls that prove a Clear voice is back.",
-        details="Taken by other agents on the failed voice.",
-    ),
-    "healer_voice_clear_blind_restore_minutes": _m(
-        "healer",
-        "voice-fallback",
-        "Wait when nothing else proves the voice",
-        "With no other agent on the failed Clear voice, the wait before going back.",
     ),
     "healer_voice_watch_minutes": _m(
         "healer",
@@ -2718,8 +2705,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "healer_voice_probe_minutes": ControlHint(unit="minutes"),
     "healer_voice_restore_probes": ControlHint(unit="probes"),
     "healer_voice_clear_recovery_minutes": ControlHint(unit="minutes"),
-    "healer_voice_clear_recovery_calls": ControlHint(unit="calls"),
-    "healer_voice_clear_blind_restore_minutes": ControlHint(unit="minutes"),
     "healer_voice_watch_minutes": ControlHint(unit="minutes"),
     "healer_voice_switch_window_minutes": ControlHint(unit="minutes"),
     "healer_voice_breaker_agents": ControlHint(unit="agents"),

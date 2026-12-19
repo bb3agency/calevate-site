@@ -11,14 +11,14 @@ One reading, for the ops console's Check now, for the watch that raises an alarm
   closes the next stream with 1011 (`guides/generic-websocket.md:126`), which the dial gate
   then never reaches. When Pipecat Cloud cannot be asked (no key, or its API failing) the
   reading is `hosted`: the loop itself may be fine, and calls are not stopped for a control
-  plane we could not read.
+  plane we could not read. An agent it says does not exist is `absent`, and takes no call.
 """
 
 from __future__ import annotations
 
 import asyncio
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Literal
 from urllib.parse import urlsplit, urlunsplit
 
@@ -28,7 +28,8 @@ from whyb_shared.loop_places import LoopPlace, address_of, cloud_stands_in
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.engine.pipecat_cloud import PipecatCloud, deployment
+from apps.api.engine.pipecat_cloud import PipecatCloud, deployment, runs_on_pipecat_cloud
+from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.reliability.loop_reading import (
     DIAL_READING_S,
     LoopReading,
@@ -46,7 +47,8 @@ STAND_IN_AFTER_S: Final = 1.0
 
 #: `hosted` is Pipecat Cloud when its API could not be read. `stopping` is a loop that answers
 #: and takes no calls.
-LoopState = Literal["unset", "hosted", "unreachable", "stopping", "running"]
+#: `absent` is an agent not made yet on a Pipecat Cloud that answered.
+LoopState = Literal["unset", "hosted", "absent", "unreachable", "stopping", "running"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +60,8 @@ class LoopHealth:
     #: What our API makes of the loop's secret, as the loop was told: `ok`, `refused`,
     #: `unreachable`, or `unknown` from a loop that has not asked yet.
     api: str = "unknown"
+    #: Our code for why Pipecat Cloud could not be read, for a `hosted` reading.
+    why: str = field(default="", compare=False)
 
 
 def health_address(stream_url: str) -> str:
@@ -68,16 +72,18 @@ def health_address(stream_url: str) -> str:
 
 async def read_hosted_health(cfg: Settings, cloud: PipecatCloud | None = None) -> LoopHealth:
     """The agent and its active sessions on Pipecat Cloud. `api` stays `unknown`: what the loop
-    makes of our secret is said only on its first request, and a refusal there is alarmed by
-    the route that refuses it."""
+    makes of our secret is said only on its first request, where `worker/voice_routes` notes a
+    refusal for `workers/own_loop_heal`."""
     try:
         cloud = cloud or PipecatCloud(cfg)
         agent = deployment(cfg).agent
         status = await cloud.get_service(agent)
         active = await cloud.get_sessions(agent, status="active", limit=1)
     except ProblemError as exc:
+        if isinstance(exc, EngineRejectedError) and exc.object_absent:
+            return LoopHealth("absent")
         log.warning("voice_loop_hosted_unread", extra={"code": exc.code})
-        return LoopHealth("hosted")
+        return LoopHealth("hosted", why=exc.code)
     if not status.available:
         return LoopHealth("stopping")
     most = status.max_agents or 0
@@ -122,6 +128,18 @@ async def read_loop_health(cfg: Settings, place: LoopPlace | None = None) -> Loo
     except (ValueError, KeyError, TypeError):
         # Something other than our loop answers at its address: a proxy's own page, for one.
         return LoopHealth("unreachable")
+
+
+def missing_loop_keys(cfg: Settings) -> list[str]:
+    """The settings our loop cannot take a call without and that are not saved, whichever engine
+    is selected. Pipecat Cloud's own key among them: without it a stopped loop is not seen."""
+    # Imported here: `pipecat` reads this module.
+    from apps.api.engine.pipecat import needed_keys
+
+    wanted = [*needed_keys()]
+    if runs_on_pipecat_cloud(cfg):
+        wanted.append("pipecat_cloud_private_key")
+    return [key for key in wanted if not str(getattr(cfg, key) or "").strip()]
 
 
 def standing_of(health: LoopHealth) -> LoopStanding:
@@ -176,13 +194,18 @@ async def loop_reading(cfg: Settings) -> LoopReading:
     campaign dials faster. Dials that find no young answer at the same moment wait for one question
     between them: asked apart, the address refuses some, which reads as a loop that is down."""
     global _asking
-    kept = await kept_reading()
-    if kept is not None and kept.younger_than(DIAL_READING_S):
-        return kept
     here = asyncio.get_running_loop()
-    if _asking is None or _asking.done() or _asking.get_loop() is not here:
-        _asking = here.create_task(take_reading(cfg))
-    return await asyncio.shield(_asking)
+    while True:
+        seen = _asking
+        kept = await kept_reading()
+        if kept is not None and kept.younger_than(DIAL_READING_S):
+            return kept
+        if _asking is not None and not _asking.done() and _asking.get_loop() is here:
+            return await asyncio.shield(_asking)
+        if _asking is seen:
+            _asking = here.create_task(take_reading(cfg))
+            return await asyncio.shield(_asking)
+        # Another dial asked and was answered while this one was looking: its answer is kept.
 
 
 __all__ = [
@@ -192,6 +215,7 @@ __all__ = [
     "LoopState",
     "health_address",
     "loop_reading",
+    "missing_loop_keys",
     "read_hosted_health",
     "read_loop_health",
     "standing_of",

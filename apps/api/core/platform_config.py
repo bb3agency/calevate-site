@@ -543,8 +543,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "healer_voice_probe_minutes": AppliesRule(LIVE),
     "healer_voice_restore_probes": AppliesRule(LIVE),
     "healer_voice_clear_recovery_minutes": AppliesRule(LIVE),
-    "healer_voice_clear_recovery_calls": AppliesRule(LIVE),
-    "healer_voice_clear_blind_restore_minutes": AppliesRule(LIVE),
     "healer_voice_watch_minutes": AppliesRule(LIVE),
     "healer_voice_switch_window_minutes": AppliesRule(LIVE),
     "healer_voice_breaker_agents": AppliesRule(LIVE),

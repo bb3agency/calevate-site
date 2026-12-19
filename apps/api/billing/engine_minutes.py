@@ -24,10 +24,10 @@ rate to attest (`own_stack_costs`). Our model's tokens, and Cartesia's character
 metered apart. The key a vendor agent runs on, and the model of our key it answers with, are
 stamped on its route row (`engine_agent_routes.engine_rate_key`, `.engine_own_model`).
 
-Our own loop runs on our own server, whose rent is a month's bill, or on Pipecat Cloud, which is paid
-by the minute, and one call may be on either (D-1140). So its rung's minute is attested without
-hosting, and Pipecat Cloud's minute (`cost_attestations.LOOP_SESSION_SUBJECT`) is added to the seconds
-a call ran there. A price recorded before that rule holds hosting already
+Our own loop runs on our own server, whose rent is a month's bill, or on Pipecat Cloud, which is
+paid by the minute, and one call may be on either (D-1140). So its rung's minute is attested
+without hosting, and Pipecat Cloud's minute (`cost_attestations.LOOP_SESSION_SUBJECT`) is added to
+the seconds a call ran there. A price recorded before that rule holds hosting already
 (`EngineMinutePrice.includes_hosting`) and nothing is added to it.
 """
 
@@ -438,8 +438,8 @@ async def engine_minute_cost(
     a person took on our account's line. With no carrier price attested the whole call is
     unpriced and names that key: a cost with two legs missing would read as complete.
 
-    `hosted_seconds` is how long the call was on Pipecat Cloud. Its minute is added, unrounded (it is
-    "measured to the second", `pipecat-cloud/fundamentals/scaling.md:274`), unless the rung's price
+    `hosted_seconds` is how long the call was on Pipecat Cloud. Its minute is added, unrounded (it
+    is "measured to the second", `pipecat-cloud/fundamentals/scaling.md:274`), unless the rung's price
     holds hosting already; with no price attested for it the call is unpriced and names it.
     """
     _require_engine(engine)

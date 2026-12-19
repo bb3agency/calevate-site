@@ -304,7 +304,11 @@ function SecretSet({ data }: { data: PipecatCloudOverview }) {
       </p>
       {held?.error && <p className="text-meta text-ink-muted">{held.error}</p>}
       <p className="text-meta text-ink-muted">
-        Syncing redeploys the loop. Sync between calls.
+        {data.agent
+          ? "Syncing redeploys the loop. Sync between calls."
+          : held?.status === "ready"
+            ? "Saved. It takes effect when the loop is created."
+            : "The loop reads this when it is created."}
       </p>
       {sync.error != null && <ProblemNotice error={sync.error} />}
       <ActionButton

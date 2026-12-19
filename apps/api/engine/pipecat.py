@@ -298,6 +298,33 @@ def _not_placed_reason(call: Mapping[str, Any], status: CallStatus) -> NotPlaced
     return "refused" if refused_for_our_account(call.get("carrier"), call.get("cause")) else None
 
 
+#: `AgentConfig`'s fields behind each setting the check compares, by our label for it
+#: (`agents/engine_settings.AGENT_SETTING_LABELS`).
+_SETTING_FIELDS: Final[dict[str, tuple[str, ...]]] = {
+    "voice": ("engine_voice_id", "engine_byok_voice_id"),
+    "voice_tuning": ("engine_byok_voice_tuning",),
+    "speaking_speed": ("engine_speaking_speed",),
+    "model": ("engine_own_model",),
+    "language": ("language_primary", "languages_extra"),
+    "max_call_seconds": ("max_call_duration_s",),
+    "machine_detection": ("detect_machines",),
+    "end_call_on_finish": ("end_call_on_finish",),
+    "opening_waits_for_caller": ("opening_waits_for_caller",),
+    "opening_wait": ("opening_wait_ms",),
+    "turn_silence": ("turn_silence_ms", "turn_detection"),
+    "early_answers": ("early_answers",),
+    "interruptions": ("interrupt_words",),
+    "temperature": ("temperature",),
+    "reply_length": ("max_reply_tokens",),
+    "silence_prompt": ("nudge_after_seconds", "nudge_count", "nudge_phrase"),
+    "end_after_silence": ("end_after_silence_seconds",),
+    "reask_wait": ("reask_after_ms",),
+    "filler_lines": ("filler_lines",),
+    "filler_timing": ("thinking_delay_ms", "thinking_repeat_ms"),
+    "background_sound": ("ambience", "ambience_volume_pct"),
+}
+
+
 # --- one call as our own document, and that document as a snapshot ------------------------
 
 
@@ -770,6 +797,32 @@ class PipecatEngine:
             handoff_destinations=(cfg.handoff.destination_e164,) if cfg.handoff else (),
             handoff_destinations_readable=True,
             engine=self.name,
+        )
+
+    async def settings_drift(self, ref: EngineAgentRef, cfg: AgentConfig) -> list[str]:
+        """The settings whose value on the agent's record is no longer what a publish now would
+        write (`agents/engine_settings.py`): a release that sets one differently, or a record
+        written by hand. Never the words, which are a publish's, nor recording, which the
+        notices and the truthful answers speak of, nor the person a caller is put through to, who
+        is asked for on every call (`worker/voice_service._taker`)."""
+        held = records.dump_config((await records.read_agent(ref)).config)
+        wanted = records.dump_config(cfg)
+        return [
+            label
+            for label, fields in _SETTING_FIELDS.items()
+            if any(held.get(name) != wanted.get(name) for name in fields)
+        ]
+
+    async def repair_settings(
+        self, ref: EngineAgentRef, cfg: AgentConfig, drifted: Sequence[str]
+    ) -> None:
+        self._check(cfg)
+        names = [name for label in drifted for name in _SETTING_FIELDS[label]]
+        fields = {name: getattr(cfg, name) for name in names}
+        await records.change_config(ref, lambda held: held.model_copy(update=fields))
+        log.info(
+            "engine_agent_settings_put_back",
+            extra={"engine": self.name, "moved": list(drifted)},
         )
 
     async def delete_agent(self, ref: EngineAgentRef) -> None:

@@ -345,7 +345,8 @@ async def agent_engines(
 ) -> dict[UUID, frozenset[str]]:
     """The engines each agent's calls run on, read from the handles that answer or call for
     it (D-1097: an agent stays on the engine that made it until it is moved). An agent with no
-    handle yet is the selected engine's, where its first publish goes."""
+    handle yet is the selected engine's, where its first publish goes. One whose every handle
+    is a retired engine's is on none: no call reaches it, so there is nothing to hold or check."""
     if not agent_ids:
         return {}
     selected = get_settings().engine
@@ -355,12 +356,14 @@ async def agent_engines(
             {"ids": list(agent_ids), "holding": list(CAMPAIGN_HOLDING_STATUSES)},
         )
     ).all()
-    found: dict[UUID, set[str]] = {}
+    found: dict[UUID, set[str]] = {a: {selected} for a in agent_ids}
+    for agent_id, _ref in rows:
+        found[UUID(str(agent_id))] = set()
     for agent_id, ref in rows:
         # A retired handle names no engine any more: nothing of it can break or be held.
         if (engine := engine_of_handle(str(ref), selected=selected)) is not None:
-            found.setdefault(UUID(str(agent_id)), set()).add(engine)
-    return {a: frozenset(found.get(a) or {selected}) for a in agent_ids}
+            found[UUID(str(agent_id))].add(engine)
+    return {a: frozenset(found[a]) for a in agent_ids}
 
 
 async def outage_covers(tenant_id: UUID, agent_id: UUID) -> bool:

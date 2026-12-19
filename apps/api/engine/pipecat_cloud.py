@@ -41,7 +41,12 @@ from whyb_shared.loop_places import PIPECAT_GATEWAY, address_of
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import redact_text
 from apps.api.core.settings import get_settings
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, unreadable_answer, vendor_request
+from apps.api.engine.vendor_http import (
+    REQUEST_TIMEOUT_S,
+    EngineRejectedError,
+    unreadable_answer,
+    vendor_request,
+)
 
 PRIVATE_BASE: Final = "https://api.pipecat.daily.co/v1"
 #: SPEC `serviceName`: lower-case letters, digits and inner dashes.
@@ -647,20 +652,58 @@ SECRET_READY_TRIES: Final = 10
 SECRET_READY_WAIT_S: Final = 3.0
 
 
+class LoopNotRestartedError(ProblemError):
+    """The set holds the new secret and the running loop still holds the old one."""
+
+    def __init__(self, refused: ProblemError) -> None:
+        super().__init__(
+            kind=refused.kind,
+            code="pipecat_cloud_loop_not_restarted",
+            title="The call loop was not restarted",
+            detail="The secret is saved on Pipecat Cloud, but the loop was not restarted "
+            f"({refused.code}), so it still holds the old one.",
+            remediation="Redeploy the agent in Pipecat Cloud, or sync again.",
+        )
+
+
+async def _agent_exists(cloud: PipecatCloud, agent: str) -> bool:
+    try:
+        await cloud.get_service(agent)
+    except ProblemError as exc:
+        return not (isinstance(exc, EngineRejectedError) and exc.object_absent)
+    return True
+
+
+async def _restarted(cloud: PipecatCloud, agent: str) -> AgentStatus | None:
+    try:
+        return await cloud.update_service(agent, force_redeploy=True)
+    except EngineRejectedError as exc:
+        # Their 404 is "Agent or referenced secret not found" (SPEC `updateService`), so the agent
+        # itself is asked for before its absence is believed.
+        if exc.object_absent and not await _agent_exists(cloud, agent):
+            return None
+        raise LoopNotRestartedError(exc) from exc
+    except ProblemError as exc:
+        raise LoopNotRestartedError(exc) from exc
+
+
 async def push_loop_secrets(
     cloud: PipecatCloud,
     cfg: Settings,
     *,
     token: str,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
-) -> AgentStatus:
+) -> AgentStatus | None:
     """Write `WORKER_API_BASE_URL` and `WORKER_API_TOKEN` into the loop's secret set, wait for
     it to be `ready`, and force a new version of the agent: a new secret value alone replaces
     no running instance (`fundamentals/deploy.md:181`). Running sessions keep the old secret
     until they end (`:167`), and our API takes only the current one
     (`worker/voice_service.py`), so a call in progress during a rotation cannot report: rotate
     between calls (`runbooks/voice-worker.md`). Raises `pipecat_cloud_secret_pending`
-    (transient) while the set is still provisioning, so the job comes back for it."""
+    (transient) while the set is still provisioning, so the job comes back for it.
+
+    None when the set is written and there is no agent yet: the one made next reads it. A set
+    written for a loop that then would not restart is `LoopNotRestartedError`."""
     where = deployment(cfg)
     base = (cfg.engine_actions_base_url or "").rstrip("/")
     if not base.startswith("https://"):
@@ -681,7 +724,7 @@ async def push_loop_secrets(
     for _ in range(SECRET_READY_TRIES):
         held = await cloud.get_secret_set(name)
         if held.status == "ready":
-            return await cloud.update_service(where.agent, force_redeploy=True)
+            return await _restarted(cloud, where.agent)
         if held.status == "failed":
             raise ProblemError(
                 kind="dependency",
@@ -710,6 +753,7 @@ __all__ = [
     "AgentSummary",
     "Deployment",
     "LogLine",
+    "LoopNotRestartedError",
     "PipecatCloud",
     "Region",
     "SecretSet",

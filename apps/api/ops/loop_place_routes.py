@@ -30,7 +30,7 @@ from whyb_shared.loop_places import (
 )
 
 from apps.api.billing.engine_minutes import client_rungs
-from apps.api.billing.loop_hosting import LoopHosting, loop_hosting
+from apps.api.billing.loop_hosting import COMPARED_AT, LoopHosting, loop_hosting
 from apps.api.billing.rates import MONEY_Q, ROUNDING, VOICE_TIER_LABELS
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
@@ -73,13 +73,23 @@ class LoopPlaceOut(_Out):
     set_up: bool
 
 
-class LoopHostingOut(_Out):
-    #: Agents' minutes on calls this month, over every client, in whole minutes.
+class HostingAtOut(_Out):
+    """What hosting a minute comes to in each place, at so many minutes a month."""
+
     minutes: int
-    server_inr_month: str | None
     server_inr_per_min: str | None
+    #: With one copy kept ready.
     cloud_inr_per_min: str | None
-    cloud_inr_month: str | None
+
+
+class LoopHostingOut(_Out):
+    #: The first row is this month's: agents' minutes on calls, over every client.
+    at: list[HostingAtOut]
+    #: The figures in force, null while not recorded.
+    server_inr_month: str | None
+    cloud_inr_per_min: str | None
+    cloud_ready_inr_month: str | None
+    #: From these minutes a month our own server is the cheaper; 0 when it always is.
     breakeven_minutes: int | None
     #: "Clear" and "Studio" where the recorded minute still holds hosting: recorded again without
     #: it, Pipecat Cloud's minute is added only to the calls that ran there.
@@ -148,12 +158,19 @@ def _set_up(cfg: Settings, place: LoopPlace) -> bool:
 
 def _hosting_out(held: LoopHosting) -> LoopHostingOut:
     rungs = client_rungs("pipecat") or {}
+    compared = [held.at(minutes) for minutes in (held.minutes, *COMPARED_AT)]
     return LoopHostingOut(
-        minutes=int(held.minutes),
+        at=[
+            HostingAtOut(
+                minutes=int(row.minutes),
+                server_inr_per_min=_money(row.server_inr_per_min),
+                cloud_inr_per_min=_money(row.cloud_inr_per_min),
+            )
+            for row in compared
+        ],
         server_inr_month=_money(held.server_inr_month),
-        server_inr_per_min=_money(held.server_inr_per_min),
         cloud_inr_per_min=_money(held.cloud_inr_per_min),
-        cloud_inr_month=_money(held.cloud_inr_month),
+        cloud_ready_inr_month=_money(held.cloud_ready_inr_month),
         breakeven_minutes=None if held.breakeven_minutes is None else int(held.breakeven_minutes),
         prices_with_hosting=[VOICE_TIER_LABELS[rungs[key]] for key in held.prices_with_hosting],
     )

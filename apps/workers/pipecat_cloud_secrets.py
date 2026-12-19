@@ -21,13 +21,21 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
-from apps.api.engine.pipecat_cloud import PipecatCloud, push_loop_secrets, uses_pipecat_cloud
+from apps.api.engine.pipecat_cloud import (
+    LoopNotRestartedError,
+    PipecatCloud,
+    push_loop_secrets,
+    uses_pipecat_cloud,
+)
 from apps.api.ops.secret_service import resolve_secrets
 
 log = get_logger(__name__)
 
 _RETRY_AFTER_S: Final = (30, 120, 600)
-_ALARM: Final = "pipecat_cloud_secret_not_synced"
+#: The set was not written: whatever it held, the loop still reads.
+_NOT_WRITTEN: Final = "pipecat_cloud_secret_not_synced"
+#: The set was written and the running loop was not restarted, so it holds the old one.
+_NOT_RESTARTED: Final = "pipecat_cloud_loop_not_restarted"
 
 
 async def _token() -> str:
@@ -37,7 +45,8 @@ async def _token() -> str:
 
 
 async def push_pipecat_cloud_secrets(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    """Retried with backoff; alarmed when it gives up."""
+    """Retried with backoff; alarmed when it gives up, saying which half was not done. With no
+    agent made yet the secret is in place for it and nothing is wrong."""
     del payload
     cfg = get_settings()
     if not uses_pipecat_cloud(cfg):
@@ -52,18 +61,35 @@ async def push_pipecat_cloud_secrets(ctx: dict[str, Any], payload: dict[str, Any
         permanent = exc.kind in ("validation", "business_rule")
         if not permanent and attempt < WORKER_MAX_TRIES:
             raise Retry(defer=ladder_delay_s(_RETRY_AFTER_S, attempt)) from exc
+        if isinstance(exc, LoopNotRestartedError):
+            resolve_alert("CORE_LOGIC", _NOT_WRITTEN)
+            alert(
+                "CORE_LOGIC",
+                "pipecat_cloud_loop_not_restarted",
+                detail=(
+                    "The call loop's new secret is saved on Pipecat Cloud, but the loop was not "
+                    "restarted to read it, so calls it opens are refused until it is. Redeploy "
+                    "the agent in Pipecat Cloud, or press Sync secret again."
+                ),
+                reason=str(getattr(exc.__cause__, "code", "")),
+            )
+            return "not_restarted"
         alert(
             "CORE_LOGIC",
-            _ALARM,
+            "pipecat_cloud_secret_not_synced",
             detail=(
                 f"The call loop's secret did not reach its Pipecat Cloud secret set ({exc.code}). "
-                "Until it does, every call the loop opens is refused. Open the ops console's "
-                "Pipecat Cloud panel and press Sync secret."
+                "If the loop is running on another secret, every call it opens is "
+                "refused. Open the ops console's Pipecat Cloud panel and press Sync secret."
             ),
             reason=exc.code,
         )
         return "failed"
-    resolve_alert("CORE_LOGIC", _ALARM)
+    resolve_alert("CORE_LOGIC", _NOT_WRITTEN)
+    resolve_alert("CORE_LOGIC", _NOT_RESTARTED)
+    if agent is None:
+        log.info("pipecat_cloud_secrets_pushed", extra={"agent": None})
+        return "synced_no_agent"
     log.info("pipecat_cloud_secrets_pushed", extra={"agent": agent.name})
     return "synced"
 
