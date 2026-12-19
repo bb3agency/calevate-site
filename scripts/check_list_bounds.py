@@ -296,6 +296,11 @@ _SETUP_VOICES = BoundedByConstruction(
     "in `whyb_shared.languages`."
 )
 
+_STILL_IN_SCRIPTS = BoundedByConstruction(
+    by="the lines and campaigns whose script still states a figure that was taken away, at most "
+    "the LIMIT 100 of `kb.withdrawn._SCRIPTS_SQL`."
+)
+
 _LOOP_PLACES = BoundedByConstruction(
     by="the two places the call loop can run, five rows of hosting cost, and at most the two voice "
     "rungs' names, all written out in `ops/loop_place_routes.py`."
@@ -746,6 +751,11 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "`kb.uploads.MAX_UPLOADS_PAGE` in theirs."
         )
     ),
+    "DELETE /v1/kb/facts/{fact_id}": _STILL_IN_SCRIPTS,
+    "DELETE /v1/kb/uploads/{upload_id}": _STILL_IN_SCRIPTS,
+    "PATCH /v1/kb/notes/{note_id}": _STILL_IN_SCRIPTS,
+    "POST /v1/kb/notes/{note_id}/remove": _STILL_IN_SCRIPTS,
+    "POST /v1/kb/notes/{note_id}/restore": _STILL_IN_SCRIPTS,
     "GET /v1/kb/notes": BoundedByConstruction(
         by="one row per note name, `LIMIT 200` in `kb.store._NOTES_SQL`."
     ),
