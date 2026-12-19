@@ -72,6 +72,7 @@ class Trouble:
     handed: bool = True
 
 
+_NOT_SET_UP: Final = "voice_worker_not_configured"
 #: What one call says, not a standing fact: it counts only this long after it last happened, so
 #: a loop put right is not held to the alarm's quiet hour.
 _ONE_CALLS_WORD: Final = "voice_loop_did_not_answer"
@@ -108,9 +109,7 @@ def _keys_missing() -> list[Trouble]:
             Trouble("carrier_not_configured", f"not saved: {_named(carrier)}", "carrier_keys")
         )
     if service:
-        found.append(
-            Trouble("voice_worker_not_configured", f"not saved: {_named(service)}", "engine_keys")
-        )
+        found.append(Trouble(_NOT_SET_UP, f"not saved: {_named(service)}", "engine_keys"))
     return found
 
 
@@ -186,6 +185,7 @@ async def _balance_trouble() -> list[Trouble]:
 #: Alarms with nothing of their own to read again: the problem lasts as long as its alarm does.
 _FOLLOWED: Final[dict[str, str]] = {
     "pipecat_cloud_secret_not_synced": "the secret has not reached Pipecat Cloud",
+    "pipecat_cloud_loop_not_restarted": "the secret is saved and the service was not restarted",
     "engine_dial_setup_refused": "the phone company refuses dials for our account",
     "carrier_lines_busy": "every line is in use; waiting calls go out as lines come free",
 }
@@ -206,9 +206,13 @@ async def find_trouble() -> list[Trouble]:
     alarms = await _open_alarms(_WATCHED)
     found = [*_keys_missing(), *await _keys_refused(alarms), *await _balance_trouble()]
     if _saved("voice_worker_stream_url"):
-        found += _loop_trouble(
-            await read_loop_health(get_settings()), alarms, refused=await secret_was_refused()
-        )
+        health = await read_loop_health(get_settings())
+        if health.state == "absent":
+            return [
+                *(t for t in found if t.code != _NOT_SET_UP),
+                Trouble(_NOT_SET_UP, "the call service is not made yet", "engine_keys"),
+            ]
+        found += _loop_trouble(health, alarms, refused=await secret_was_refused())
     found += [
         Trouble(code, why, handed=code != "carrier_lines_busy")
         for code, why in _FOLLOWED.items()

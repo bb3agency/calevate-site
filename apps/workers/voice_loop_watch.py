@@ -52,7 +52,7 @@ def trouble(health: LoopHealth) -> Trouble | None:
     (`voice_worker_not_configured`)."""
     if health.state == "hosted":
         return "unread"
-    if health.state in ("unreachable", "stopping"):
+    if health.state in ("unreachable", "stopping", "absent"):
         return "down"
     if health.state != "running":
         return None
@@ -103,7 +103,11 @@ async def watch_voice_loop(ctx: dict[str, Any]) -> str:
     del ctx
     if not await loop_in_use():
         return "not_in_use"
-    found = trouble(await read_loop_health(get_settings()))
+    health = await read_loop_health(get_settings())
+    found = trouble(health)
+    if health.state == "absent" and not await _carries_agents():
+        # Not made yet, and nobody to miss it; `own_loop_heal` says what is left to do.
+        return "not_made"
     if found is None or (found == "unread" and not get_settings().pipecat_cloud_private_key):
         # With no key saved there is nobody to ask; `own_loop_heal` says the key is missing.
         return "ok"

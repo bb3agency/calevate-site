@@ -348,6 +348,31 @@ async def test_pipecat_cloud_that_does_not_answer_is_alarmed_once_its_key_is_sav
     assert raised == [voice_loop_watch.PIPECAT_CLOUD_UNREAD]
 
 
+async def test_a_service_not_made_yet_is_one_thing_to_do_and_alarms_only_a_live_client(
+    loop_service: Service, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raised: list[str] = []
+    monkeypatch.setattr(voice_loop_watch, "alert", lambda _stage, code, **_: raised.append(code))
+    carries = False
+
+    async def agents() -> bool:
+        return carries
+
+    monkeypatch.setattr(voice_loop_watch, "_carries_agents", agents)
+    loop_service.health = LoopHealth("absent")
+    with configured(FakeCarrier(), engine="pipecat", **_CLOUD):
+        assert await voice_loop_watch.watch_voice_loop({}) == "not_made"
+        await _tick()
+        found = await _open()
+        assert [(c, i.last_outcome) for c, i in found.items()] == [
+            ("voice_worker_not_configured", "waiting:engine_keys")
+        ]
+        assert raised == []
+        carries = True
+        assert await voice_loop_watch.watch_voice_loop({}) == "down"
+    assert raised == ["voice_loop_down"]
+
+
 async def test_redis_being_away_neither_keeps_nor_claims_a_refusal(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

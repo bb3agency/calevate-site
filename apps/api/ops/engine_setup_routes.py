@@ -419,15 +419,30 @@ async def _answers(label: str, ask: Callable[[], Awaitable[object]]) -> SetupPro
     return SetupProbeOut(label=label, ok=True, said="It answered.")
 
 
+#: Why Pipecat Cloud could not be read, by our code for it.
+_HOSTED_UNREAD: Final[dict[str, str]] = {
+    "pipecat_cloud_key_missing": "Pipecat Cloud's private key is not saved, so it cannot be asked.",
+    "pipecat_cloud_not_configured": "The call loop's Pipecat Cloud name or its regional address is "
+    "not saved.",
+    "engine_rejected": "Pipecat Cloud refused our private key or the request. Check the key with "
+    "Test in Credentials and keys.",
+}
+
+
 async def _loop_health(cfg: Settings) -> SetupProbeOut:
     health = await read_loop_health(cfg)
     ok = False
     if health.state == "unset":
         said = "Its address is not set."
     elif health.state == "hosted":
+        said = _HOSTED_UNREAD.get(
+            health.why,
+            "Pipecat Cloud did not answer, so the loop was not checked. Try again in a minute.",
+        )
+    elif health.state == "absent":
         said = (
-            "Pipecat Cloud could not be asked: save its private key, or see the Pipecat Cloud "
-            "panel for what it answered."
+            "Our key works, but the call loop has not been created on Pipecat Cloud yet. Create "
+            "it in the Pipecat Cloud panel, or deploy the project there, then check again."
         )
     elif cfg.voice_worker_runs_on == "pipecat_cloud" and health.state == "stopping":
         said = "Pipecat Cloud says our agent cannot take a call now."

@@ -11,14 +11,14 @@ One reading, for the ops console's Check now, for the watch that raises an alarm
   closes the next stream with 1011 (`guides/generic-websocket.md:126`), which the dial gate
   then never reaches. When Pipecat Cloud cannot be asked (no key, or its API failing) the
   reading is `hosted`: the loop itself may be fine, and calls are not stopped for a control
-  plane we could not read.
+  plane we could not read. An agent it says does not exist is `absent`, and takes no call.
 """
 
 from __future__ import annotations
 
 import asyncio
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Literal
 from urllib.parse import urlsplit, urlunsplit
 
@@ -28,6 +28,7 @@ from whyb_shared.config import Settings
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.engine.pipecat_cloud import PipecatCloud, deployment, runs_on_pipecat_cloud
+from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.reliability.loop_reading import (
     DIAL_READING_S,
     LoopReading,
@@ -43,7 +44,8 @@ TIMEOUT_S: Final = 5.0
 
 #: `hosted` is Pipecat Cloud when its API could not be read. `stopping` is a loop that answers
 #: and takes no calls.
-LoopState = Literal["unset", "hosted", "unreachable", "stopping", "running"]
+#: `absent` is an agent not made yet on a Pipecat Cloud that answered.
+LoopState = Literal["unset", "hosted", "absent", "unreachable", "stopping", "running"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +57,8 @@ class LoopHealth:
     #: What our API makes of the loop's secret, as the loop was told: `ok`, `refused`,
     #: `unreachable`, or `unknown` from a loop that has not asked yet.
     api: str = "unknown"
+    #: Our code for why Pipecat Cloud could not be read, for a `hosted` reading.
+    why: str = field(default="", compare=False)
 
 
 def health_address(stream_url: str) -> str:
@@ -73,8 +77,10 @@ async def read_hosted_health(cfg: Settings, cloud: PipecatCloud | None = None) -
         status = await cloud.get_service(agent)
         active = await cloud.get_sessions(agent, status="active", limit=1)
     except ProblemError as exc:
+        if isinstance(exc, EngineRejectedError) and exc.object_absent:
+            return LoopHealth("absent")
         log.warning("voice_loop_hosted_unread", extra={"code": exc.code})
-        return LoopHealth("hosted")
+        return LoopHealth("hosted", why=exc.code)
     if not status.available:
         return LoopHealth("stopping")
     most = status.max_agents or 0
