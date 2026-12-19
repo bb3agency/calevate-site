@@ -47,7 +47,11 @@ from whyb_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
 from whyb_shared.engine import CostBreakdown
 
 from apps.api.billing import rates
-from apps.api.billing.cost_attestations import LOOP_SESSION_SUBJECT, attested_cost
+from apps.api.billing.cost_attestations import (
+    GNANI_VOICE_SUBJECT,
+    LOOP_SESSION_SUBJECT,
+    attested_cost,
+)
 from apps.api.core.errors import ProblemError
 from apps.api.core.fx import usd_inr_rate_now
 
@@ -229,14 +233,21 @@ async def engine_minute_is_billable(
 
 
 async def attested_rate_keys(session: AsyncSession, *, engine: str, at: datetime) -> frozenset[str]:
-    """Every rate key a minute on `engine` may be sold at, asked through the one door."""
-    return frozenset(
-        [
-            key
-            for key in ENGINE_RATE_KEYS
-            if await engine_minute_is_billable(session, engine=engine, rate_key=key, at=at)
-        ]
-    )
+    """Every rate key a minute on `engine` may be sold at, asked through the one door, and
+    on our own call loop, the one engine that speaks them, `GNANI_VOICE_SUBJECT` while the
+    characters a Gnani voice speaks are priced: such a voice is sold only with both
+    (`hosted_voices.HostedVoiceRow.priced_by`)."""
+    keys = [
+        key
+        for key in ENGINE_RATE_KEYS
+        if await engine_minute_is_billable(session, engine=engine, rate_key=key, at=at)
+    ]
+    if (
+        engine == "pipecat"
+        and await attested_cost(session, subject=GNANI_VOICE_SUBJECT, at=at) is not None
+    ):
+        keys.append(GNANI_VOICE_SUBJECT)
+    return frozenset(keys)
 
 
 async def attest_engine_minute_price(
@@ -416,6 +427,7 @@ async def engine_minute_cost(
     ran_voice_plan: str | None = None,
     transferred: TransferredLine | None = None,
     hosted_seconds: Decimal = Decimal(0),
+    voice_apart: bool = False,
 ) -> MinuteCost:
     """This call's supplier cost at the rate attested for its vendor agent's rate key, or
     for the carrier's fee when it ended before the agent spoke (`carrier_only`).
@@ -441,6 +453,10 @@ async def engine_minute_cost(
     `hosted_seconds` is how long the call was on Pipecat Cloud. Its minute is added, unrounded (it
     is "measured to the second", `pipecat-cloud/fundamentals/scaling.md:274`), unless the rung's
     price holds hosting already; with no price attested for it the call is unpriced and names it.
+
+    `voice_apart`: the voice was paid for by the character and is metered beside the minute
+    (`CallBilling.voice_apart`), so a Clear call costs the minute without a voice, which is the one
+    the Studio rung is costed at. The client's rung stays Clear.
     """
     _require_engine(engine)
     # `currency_stated=True` on both returns below: the figure is an operator-attested
@@ -475,6 +491,8 @@ async def engine_minute_cost(
         route_key = ran
     # The client's rung stays the agent's on every call.
     rate_key = CARRIER_RATE_KEY if carrier_only else route_key
+    if voice_apart and rate_key == clear_rate_key(engine):
+        rate_key = own_voice_rate_key(engine)
     pulse_s = PULSE_SECONDS[engine]
     minutes = billed_minutes(seconds, pulse_s=pulse_s)
     prices = await attested_minute_prices(session, engine=engine, at=at)

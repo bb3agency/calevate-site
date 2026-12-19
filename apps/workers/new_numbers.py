@@ -10,7 +10,13 @@
   sooner.
 - `check_number_applications` (four times an hour): reads each application still being
   decided where it was filed, and once a day each one already decided, because an accepted one can
-  be suspended later and its number then stops calling. Nothing is sent to a client from here.
+  be suspended later and its number then stops calling. A client is written to only by the
+  answer itself (`new_number_papers._say_what_is_next`). It also promises the filing of a client
+  that could be filed and is not.
+- `send_number_papers` (outbox, promised by `campaigns/papers_by_itself.owe_papers` when a client
+  pays, is verified or sends a certificate asked for): files its papers if every condition
+  holds, else does nothing. A filing that does not get through is retried; papers the phone
+  company will not take are kept as turned down, for a person (D-1134).
 """
 
 from __future__ import annotations
@@ -26,8 +32,9 @@ from arq import Retry
 from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
-from apps.api.campaigns.new_number_papers import check_papers, marked_tenant
+from apps.api.campaigns.new_number_papers import check_papers, marked_tenant, record_refusal
 from apps.api.campaigns.new_numbers import Journey, read_journey
+from apps.api.campaigns.papers_by_itself import SEND_JOB, file_by_itself, owe_missed_papers
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -35,6 +42,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
+from apps.api.engine.carrier_refusals import PAPERS_OTHER_ACCOUNT
 from apps.api.engine.number_papers import PapersStatus
 from apps.api.notifications.preferences import post_bell
 from apps.workers.account_closure import account_recipients
@@ -54,7 +62,7 @@ _RETRY_S: Final = (60.0, 300.0, 900.0)
 #: would be read as one the account does not hold, and offered for sending a second time.
 _DUE_SQL: Final = (
     "SELECT account, status FROM number_applications WHERE tenant_id = :tid "
-    "AND (filed_by = 'request' OR vendor_ref IS NOT NULL) "
+    "AND (filed_by <> 'hand' OR vendor_ref IS NOT NULL) "
     "AND (status IN ('submitted', 'unknown') "
     "OR (status = 'sending' AND sent_at < now() - interval '10 minutes') "
     "OR (status IN ('accepted', 'suspended') "
@@ -65,7 +73,7 @@ _DUE_SQL: Final = (
 #: above).
 _TOLD_SQL: Final = (
     "SELECT account, status FROM number_applications WHERE tenant_id = :tid "
-    "AND account = 'plivo' AND (filed_by = 'request' OR vendor_ref IS NOT NULL) "
+    "AND account = 'plivo' AND (filed_by <> 'hand' OR vendor_ref IS NOT NULL) "
     "AND (status IN ('submitted', 'unknown', 'accepted', 'suspended', 'rejected', 'expired') "
     "OR (status = 'sending' AND sent_at < now() - interval '10 minutes'))"
 )
@@ -90,6 +98,7 @@ def spoken(e164: str) -> str:
 WHATSAPP_STEP: Final[dict[str, str]] = {
     "business": "Verify your business",
     "certificate": "Send one more certificate",
+    "number": "Choose your number",
     "confirm": "Confirm your new number",
     "line": "Choose who answers it",
     "callers": "Send your callers to it",
@@ -139,9 +148,14 @@ def compose(journey: Journey) -> tuple[str, list[str], str] | None:
             paper = CERTIFICATE_WORDS[journey.task.certificate_wanted]
             return (
                 "One more paper for your phone number",
-                [f"To rent your new number we also need your {paper}.", "A clear PDF is best."],
+                [f"To rent your new number we need your {paper}.", "A clear PDF is best."],
                 "Send it",
             )
+        case "number" if journey.buys_for_itself:
+            lines = ["Your business is approved for a phone number.", "Choose the one you want."]
+            if journey.old_numbers:
+                lines.append(keep)
+            return "Choose your phone number", lines, "Choose a number"
         case "confirm":
             lines = [
                 f"Your new number is {number}.",
@@ -238,6 +252,7 @@ async def check_number_applications(ctx: dict[str, Any]) -> str:
     async for tenant_id in resumed_walk("number_applications", tenants, WalkBudget()):
         async with tenant_session(tenant_id) as session:
             due = (await session.execute(text(_DUE_SQL), {"tid": tenant_id})).all()
+            await owe_missed_papers(session, tenant_id=tenant_id)
         await _read_each(tenant_id, due, tally)
     return _summed(ctx, tally)
 
@@ -254,6 +269,67 @@ async def check_number_application_now(ctx: dict[str, Any], payload: dict[str, A
     tally = _Tally()
     await _read_each(tenant_id, told, tally)
     return _summed(ctx, tally)
+
+
+#: Refusals only a person can answer, as `send_papers` raises them. Anything else that stops a
+#: filing (no answer, our keys, a sub-account to be made again) may pass, so it is retried.
+_FOR_A_PERSON: Final = frozenset(
+    {"number_papers_refused", "business_document_unavailable", PAPERS_OTHER_ACCOUNT}
+)
+
+
+async def send_number_papers(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    """File this client's certificates where its number is rented, with nobody pressing."""
+    tenant_id = UUID(str(payload["tenant_id"]))
+    try:
+        outcome: str = await file_by_itself(tenant_id)
+    except ProblemError as exc:
+        if exc.code == "number_papers_not_sendable":
+            # An operator's press got there first.
+            return "already_filed"
+        if exc.code not in _FOR_A_PERSON:
+            return _papers_not_sent(ctx, tenant_id, exc)
+        await record_refusal(tenant_id, account="plivo", note=exc.detail or exc.title)
+        alert(
+            "CORE_LOGIC",
+            "number_papers_not_taken",
+            detail=(
+                "a client's business documents could not be filed where its phone number is "
+                f"rented ({exc.code}), and are not tried again by themselves. The reason is on "
+                "the New numbers page: put it right and send them there."
+            ),
+            tenant_id=str(tenant_id),
+        )
+        return "refused"
+    except Exception as exc:
+        return _papers_not_sent(ctx, tenant_id, exc)
+    if outcome == "unanswered" and job_try(ctx) < WORKER_MAX_TRIES:
+        # Sent, and its answer lost: too soon to say it never arrived. After the last try the
+        # quarter-hourly walk reads it.
+        raise Retry(defer=ladder_delay_s(_RETRY_S, job_try(ctx)))
+    log.info("number_papers_by_itself", extra={"tenant_id": str(tenant_id), "outcome": outcome})
+    return outcome
+
+
+def _papers_not_sent(ctx: dict[str, Any], tenant_id: UUID, exc: Exception) -> str:
+    attempt = job_try(ctx)
+    log.warning(
+        "number_papers_not_sent",
+        extra={"tenant_id": str(tenant_id), "error": type(exc).__name__, "attempt": attempt},
+    )
+    if attempt < WORKER_MAX_TRIES:
+        raise Retry(defer=ladder_delay_s(_RETRY_S, attempt)) from exc
+    alert(
+        "WORKER_TERMINAL",
+        "number_papers_not_sent",
+        detail=(
+            "a client paid and is verified, and its documents did not get through to the phone "
+            "company. They are tried again tomorrow, or now from the New numbers page. If other "
+            "clients' fail too, check our Plivo keys (runbook: carriers, Plivo)."
+        ),
+        tenant_id=str(tenant_id),
+    )
+    return "failed"
 
 
 @dataclass(slots=True)
@@ -320,9 +396,11 @@ def _summed(ctx: dict[str, Any], tally: _Tally) -> str:
 __all__ = [
     "CERTIFICATE_WORDS",
     "CHECK_MINUTES",
+    "SEND_JOB",
     "check_number_application_now",
     "check_number_applications",
     "compose",
     "notify_new_number",
+    "send_number_papers",
     "spoken",
 ]

@@ -9,6 +9,7 @@ import {
 } from "./engineSwitchFixture";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
+import { TELUGU_REVIEW } from "./fixtures/speaking";
 import { CALL_WORDS } from "./fixtures/callWords";
 import { VOICE_LINES } from "./fixtures/voiceLines";
 import {
@@ -91,9 +92,8 @@ import { DAILY_SUMMARY_PATH } from "@/lib/api/proof";
 import { ALERTS_PAGE_READS } from "./fixtures/alertPreferences";
 import KitPage from "@/app/admin/ops/kit/page";
 import WhatsAppAdminPage from "@/app/admin/ops/whatsapp/page";
-import SpokenStylePage from "@/app/admin/ops/spoken-style/page";
-import CallLinesPage from "@/app/admin/ops/call-lines/page";
-import CallWordsPage from "@/app/admin/ops/call-words/page";
+import HowAgentsSpeakPage from "@/app/admin/ops/how-agents-speak/page";
+import { ReviewScreen } from "@/app/admin/ops/how-agents-speak/review/ReviewScreen";
 import VoicesPage from "@/app/admin/ops/voices/page";
 import VoiceComparisonPage from "@/app/admin/ops/voice-comparison/page";
 import OperatorsPage from "@/app/admin/operators/page";
@@ -4540,6 +4540,7 @@ function hostedVoice(over: Partial<HostedVoice> = {}): HostedVoice {
   return {
     voice_id: "engine:anjali",
     vendor_id: "anjali",
+    company: "Sarvam",
     label: "Anjali",
     vendor_label: "Anjali",
     display_label: null,
@@ -4624,10 +4625,11 @@ const ADMIN_SCREENS: Screen[] = [
         },
         open_incidents: 1,
         escalated_incidents: 1,
+        waiting_incidents: 1,
         shadow: ["voice_fallback"],
         metrics: { days: 7, actions: 4, failed: 1, undone: 0, shadow: 1, recurrences: 0 },
       },
-      "/v1/ops/healer/incidents?days=7&limit=51": {
+      "/v1/ops/healer/incidents?open_only=true&limit=51": {
         items: [
           {
             id: "019f1000-0000-7000-8000-0000000000i1",
@@ -4656,24 +4658,82 @@ const ADMIN_SCREENS: Screen[] = [
             group: "Line protection",
             automatic: true,
             progress: "Line broke again after it was given back; held until you turn it back on",
+            ref: "000000i1",
+            bucket: "needs_person",
+            problem: "An agent's calls are failing",
+            why: "Line broke again after it was given back; held until you turn it back on.",
+            client: { id: "019f1000-0000-7000-8000-0000000000t1", name: "Acme", slug: "acme" },
+            agent_name: "Anjali",
+            place: {
+              kind: "campaign",
+              id: "019f1000-0000-7000-8000-0000000000d1",
+              name: "Visits",
+              archived: false,
+              script_lines: ["Step 2: Shall I book a visit for you?"],
+              more_lines: 1,
+            },
+            calls: 4,
+            last_call_at: "2026-10-09T03:00:00Z",
+            seen_count: 1,
+            last_seen_at: null,
+            action: { kind: "open_agent", label: "Open the agent", target: null },
+          },
+          {
+            id: "019f1000-0000-7000-8000-0000000000i2",
+            ref: "000000i2",
+            playbook: "outbox_replay",
+            trigger_code: "outbox_dead_letter",
+            tenant_id: null,
+            agent_id: null,
+            state: "mitigated",
+            public: false,
+            opened_at: "2026-10-09T04:00:00Z",
+            kind: { code: "outbox_dead_letter", title: "Jobs failed", meaning: "Some jobs failed.", next_step: "Read them." },
+            automatic: true,
+            bucket: "waiting",
+            problem: "Background jobs failed after every retry",
+            why: "This repair is switched off in configuration.",
+            client: null,
+            agent_name: null,
+            place: null,
+            calls: null,
+            last_call_at: null,
+            seen_count: 3,
+            last_seen_at: "2026-10-09T06:00:00Z",
+            action: { kind: "open_setting", label: "Turn the repair on", target: "healer_paused_playbooks" },
           },
         ],
       },
-      "/v1/ops/healer/actions?limit=51": {
+      "/v1/ops/healer/results?limit=50": {
+        days: 7,
+        counts: { repaired: 1, undone: 0, came_back: 0, closed: 0 },
         items: [
           {
             id: "019f1000-0000-7000-8000-0000000000l1",
+            kind: "repaired",
             at: "2026-10-09T04:01:00Z",
-            incident_id: "019f1000-0000-7000-8000-0000000000i1",
-            playbook: "line_protection",
-            step: "protect",
-            outcome: "ok",
-            attempt: 1,
-            tenant_id: "019f1000-0000-7000-8000-0000000000t1",
+            problem: "An agent's calls are failing",
+            outcome: "Protected the line, then gave it back working.",
+            client: { id: "019f1000-0000-7000-8000-0000000000t1", name: "Acme", slug: "acme" },
             agent_id: "019f1000-0000-7000-8000-0000000000a1",
-            alarm_code: null,
-            detail: "line=paused campaigns_paused=1",
-            actor_type: "healer",
+            agent_name: "Anjali",
+            place: null,
+            incident_id: "019f1000-0000-7000-8000-0000000000i1",
+            postmortem: "The line was held for 40 minutes.",
+          },
+        ],
+        checks: [
+          {
+            playbook: "number_reconcile",
+            title: "Phone number check",
+            state: "failed",
+            runs: 7,
+            failed: 7,
+            line: "7 runs, 7 failed",
+            last_at: "2026-10-09T04:01:00Z",
+            reason: "Phone carrier: Missing the Plivo token.",
+            action: { kind: "open_credential", label: "Open Credentials and keys", target: "plivo_auth_token" },
+            what: "Checks every number.",
           },
         ],
       },
@@ -5367,7 +5427,7 @@ const ADMIN_SCREENS: Screen[] = [
     },
   },
   {
-    // D-949: one kind in each state, with and without a fix note.
+    // D-949: one kind in each state, with and without a note.
     file: "admin/ops/call-mistakes/page.tsx",
     realm: "admin",
     element: () => <CallMistakesPage />,
@@ -5378,18 +5438,27 @@ const ADMIN_SCREENS: Screen[] = [
       },
       "/v1/ops/call-mistakes": {
         window_days: 30,
+        engine: "pipecat",
+        engine_label: "Our own call loop",
+        checked_calls: 40,
+        first_call_at: "2026-08-10T04:30:00Z",
+        last_call_at: "2026-08-13T04:30:00Z",
+        enough_calls: 20,
         items: [
-          { kind: "said_again", label: "Said the same line again", calls_7d: 4, calls_30d: 9, accounts_30d: 3, calls_since_fix: 2, last_seen_at: "2026-08-13T04:30:00Z", fixed_at: "2026-08-10T04:30:00Z", fix_note: "Rephrase rule added.", fixed_by: null, state: "back" },
-          { kind: "wrong_language", label: "Answered in a different language from the caller", calls_7d: 1, calls_30d: 2, accounts_30d: 1, calls_since_fix: 0, last_seen_at: "2026-08-12T04:30:00Z", fixed_at: null, fix_note: null, fixed_by: null, state: "fixing" },
-          { kind: "opened_again", label: "Greeted the caller again in the middle of the call", calls_7d: 0, calls_30d: 1, accounts_30d: 1, calls_since_fix: 0, last_seen_at: "2026-08-01T04:30:00Z", fixed_at: "2026-08-05T04:30:00Z", fix_note: "Greet once.", fixed_by: null, state: "fixed" },
+          { kind: "said_again", label: "Said the same line again", state: "back", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 6, per_100_calls: 15, stopped: 3, last_seen_at: "2026-08-13T04:30:00Z", example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, earlier_calls: 2, earlier_example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, fixed_in: "agent", item_opened_at: "2026-08-13T04:47:00Z", note: "Rephrase rule added.", noted_at: "2026-08-10T04:30:00Z", noted_by: null },
+          { kind: "wrong_language", label: "Answered in a different language from the caller", state: "reaching", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 1, per_100_calls: 2.5, stopped: 0, last_seen_at: "2026-08-12T04:30:00Z", example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "brackets", label: "Read out something in brackets", state: "stopped", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 12, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "opened_again", label: "Greeted the caller again in the middle of the call", state: "quiet", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "too_long", label: "Said too much in one turn", state: "no_calls", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 16, earlier_example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "stalled", label: "Stopped after a few words and left the caller to lead", state: "never_seen", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
         ],
       },
       "/v1/ops/call-mistakes/speech-heals?limit=101": { window_days: 30, items: [] },
       "/v1/ops/call-mistakes/fixes?limit=101": {
         window_days: 30,
         items: [
-          { id: "01a1a188-0000-7000-8000-000000000001", client_slug: "acme", agent_id: "01a1a188-0000-7000-8000-000000000002", agent_name: "Asha", kind: "said_again", label: "Said the same line again", state: "live", ended_because: null, attempts: 1, version_before: 3, version_after: 4, live_at: "2026-08-13T05:00:00Z", settled_at: null, created_at: "2026-08-13T04:40:00Z", found_by: "call" },
-          { id: "01a1a188-0000-7000-8000-000000000003", client_slug: "acme", agent_id: "01a1a188-0000-7000-8000-000000000002", agent_name: "Asha", kind: "wrong_language", label: "Answered in a different language from the caller", state: "rolled_back", ended_because: "came_back", attempts: 1, version_before: 4, version_after: 5, live_at: "2026-08-12T05:00:00Z", settled_at: "2026-08-12T09:00:00Z", created_at: "2026-08-12T04:40:00Z", found_by: "script_check" },
+          { id: "01a1a188-0000-7000-8000-000000000001", client_slug: "acme", agent_id: "01a1a188-0000-7000-8000-000000000002", agent_name: "Asha", kind: "said_again", label: "Said the same line again", state: "live", ended_because: null, attempts: 1, version_before: 3, version_after: 4, live_at: "2026-08-13T05:00:00Z", settled_at: null, created_at: "2026-08-13T04:40:00Z", found_by: "call", times: 2, first_opened_at: "2026-08-11T04:40:00Z", still_heard: true },
+          { id: "01a1a188-0000-7000-8000-000000000003", client_slug: "acme", agent_id: "01a1a188-0000-7000-8000-000000000002", agent_name: "Asha", kind: "wrong_language", label: "Answered in a different language from the caller", state: "rolled_back", ended_because: "came_back", attempts: 1, version_before: 4, version_after: 5, live_at: "2026-08-12T05:00:00Z", settled_at: "2026-08-12T09:00:00Z", created_at: "2026-08-12T04:40:00Z", found_by: "script_check", times: 1, first_opened_at: "2026-08-12T04:40:00Z", still_heard: false },
         ],
       },
     },
@@ -5416,11 +5485,11 @@ const ADMIN_SCREENS: Screen[] = [
     },
   },
   {
-    // Ops > Spoken style (D-744): one entry of every kind and every status, so the chips,
-    // the retired row, the example lines and the publish form are all swept.
-    file: "admin/ops/spoken-style/page.tsx",
+    // Ops > How agents speak (D-1137): the languages, and the four folds with an entry of every
+    // kind and status, a line of each source and a list of each shape inside them.
+    file: "admin/ops/how-agents-speak/page.tsx",
     realm: "admin",
-    element: () => <SpokenStylePage />,
+    element: () => <HowAgentsSpeakPage />,
     routes: {
       "/v1/admin/me": {
         ...ADMIN_ME,
@@ -5428,33 +5497,22 @@ const ADMIN_SCREENS: Screen[] = [
       },
       "/v1/ops/spoken-style": STYLE_LIST,
       "/v1/ops/spoken-style/te-IN": TELUGU_STYLE,
-    },
-  },
-  {
-    // Ops > Call words (G-C2): a list of each shape, one waiting for the founder's
-    // words and one edited, so both pills, the notice and the filters are swept.
-    file: "admin/ops/call-words/page.tsx",
-    realm: "admin",
-    element: () => <CallWordsPage />,
-    routes: {
-      "/v1/admin/me": {
-        ...ADMIN_ME,
-        permissions: [...ADMIN_ME.permissions, "ops:manage"],
-      },
+      "/v1/ops/voice-lines": VOICE_LINES,
       "/v1/ops/call-words": CALL_WORDS,
     },
   },
   {
-    // Ops > Call lines (D-1119): a line of each source, so every pill and note is swept.
-    file: "admin/ops/call-lines/page.tsx",
+    // The language review: one item with its counts, both helps, and every action.
+    file: "admin/ops/how-agents-speak/review/[language]/page.tsx",
     realm: "admin",
-    element: () => <CallLinesPage />,
+    element: () => <ReviewScreen language="te-IN" />,
     routes: {
       "/v1/admin/me": {
         ...ADMIN_ME,
         permissions: [...ADMIN_ME.permissions, "ops:manage"],
       },
-      "/v1/ops/voice-lines": VOICE_LINES,
+      "/v1/ops/spoken-style/te-IN": TELUGU_STYLE,
+      "/v1/ops/speaking/te-IN/review": TELUGU_REVIEW,
     },
   },
   {
@@ -5521,6 +5579,21 @@ const ADMIN_SCREENS: Screen[] = [
         offered: 2,
         studio_ready: false,
         note: "2 voices are offered to clients.",
+      },
+      "/v1/ops/voices/gnani-voices": {
+        enabled: false,
+        ready: false,
+        key_saved: false,
+        price_inr_per_kchar: null,
+        published_inr_per_kchar: "1.80",
+        published_read_on: "2026-12-19",
+        published_source: "https://docs.gnani.ai/resources/limits-and-billing",
+        minutes_attested: false,
+        voices_on: 0,
+        disclosed: false,
+        missing: ["Save the Gnani API key."],
+        live_calls: 0,
+        places: 18,
       },
       "/v1/ops/voices/studio-voices": {
         ready: false,

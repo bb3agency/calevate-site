@@ -178,6 +178,7 @@ function Chooser({
         <ConfirmDialog
           title={`Add ${formatCount(count)} ${noun} to “${chosen.name}”?`}
           confirmLabel={`Add ${formatCount(count)}`}
+          tone="primary"
           pendingLabel="Adding…"
           status={feedback.status}
           confirmDisabled={!armed}

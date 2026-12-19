@@ -234,6 +234,7 @@ export function ScriptSection({
         <ConfirmDialog
           title={`Roll back to v${confirming.version}?`}
           confirmLabel={`Roll back to v${confirming.version}`}
+          tone="primary"
           pendingLabel="Rolling back…"
           status={rollbackFeedback.status}
           error={rollback.error}

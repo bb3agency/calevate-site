@@ -7,6 +7,9 @@ page (`apps/web/package.json` holds the version). Dates are IST.
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
+- **Your number, without waiting for us.** Once a business has paid and is verified, its papers go
+  to the phone company by themselves, usually answered within minutes. It then chooses and buys its
+  own number on the Phone numbers page (D-1134).
 - **New name everywhere**: the website, both dashboards, the phone app, emails, invoices, legal
   pages and WhatsApp messages, at whybvoice.com. One contact address: support@whybvoice.com.
 - **Every email in one clean design**: logo, one heading, a few short lines, one button, and why
@@ -14,7 +17,22 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **The new logo**, two chat bubbles with voice bars, on the site, emails, link previews, browser tabs and phone icons.
 - **Everyone signs in again once**, and the account owner accepts the updated agreements and the
   no-cold-calls pledge before outgoing calls resume, because both name the new company.
+- **Webhooks in one place**: Operations > Webhooks shows every address vendors call, when each last did,
+  why one was refused, and tests it. Resend connects in one press.
 - **References** start with WHV (invoices) and whv (receipts).
+- **How agents speak is one page**: spoken style, call words and call lines are together, and a
+  language is checked one item at a time, by key or thumb, the words real calls used first. Nothing
+  reaches callers until Publish. Hear a line, or ask for other wordings, for a few paise.
+- **The auto-healer says what is wrong and whose it is.** Each problem names the client, the agent
+  and the script line, has one button, and closes by itself when it can no longer happen. Our own
+  call service has its own problems there: a missing or refused key, the service down, full or not
+  taking calls, Plivo's balance (D-1135).
+- **Call mistakes are judged from calls.** The page lists only what callers still hear on the voice
+  engine in use. A mistake a script causes is rewritten by Pip and put on calls at once; "with our
+  team" is said only while somebody has it.
+- **Gnani voices, ready but off**: 76 more voices for Clear at the same price. If Gnani is slow, full
+  or down, the same sentence is said in a Sarvam voice. Off until its key, price and notice to clients
+  are in (D-1141).
 - **Call mistakes are stopped on the call** (D-1139). On our own call loop, a line said before, a
   second greeting or goodbye, a second "anything else?", brackets and the next step given too soon
   are not spoken. The agent is told which step the caller is on. Prices, times, notices and repeats
@@ -25,6 +43,10 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   Cloud after trying a call nobody is on. If our server goes down or fills up, Pipecat Cloud takes
   the new calls until it is back. Each call is costed by where it ran, and the page compares what
   each place costs. Calls still run on Pipecat Cloud until the button is pressed.
+  How agents speak now reach the next call.
+- **Plivo's balance is read in the right money.** Plivo's system counts dollars where its website shows
+  rupees, so we warned about a balance that was fine. It now reads "₹1,000 (12.5 credits)" once you say
+  what Plivo counts in, and nothing from another company is compared until its currency is known (D-1138).
 - **It cannot go live by accident**: the database step refuses until the server has been moved to
   the new names, and the website build refuses until the Udyam certificate shows the new name.
 

@@ -14679,7 +14679,8 @@ export interface paths {
         };
         /**
          * Every agent's script fixes of mistakes on real calls (D-985)
-         * @description A read, so no step-up: ids, kinds, versions and times only.
+         * @description A read, so no step-up: ids, kinds, versions and times only. One row per agent and kind:
+         *     a fix opened again is the same work, so its newest try speaks for it.
          */
         get: operations["list_fleet_fixes_v1_ops_call_mistakes_fixes_get"];
         put?: never;
@@ -14720,9 +14721,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Say the platform rule behind a mistake is fixed, from now
-         * @description No step-up: it changes no client's agent and no money, only when a recurrence counts
-         *     as one. Audited, with the note.
+         * Note what was changed for a mistake; calls alone decide its state
+         * @description No step-up: it changes no client's agent, no money and no state. Audited.
          */
         post: operations["mark_mistake_fixed_v1_ops_call_mistakes__kind__fixed_post"];
         delete?: never;
@@ -15479,6 +15479,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/healer/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What came of the healer's work, and its scheduled checks in one line each */
+        get: operations["list_results_v1_ops_healer_results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/healer/status-posts": {
         parameters: {
             query?: never;
@@ -16214,6 +16231,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/speaking/{language}/hear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hear one line in a voice agents use in this language
+         * @description Spoken on our own voice key, which the provider charges per character, and kept: the same words in the same voice are never paid for twice. `{business}` and `{name}` are said as sample names.
+         */
+        post: operations["hear_line_v1_ops_speaking__language__hear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/speaking/{language}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One language's review: every item, the ones real calls used most first
+         * @description The spoken-style entries and the fixed lines callers hear, as one queue. The call counts are numbers only, over agents' own words on the newest real calls.
+         */
+        get: operations["read_review_v1_ops_speaking__language__review_get"];
+        put?: never;
+        /**
+         * Keep, change, remove or undo one item of a language's review (audited)
+         * @description Writes the working copy only. Nothing reaches a caller until the language is published with `POST /v1/ops/spoken-style/{language}/publish`.
+         */
+        post: operations["decide_item_v1_ops_speaking__language__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/speaking/{language}/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Up to three other natural ways to say one item (our own AI spend)
+         * @description Our Gemini, asked with the line and nothing about any client or caller. The answer is an offer: nothing is saved.
+         */
+        post: operations["suggest_item_v1_ops_speaking__language__suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/spoken-style": {
         parameters: {
             query?: never;
@@ -16279,7 +16360,7 @@ export interface paths {
         put?: never;
         /**
          * Publish a language's reviewed spoken style to every live agent (step-up, audited)
-         * @description Every entry change of this language so far becomes what prompts, starters and the script writer read, stamped with the reviewer's name, and every live agent is republished with it (live apply, scope platform). Requires `X-Confirm-Action: publish_spoken_style:<language>`.
+         * @description Every entry change of this language so far becomes what prompts, starters and the script writer read, every line decided in the review becomes what callers hear, stamped with the reviewer's name, and every live agent is republished with it (live apply, scope platform). Requires `X-Confirm-Action: publish_spoken_style:<language>`.
          */
         post: operations["publish_spoken_style_v1_ops_spoken_style__language__publish_post"];
         delete?: never;
@@ -16474,7 +16555,7 @@ export interface paths {
         put?: never;
         /**
          * Start a blind round (audited)
-         * @description Every Cartesia voice against every Sarvam voice on every sentence, at most 120 pairs, which provider is Voice A drawn at random for each pair and the order shuffled. The answer names no voice or provider.
+         * @description Every voice of one provider against every voice of another on every sentence, at most 120 pairs, which provider is Voice A drawn at random for each pair and the order shuffled. The answer names no voice or provider.
          */
         post: operations["post_round_v1_ops_voice_comparison_rounds_post"];
         delete?: never;
@@ -16575,7 +16656,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether Sarvam and Cartesia voices can be compared yet (admin realm) */
+        /** Whether voices of two providers can be compared yet (admin realm) */
         get: operations["get_setup_v1_ops_voice_comparison_setup_get"];
         put?: never;
         post?: never;
@@ -16630,8 +16711,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The Cartesia and Sarvam voices a round may use (admin realm)
-         * @description Cartesia: the Studio voices added under Voices. Sarvam: every Clear voice the last voice sync listed, added or not.
+         * The Cartesia, Sarvam and Gnani voices a round may use (admin realm)
+         * @description Cartesia: the Studio voices added under Voices. Sarvam and Gnani: every Clear voice of theirs the last voice sync listed, added or not.
          */
         get: operations["get_voices_v1_ops_voice_comparison_voices_get"];
         put?: never;
@@ -16672,6 +16753,23 @@ export interface paths {
          * @description The line as the caller hears it, in the language's own letters, or null for the shipped one. A line of our own call loop is said on the next call; a line of the agents' republishes every live agent with it. Requires `X-Confirm-Action: change_voice_line:<line>:<language>`.
          */
         put: operations["change_voice_line_v1_ops_voice_lines__line___language__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/voices/gnani-voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is left to do before Gnani's voices can be offered */
+        get: operations["gnani_voices_v1_ops_voices_gnani_voices_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -16919,6 +17017,63 @@ export interface paths {
         get: operations["studio_voices_v1_ops_voices_studio_voices_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every vendor webhook: address, set up or not, last heard, last refused */
+        get: operations["list_webhooks_v1_ops_webhooks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/webhooks/resend/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make or repair our webhook at Resend and save its secret (step-up, audited)
+         * @description Finds the webhook at our address in the Resend account, or makes it, with exactly the events we act on and switched on, then saves the signing secret Resend answers with. `full_access_key` is used for this request and never stored, logged or returned. Requires `X-Confirm-Action: connect_webhook:resend`.
+         */
+        post: operations["connect_resend_v1_ops_webhooks_resend_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/webhooks/{key}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one signed, empty report to our own public address (audited)
+         * @description No step-up: nothing changes, and the receiver answers a self-test without queueing it.
+         */
+        post: operations["test_webhook_v1_ops_webhooks__key__test_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18757,7 +18912,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "fixing" | "fixed" | "back" | "script_fixing" | "script_proposed" | "no_job" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "with_team" | "agent_pending" | "agent_fixing" | "agent_watching" | "agent_fixed" | "agent_rolled_back";
+            state: "fixing" | "fixed" | "back" | "earlier" | "script_fixing" | "script_proposed" | "no_job" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "with_team" | "agent_pending" | "agent_fixing" | "agent_watching" | "agent_fixed" | "agent_rolled_back";
         };
         /** AgentMistakesOut */
         AgentMistakesOut: {
@@ -22987,17 +23142,17 @@ export interface components {
             configured: boolean;
             /** Critical */
             critical: number;
-            /** Currency */
-            currency: string | null;
             /** Failures */
             failures: number;
             /** Read At */
             read_at: string | null;
+            /** Shown */
+            shown: string | null;
             /**
              * Standing
              * @enum {string}
              */
-            standing: "unread" | "ok" | "low" | "critical";
+            standing: "unread" | "unconfirmed" | "ok" | "low" | "critical";
             /** Tried At */
             tried_at: string | null;
             /** Warning */
@@ -24421,6 +24576,21 @@ export interface components {
             /** Authorize Url */
             authorize_url: string;
         };
+        /** ConnectResendIn */
+        ConnectResendIn: {
+            /** Full Access Key */
+            full_access_key?: string | null;
+        };
+        /** ConnectResendOut */
+        ConnectResendOut: {
+            /** Address */
+            address: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "created" | "repaired";
+        };
         /**
          * ConnectionsStatusOut
          * @description Which connections this deployment can offer, for the Connections screen.
@@ -25655,6 +25825,12 @@ export interface components {
             effective_from: string | null;
             /** Label */
             label: string;
+            /** Published */
+            published?: string | null;
+            /** Published Read On */
+            published_read_on?: string | null;
+            /** Published Source */
+            published_source?: string | null;
             /** Source Note */
             source_note: string | null;
             /** Subject */
@@ -26563,6 +26739,26 @@ export interface components {
             other?: string | null;
             /** Summary */
             summary: string;
+        };
+        /** DecisionIn */
+        DecisionIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "keep" | "change" | "remove" | "undo";
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: ("register" | "swap" | "filler" | "number_rule" | "punctuation" | "example" | "opening") | "line";
+            /** Revision */
+            revision?: number | null;
+            value?: components["schemas"]["EntryValue"] | null;
+        };
+        /** DecisionOut */
+        DecisionOut: {
+            item: components["schemas"]["ReviewItemOut"];
+            progress: components["schemas"]["ReviewProgressOut"];
         };
         /** DeclarationBlockerOut */
         DeclarationBlockerOut: {
@@ -27769,6 +27965,8 @@ export interface components {
              */
             origin: "file" | "added";
             published_value: components["schemas"]["EntryValue"] | null;
+            /** Revision */
+            revision: number | null;
             /**
              * Status
              * @enum {string}
@@ -28663,6 +28861,11 @@ export interface components {
             /** Ended Because */
             ended_because: string | null;
             /**
+             * First Opened At
+             * Format: date-time
+             */
+            first_opened_at: string;
+            /**
              * Found By
              * @enum {string}
              */
@@ -28685,10 +28888,16 @@ export interface components {
              * @enum {string}
              */
             state: "fixing" | "live" | "fixed" | "rolled_back" | "needs_person" | "proposed";
+            /** Still Heard */
+            still_heard: boolean;
+            /** Times */
+            times: number;
             /** Version After */
             version_after: number | null;
             /** Version Before */
             version_before: number | null;
+            /** With Team */
+            with_team: boolean;
         };
         /** FleetFixesOut */
         FleetFixesOut: {
@@ -28770,6 +28979,8 @@ export interface components {
             applied_at: string;
             /** Block Chars */
             block_chars: number;
+            /** Calls Needed */
+            calls_needed: number;
             /** Calls Watched */
             calls_watched: number;
             /** Client Slug */
@@ -29398,6 +29609,38 @@ export interface components {
             /** Malformed */
             malformed: number;
         };
+        /**
+         * GnaniVoicesOut
+         * @description Gnani's voices on the Clear level: the switch and what stands before it.
+         */
+        GnaniVoicesOut: {
+            /** Disclosed */
+            disclosed: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Key Saved */
+            key_saved: boolean;
+            /** Live Calls */
+            live_calls: number | null;
+            /** Minutes Attested */
+            minutes_attested: boolean;
+            /** Missing */
+            missing: string[];
+            /** Places */
+            places: number;
+            /** Price Inr Per Kchar */
+            price_inr_per_kchar: string | null;
+            /** Published Inr Per Kchar */
+            published_inr_per_kchar: string;
+            /** Published Read On */
+            published_read_on: string;
+            /** Published Source */
+            published_source: string;
+            /** Ready */
+            ready: boolean;
+            /** Voices On */
+            voices_on: number;
+        };
         /** GoLiveOut */
         GoLiveOut: {
             /**
@@ -29424,7 +29667,7 @@ export interface components {
              * Number
              * @enum {string}
              */
-            number: "locked" | "add_credit" | "ask" | "send_certificate" | "being_got" | "done";
+            number: "locked" | "add_credit" | "ask" | "send_certificate" | "being_got" | "choose" | "done";
             /** Numbers */
             numbers: number;
             /** Owed At */
@@ -29681,6 +29924,64 @@ export interface components {
             unavailable_reason: string | null;
         };
         /**
+         * HealerActionOut
+         * @description The one main button: what it opens, which the screen turns into an address.
+         */
+        HealerActionOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "open_script" | "open_agent" | "open_client_ai" | "open_mistakes" | "open_jobs" | "open_engine" | "open_voices" | "open_credential" | "open_setting" | "close";
+            /** Label */
+            label: string;
+            /** Target */
+            target: string | null;
+        };
+        /**
+         * HealerCheckOut
+         * @description A scheduled check's runs over the window, as one line.
+         */
+        HealerCheckOut: {
+            action: components["schemas"]["HealerActionOut"] | null;
+            /** Failed */
+            failed: number;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Line */
+            line: string;
+            /** Playbook */
+            playbook: string;
+            /** Reason */
+            reason: string | null;
+            /** Runs */
+            runs: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "failed" | "off";
+            /** Title */
+            title: string;
+            /** What */
+            what: string;
+        };
+        /** HealerClientOut */
+        HealerClientOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /**
          * HealerMetricsOut
          * @description What the healer itself did over `days` (D-987): its own track record.
          */
@@ -29721,6 +30022,88 @@ export interface components {
             shadow: string[];
             /** Unknown Paused */
             unknown_paused: string[];
+            /** Waiting Incidents */
+            waiting_incidents: number;
+        };
+        /**
+         * HealerPlaceOut
+         * @description The Inbound line or campaign a mistake was spoken from.
+         */
+        HealerPlaceOut: {
+            /** Archived */
+            archived: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "inbound_line" | "campaign";
+            /** More Lines */
+            more_lines: number;
+            /** Name */
+            name: string;
+            /** Script Lines */
+            script_lines: string[];
+        };
+        /** HealerResultCountsOut */
+        HealerResultCountsOut: {
+            /** Came Back */
+            came_back: number;
+            /** Closed */
+            closed: number;
+            /** Repaired */
+            repaired: number;
+            /** Undone */
+            undone: number;
+        };
+        /**
+         * HealerResultOut
+         * @description One thing that came of the healer's work, and for whom.
+         */
+        HealerResultOut: {
+            /** Agent Id */
+            agent_id: string | null;
+            /** Agent Name */
+            agent_name: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            client: components["schemas"]["HealerClientOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Incident Id */
+            incident_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "repaired" | "undone" | "came_back" | "closed";
+            /** Outcome */
+            outcome: string;
+            place: components["schemas"]["HealerPlaceOut"] | null;
+            /** Postmortem */
+            postmortem: string | null;
+            /** Problem */
+            problem: string;
+        };
+        /** HealerResultsOut */
+        HealerResultsOut: {
+            /** Checks */
+            checks: components["schemas"]["HealerCheckOut"][];
+            counts: components["schemas"]["HealerResultCountsOut"];
+            /** Days */
+            days: number;
+            /** Items */
+            items: components["schemas"]["HealerResultOut"][];
         };
         /**
          * HealthSignalOut
@@ -29747,6 +30130,29 @@ export interface components {
              * @enum {string}
              */
             waiting_on: "whyb" | "client";
+        };
+        /** HearHelpOut */
+        HearHelpOut: {
+            /** Inr Per Character */
+            inr_per_character: string;
+            /** Voice */
+            voice: string;
+        };
+        /** HearIn */
+        HearIn: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * HeardOut
+         * @description On how many of the calls read agents used the words. For a swap, `calls` is the formal
+         *     word and `instead` the spoken one that should replace it.
+         */
+        HeardOut: {
+            /** Calls */
+            calls: number;
+            /** Instead */
+            instead: number;
         };
         /** HeatmapCellOut */
         HeatmapCellOut: {
@@ -30041,6 +30447,8 @@ export interface components {
             /** Clone Blocker */
             clone_blocker: string | null;
             clone_consent: components["schemas"]["CloneConsentOut"] | null;
+            /** Company */
+            company: string;
             /** Curated At */
             curated_at: string | null;
             /** Description */
@@ -30417,12 +30825,25 @@ export interface components {
         };
         /** IncidentOut */
         IncidentOut: {
+            action: components["schemas"]["HealerActionOut"] | null;
             /** Agent Id */
             agent_id: string | null;
+            /** Agent Name */
+            agent_name: string | null;
             /** Attempts */
             attempts: number;
             /** Automatic */
             automatic: boolean;
+            /**
+             * Bucket
+             * @enum {string}
+             */
+            bucket: "needs_person" | "waiting" | "working" | "closed";
+            /** Calls */
+            calls: number | null;
+            client: components["schemas"]["HealerClientOut"] | null;
+            /** Closed Reason */
+            closed_reason: string | null;
             /** Component */
             component: ("calls" | "dashboard" | "numbers" | "assistant") | null;
             /** Engine Label */
@@ -30439,8 +30860,12 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["IncidentKindOut"];
+            /** Last Call At */
+            last_call_at: string | null;
             /** Last Outcome */
             last_outcome: string | null;
+            /** Last Seen At */
+            last_seen_at: string | null;
             /** Mitigated At */
             mitigated_at: string | null;
             /** Next Attempt At */
@@ -30450,10 +30875,13 @@ export interface components {
              * Format: date-time
              */
             opened_at: string;
+            place: components["schemas"]["HealerPlaceOut"] | null;
             /** Playbook */
             playbook: string;
             /** Postmortem */
             postmortem?: string | null;
+            /** Problem */
+            problem: string;
             /** Progress */
             progress: string;
             /** Public */
@@ -30469,6 +30897,8 @@ export interface components {
              * @enum {string}
              */
             scope: "agent" | "tenant" | "platform";
+            /** Seen Count */
+            seen_count: number;
             /**
              * State
              * @enum {string}
@@ -30478,6 +30908,10 @@ export interface components {
             tenant_id: string | null;
             /** Trigger Code */
             trigger_code: string;
+            /** Waiting For */
+            waiting_for: string | null;
+            /** Why */
+            why: string;
         };
         /** IncidentsOut */
         IncidentsOut: {
@@ -30998,6 +31432,11 @@ export interface components {
             account_reference?: string | null;
             /** By Hand */
             by_hand: boolean;
+            /**
+             * By Itself
+             * @default false
+             */
+            by_itself: boolean;
             /** Checked At */
             checked_at: string | null;
             /** Reason */
@@ -31405,6 +31844,8 @@ export interface components {
             entries: components["schemas"]["EntryOut"][];
             /** History */
             history: components["schemas"]["PublicationOut"][];
+            /** In Use */
+            in_use: boolean;
             /** Language */
             language: string;
             /** Name */
@@ -31418,6 +31859,10 @@ export interface components {
              * @enum {string}
              */
             review: "needs_native_review" | "native_reviewed";
+            /** Review Left */
+            review_left: number;
+            /** Review Total */
+            review_total: number;
             /** Reviewed By */
             reviewed_by: string | null;
             /** Reviewed On */
@@ -31431,6 +31876,8 @@ export interface components {
         LanguageSummaryOut: {
             /** Approved */
             approved: number;
+            /** In Use */
+            in_use: boolean;
             /** Language */
             language: string;
             /** Name */
@@ -31442,6 +31889,10 @@ export interface components {
              * @enum {string}
              */
             review: "needs_native_review" | "native_reviewed";
+            /** Review Left */
+            review_left: number;
+            /** Review Total */
+            review_total: number;
             /** Reviewed By */
             reviewed_by: string | null;
             /** Reviewed On */
@@ -33687,6 +34138,26 @@ export interface components {
             /** Source */
             source: string;
         };
+        /**
+         * MistakeExampleOut
+         * @description A call that showed the mistake, to open as its client.
+         */
+        MistakeExampleOut: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /** Client Slug */
+            client_slug: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Turn Idx */
+            turn_idx: number | null;
+        };
         /** MistakeFixIn */
         MistakeFixIn: {
             /** Note */
@@ -33926,7 +34397,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "not_started" | "business" | "certificate" | "waiting" | "confirm" | "line" | "callers" | "done";
+            step: "not_started" | "business" | "certificate" | "waiting" | "choose" | "confirm" | "line" | "callers" | "done";
         };
         /** NewStatusPostIn */
         NewStatusPostIn: {
@@ -34870,6 +35341,8 @@ export interface components {
             blocker: string | null;
             /** Business Review Note */
             business_review_note: string | null;
+            /** Business Review Takes */
+            business_review_takes?: ("minutes" | "a_day") | null;
             /** Business Status */
             business_status: string | null;
             /** Business Submitted At */
@@ -35817,42 +36290,76 @@ export interface components {
         };
         /** PlatformMistakeOut */
         PlatformMistakeOut: {
-            /** Accounts 30D */
-            accounts_30d: number;
-            /** Calls 30D */
-            calls_30d: number;
-            /** Calls 7D */
-            calls_7d: number;
-            /** Calls Since Fix */
-            calls_since_fix: number;
-            /** Fix Note */
-            fix_note: string | null;
-            /** Fixed At */
-            fixed_at: string | null;
-            /** Fixed By */
-            fixed_by: string | null;
+            /** Accounts */
+            accounts: number;
+            /** Agent Rules */
+            agent_rules: number;
+            /** Agent Rules Out */
+            agent_rules_out: number;
+            /** Calls */
+            calls: number;
+            /** Clean Calls */
+            clean_calls: number;
+            /** Drafts */
+            drafts: number;
+            /** Drafts Waiting */
+            drafts_waiting: number;
+            /** Earlier Calls */
+            earlier_calls: number;
+            earlier_example: components["schemas"]["MistakeExampleOut"] | null;
+            example: components["schemas"]["MistakeExampleOut"] | null;
+            /**
+             * Fixed In
+             * @enum {string}
+             */
+            fixed_in: "script" | "agent" | "platform";
+            /** Instead */
+            instead: string;
+            /** Item Opened At */
+            item_opened_at: string | null;
             /** Kind */
             kind: string;
             /** Label */
             label: string;
-            /** Last Call Id */
-            last_call_id: string | null;
-            /** Last Client Slug */
-            last_client_slug: string | null;
             /** Last Seen At */
             last_seen_at: string | null;
+            /** Note */
+            note: string | null;
+            /** Noted At */
+            noted_at: string | null;
+            /** Noted By */
+            noted_by: string | null;
+            /** Per 100 Calls */
+            per_100_calls: number | null;
             /** Rule */
             rule: string;
             /**
              * State
              * @enum {string}
              */
-            state: "fixing" | "fixed" | "back";
+            state: "reaching" | "back" | "stopped" | "quiet" | "no_calls" | "never_seen";
+            /** Stopped */
+            stopped: number;
         };
         /** PlatformMistakesOut */
         PlatformMistakesOut: {
+            /** Checked Calls */
+            checked_calls: number;
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "fake" | "bolna" | "pipecat";
+            /** Engine Label */
+            engine_label: string;
+            /** Enough Calls */
+            enough_calls: number;
+            /** First Call At */
+            first_call_at: string | null;
             /** Items */
             items: components["schemas"]["PlatformMistakeOut"][];
+            /** Last Call At */
+            last_call_at: string | null;
             /** Window Days */
             window_days: number;
         };
@@ -38116,6 +38623,8 @@ export interface components {
         ReconcileOut: {
             /** Credited Late */
             credited_late: string[];
+            /** Disputes Recorded Late */
+            disputes_recorded_late: string[];
             /** Payments Seen */
             payments_seen: number;
             /** Refunds Recorded Late */
@@ -38955,6 +39464,64 @@ export interface components {
              * @default false
              */
             spread: boolean;
+        };
+        /** ReviewItemOut */
+        ReviewItemOut: {
+            before: components["schemas"]["EntryValue"] | null;
+            /** Can Remove */
+            can_remove: boolean;
+            /** Draft */
+            draft: string | null;
+            /** Example */
+            example: string | null;
+            heard: components["schemas"]["HeardOut"] | null;
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: ("register" | "swap" | "filler" | "number_rule" | "punctuation" | "example" | "opening") | "line";
+            /** Revision */
+            revision: number | null;
+            /** Said When */
+            said_when: string | null;
+            /** Source */
+            source: ("written" | "shipped" | "draft" | "missing" | "platform") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "needs_review" | "retired";
+            value: components["schemas"]["EntryValue"] | null;
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /** Calls Days */
+            calls_days: number;
+            /** Calls Read */
+            calls_read: number | null;
+            hear: components["schemas"]["HearHelpOut"] | null;
+            /** Items */
+            items: components["schemas"]["ReviewItemOut"][];
+            /** Language */
+            language: string;
+            /** Max Line Chars */
+            max_line_chars: number;
+            /** Name */
+            name: string;
+            progress: components["schemas"]["ReviewProgressOut"];
+            suggest: components["schemas"]["SuggestHelpOut"] | null;
+        };
+        /** ReviewProgressOut */
+        ReviewProgressOut: {
+            /** Changed */
+            changed: number;
+            /** Kept */
+            kept: number;
+            /** Left */
+            left: number;
+            /** Removed */
+            removed: number;
+            /** Total */
+            total: number;
         };
         /** RevisionOut */
         RevisionOut: {
@@ -41647,6 +42214,25 @@ export interface components {
             status: string;
             /** Version */
             version: number;
+        };
+        /** SuggestHelpOut */
+        SuggestHelpOut: {
+            /** About Inr */
+            about_inr: string;
+        };
+        /** SuggestIn */
+        SuggestIn: {
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: ("register" | "swap" | "filler" | "number_rule" | "punctuation" | "example" | "opening") | "line";
+        };
+        /** SuggestionsOut */
+        SuggestionsOut: {
+            /** Cost Inr */
+            cost_inr: string;
+            /** Suggestions */
+            suggestions: string[];
         };
         /**
          * SummaryOut
@@ -45075,7 +45661,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "cartesia" | "sarvam";
+            provider: "cartesia" | "sarvam" | "gnani";
             /** Voices */
             voices: number;
         };
@@ -45094,11 +45680,13 @@ export interface components {
         /** VoiceComparisonRoundIn */
         VoiceComparisonRoundIn: {
             /** Cartesia Voice Ids */
-            cartesia_voice_ids: string[];
+            cartesia_voice_ids?: string[];
+            /** Gnani Voice Ids */
+            gnani_voice_ids?: string[];
             /** Language */
             language?: string | null;
             /** Sarvam Voice Ids */
-            sarvam_voice_ids: string[];
+            sarvam_voice_ids?: string[];
             /** Sentences */
             sentences: string[];
             /**
@@ -45139,6 +45727,8 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at: string | null;
+            /** Gnani Voices */
+            gnani_voices: number;
             /**
              * Id
              * Format: uuid
@@ -45177,6 +45767,8 @@ export interface components {
         VoiceComparisonSetupOut: {
             /** Cartesia Ready */
             cartesia_ready: boolean;
+            /** Gnani Ready */
+            gnani_ready: boolean;
             /** Sarvam Ready */
             sarvam_ready: boolean;
             /** Steps */
@@ -45211,6 +45803,8 @@ export interface components {
             heard: number;
             /** Label */
             label: string;
+            /** Made Ms */
+            made_ms: number | null;
             /** Mean Naturalness */
             mean_naturalness: number | null;
             /** No Preference */
@@ -45223,7 +45817,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "cartesia" | "sarvam";
+            provider: "cartesia" | "sarvam" | "gnani";
             /** Vendor Id */
             vendor_id: string;
         };
@@ -45231,6 +45825,8 @@ export interface components {
         VoiceComparisonVoicesOut: {
             /** Cartesia */
             cartesia: components["schemas"]["VoiceComparisonCandidateOut"][];
+            /** Gnani */
+            gnani: components["schemas"]["VoiceComparisonCandidateOut"][];
             /** Sarvam */
             sarvam: components["schemas"]["VoiceComparisonCandidateOut"][];
         };
@@ -45262,6 +45858,8 @@ export interface components {
             changed_at: string | null;
             /** Confirmation */
             confirmation: string;
+            /** Decided */
+            decided: string | null;
             /** Draft */
             draft: string | null;
             /** Language */
@@ -45849,7 +46447,72 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "credited" | "refunded" | "duplicate" | "failed" | "ignored" | "authorized" | "refund_failed" | "refund_held" | "unattributed" | "mandate" | "dispute" | "fee_paid";
+            status: "credited" | "refunded" | "duplicate" | "failed" | "ignored" | "authorized" | "refund_failed" | "refund_held" | "unattributed" | "mandate" | "dispute" | "fee_paid" | "reconciling";
+        };
+        /** WebhookOut */
+        WebhookOut: {
+            /** Base */
+            base: string | null;
+            /** Events */
+            events: string[];
+            /** Heard Known */
+            heard_known: boolean;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources";
+            /** Last Received At */
+            last_received_at: string | null;
+            /** Last Refused At */
+            last_refused_at: string | null;
+            /** Last Refused Why */
+            last_refused_why: string | null;
+            /** Missing */
+            missing: string[];
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Purpose */
+            purpose: string;
+            /** Quiet Since */
+            quiet_since: string | null;
+            /** Refused In A Row */
+            refused_in_a_row: number;
+            /** Secret Key */
+            secret_key: string | null;
+            /**
+             * Set By
+             * @enum {string}
+             */
+            set_by: "automatic" | "press" | "vendor";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_set_up" | "waiting" | "receiving" | "refusing" | "silent";
+            /** Testable */
+            testable: boolean;
+            /** Where */
+            where: string;
+        };
+        /** WebhookTestOut */
+        WebhookTestOut: {
+            /** Detail */
+            detail: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "ok" | "blocked" | "refused" | "unreachable";
+            /** Status */
+            status: number | null;
+        };
+        /** WebhooksOut */
+        WebhooksOut: {
+            /** Webhooks */
+            webhooks: components["schemas"]["WebhookOut"][];
         };
         /**
          * WeekFiguresOut
@@ -75238,6 +75901,8 @@ export interface operations {
                 days?: number;
                 /** @description How many to return. */
                 limit?: number;
+                /** @description Only the problems not closed yet. */
+                open_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -75353,6 +76018,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncidentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_results_v1_ops_healer_results_get: {
+        parameters: {
+            query?: {
+                /** @description How many days to look back. */
+                days?: number;
+                /** @description How many results to return. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealerResultsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -76671,6 +77370,143 @@ export interface operations {
             };
         };
     };
+    hear_line_v1_ops_speaking__language__hear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HearIn"];
+            };
+        };
+        responses: {
+            /** @description The preview audio. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": string;
+                    "audio/wav": string;
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_review_v1_ops_speaking__language__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    decide_item_v1_ops_speaking__language__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    suggest_item_v1_ops_speaking__language__suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_spoken_styles_v1_ops_spoken_style_get: {
         parameters: {
             query?: never;
@@ -77512,6 +78348,35 @@ export interface operations {
             };
         };
     };
+    gnani_voices_v1_ops_voices_gnani_voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GnaniVoicesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_hosted_v1_ops_voices_hosted_get: {
         parameters: {
             query?: {
@@ -77985,6 +78850,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudioVoicesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_webhooks_v1_ops_webhooks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhooksOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    connect_resend_v1_ops_webhooks_resend_connect_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectResendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectResendOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    test_webhook_v1_ops_webhooks__key__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTestOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

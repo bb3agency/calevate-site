@@ -301,12 +301,21 @@ _LOOP_PLACES = BoundedByConstruction(
     "rungs' names, all written out in `ops/loop_place_routes.py`."
 )
 
+#: The one healer problem a write answers with.
+_HEALER_INCIDENT = BoundedByConstruction(
+    by="one problem's script lines at fault, at most healer/board.SCRIPT_LINES_MAX."
+)
+
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/loop-place": _LOOP_PLACES,
     "POST /v1/ops/loop-place": _LOOP_PLACES,
     "POST /v1/ops/loop-place/check": BoundedByConstruction(
         by="one answer per step of the check, six at most (`engine/loop_check.py`)."
     ),
+    "POST /v1/ops/healer/incidents/{incident_id}/resolve": _HEALER_INCIDENT,
+    "POST /v1/ops/healer/incidents/{incident_id}/retry": _HEALER_INCIDENT,
+    "PUT /v1/ops/healer/incidents/{incident_id}/status": _HEALER_INCIDENT,
+    "POST /v1/ops/healer/status-posts": _HEALER_INCIDENT,
     "GET /v1/ops/engine-switch": _ENGINE_SWITCH,
     "POST /v1/ops/engine-switch": _ENGINE_SWITCH,
     "POST /v1/ops/engine-switch/pause": _ENGINE_SWITCH,
@@ -330,6 +339,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="500 tasks a client, unanswered first, in `processor_erasure_routes._TASKS`: an "
         "erasure opens one per vendor that only a person can ask, and an answered one leaves "
         "after `ANSWERED_SHOWN_DAYS`."
+    ),
+    "GET /v1/ops/webhooks": BoundedByConstruction(
+        by="one row per vendor webhook this product has (`ops/webhook_status.HOOKS`)."
     ),
     "GET /v1/ops/carrier-recordings": BoundedByConstruction(
         by="MOST_PAGES (10) pages of PAGE (20) rows in `engine/plivo_reads.list_recordings`; "
@@ -975,15 +987,16 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/callbacks/bulk": BoundedByConstruction(
         by="one result per submitted id, and `callbacks/routes.MAX_PAGE` (200) bounds the request."
     ),
-    # --- D-1097 a client buying its own number on Bolna ------------------------------------
+    # --- D-1097, D-1134 a client buying its own number --------------------------------------
     "GET /v1/numbers/own/available": BoundedByConstruction(
-        by="at most `campaigns/bolna_own_numbers.SHOWN_MAX` (50) numbers of one search."
+        by="at most `campaigns/own_numbers.SHOWN_MAX` (50) numbers of one search."
     ),
     "GET /v1/numbers/own/cities": BoundedByConstruction(
         by=(
             "one entry per region among one search's Indian numbers "
-            "(`campaigns/bolna_own_numbers.available_cities`): India's states and union "
-            "territories at most."
+            "(`campaigns/own_numbers.available_cities`): India's states and union "
+            "territories on Bolna, and at most `own_numbers.READ_MAX` (200) numbers read on "
+            "our own loop's phone company."
         )
     ),
     "POST /v1/admin/engine-agents/tenants/{tenant_id}/agent-engine-retirement": (
@@ -1068,6 +1081,21 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             )
         )
         for route in ("GET /v1/ops/voice-lines", "PUT /v1/ops/voice-lines/{line}/{language}")
+    },
+    **{
+        route: BoundedByConstruction(
+            by=(
+                "`items` is the language's entries as `GET /v1/ops/spoken-style/{language}` "
+                "bounds them plus one per fixed line (`spoken_lines.AGENT_LINE_KEYS`, "
+                "`voice_lines.LINE_KEYS`); an example's `turns` is `spoken_style.MAX_TURNS`; "
+                "`suggestions` is `spoken_suggest.MAX_SUGGESTIONS` (3)."
+            )
+        )
+        for route in (
+            "GET /v1/ops/speaking/{language}/review",
+            "POST /v1/ops/speaking/{language}/review",
+            "POST /v1/ops/speaking/{language}/suggest",
+        )
     },
     "GET /v1/ops/engine-minute-prices": BoundedByConstruction(
         by=(
@@ -1441,6 +1469,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     ),
     "PUT /v1/lead-calling": BoundedByConstruction(
         by="the same one plan as `GET /v1/lead-calling`, read back after the save."
+    ),
+    "GET /v1/ops/voices/gnani-voices": BoundedByConstruction(
+        by="`missing` is at most the five steps in `gnani_offer.GnaniReadiness.missing`."
     ),
     # Studio per-client BYOK (D-717): an operator's switch-off decision reads the whole set.
     "GET /v1/ops/voices/studio-voices": BoundedByConstruction(

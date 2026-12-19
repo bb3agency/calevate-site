@@ -769,34 +769,47 @@ def _step_words(action: Any) -> str:
     )
 
 
-def _incident_line(incident: Any, steps: list[Any], finding: str | None) -> str:
+def _incident_line(incident: Any, facts: Any, steps: list[Any], finding: str | None) -> str:
+    """One problem in the healer screen's own words (`healer/board`): who it is about, where,
+    how often, why it stands where it does and what its button opens."""
     from apps.api.core.alert_email import ist
-    from apps.api.healer import incidents, wording
+    from apps.api.healer import board, incidents
     from apps.api.healer.playbooks import PLAYBOOK_BY_KEY
 
     playbook = PLAYBOOK_BY_KEY.get(incident.playbook)
-    automatic = playbook.automatic if playbook is not None else False
-    kind = wording.incident_kind(incident.trigger_code)
-    progress = wording.progress(
-        playbook=incident.playbook,
-        automatic=automatic,
-        state=incident.state,
-        attempts=incident.attempts,
-        last_outcome=incident.last_outcome,
-        escalated=incident.escalated_at is not None,
-    )
+    waits = board.waiting_for(incident, facts)
+    action = board.main_action(incident, facts, waits=waits)
+    stands = {
+        "needs_person": "Needs a person now",
+        "waiting": "Waiting",
+        "working": "The healer is on it",
+        "closed": "Closed",
+    }[board.bucket(incident, waits)]
+    about = []
+    if facts.client:
+        about.append(f"client {facts.client.name} ({facts.client.slug})")
+    if facts.agent_name:
+        about.append(f"agent {facts.agent_name}")
+    if facts.place:
+        kind = "line" if facts.place.kind == "inbound_line" else "campaign"
+        about.append(f"{kind} {facts.place.name}" + (" (archived)" if facts.place.archived else ""))
+    if facts.calls:
+        about.append(f"{facts.calls} call(s), last {ist(facts.last_call_at)}")
     tries = (
         f"{incident.attempts} of {playbook.max_attempts}" if playbook else str(incident.attempts)
     )
     body = (
-        f"{playbook.title if playbook else incident.playbook}: {kind.title}. {progress}. "
+        f"{playbook.title if playbook else incident.playbook}: {board.problem(incident, facts)}. "
+        + (f"About: {'; '.join(about)}. " if about else "")
+        + f"{stands}: {board.why(incident, facts, waits=waits)} "
         f"Found {ist(incident.opened_at)}, "
         + (
             f"closed {ist(incident.resolved_at)}. "
             if incident.resolved_at
             else f"open for {_age(incident.opened_at)}. "
         )
-        + f"Automatic tries: {tries}. What to do: {kind.next_step}"
+        + f"Automatic tries: {tries}."
+        + (f" The screen's button: {action.label}." if action else "")
         + (f" Last steps: {'; '.join(_step_words(s) for s in steps)}." if steps else "")
         + (f" Pip's finding: {finding}" if finding else "")
     )
@@ -810,7 +823,7 @@ async def _healer_incidents(
     newest steps and, for a kind the healer never acts on, the finding it stored when it
     handed it over."""
     del context
-    from apps.api.healer import incidents, ledger
+    from apps.api.healer import board, incidents, ledger
     from apps.api.healer.playbooks import PLAYBOOK_BY_KEY
 
     rows = await incidents.list_incidents(
@@ -825,7 +838,8 @@ async def _healer_incidents(
             if (book := PLAYBOOK_BY_KEY.get(i.playbook)) is not None and not book.automatic
         ],
     )
-    lines = [_incident_line(i, steps.get(i.id, []), findings.get(i.id)) for i in rows]
+    facts = await board.facts_of(session, rows)
+    lines = [_incident_line(i, facts[i.id], steps.get(i.id, []), findings.get(i.id)) for i in rows]
     return (
         _healer_switches()
         + "\n"
@@ -845,9 +859,7 @@ async def _healer_incident(
     """One incident: its plain words, what its playbook may do, every ledger step, the
     client it is about, and what Pip may propose for it."""
     del context
-    from sqlalchemy import text
-
-    from apps.api.healer import decisions, incidents, ledger, wording
+    from apps.api.healer import board, decisions, incidents, ledger, wording
     from apps.api.healer.playbooks import PLAYBOOK_BY_KEY, may_run
 
     ref = str(args.get("incident") or "")
@@ -860,20 +872,13 @@ async def _healer_incident(
     playbook = PLAYBOOK_BY_KEY.get(incident.playbook)
     trail = await ledger.list_actions(session, incident_id=incident.id, limit=MAX_ROWS)
     finding = (await ledger.latest_findings(session, [incident.id])).get(incident.id)
-    client = None
-    if incident.tenant_id is not None:
-        client = (
-            await session.execute(
-                text("SELECT name, slug FROM organizations WHERE id = :t"),
-                {"t": incident.tenant_id},
-            )
-        ).first()
+    facts = (await board.facts_of(session, [incident]))[incident.id]
     lines = [
-        _incident_line(incident, [], finding),
-        _clean(f"What it means: {kind.meaning}"),
+        _incident_line(incident, facts, [], finding),
+        _clean(f"What it means: {kind.meaning} What to do: {kind.next_step}"),
     ]
-    if client is not None:
-        lines.append(_clean(f"Client: {client[0]} ({client[1]})."))
+    if facts.place is not None and facts.place.script_lines:
+        lines.append(_clean(f"Script lines at fault: {'; '.join(facts.place.script_lines)}"))
     if playbook is not None:
         lines.append(
             _clean(
@@ -1031,10 +1036,11 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="healer_incidents",
         description=(
-            "The auto-healer's problems, your own repair work: title, where each stands, how "
-            "long it is open, tries used, what to do, newest steps and, for a problem it hands "
-            "over, its finding. Each line ends with its [ref]. Call this before saying anything "
-            "about what the healer found or fixed."
+            "The auto-healer's problems, your own repair work: the problem, its client, agent and "
+            "line or campaign, the calls that showed it, whether it needs a person, waits or is "
+            "being worked on and why, the button the screen offers and the newest steps. Each "
+            "line ends with its [ref]. Call this before saying anything about what the healer "
+            "found or fixed."
         ),
         parameters={
             "type": "object",

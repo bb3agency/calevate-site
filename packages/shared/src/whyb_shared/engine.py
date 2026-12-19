@@ -5808,6 +5808,9 @@ class NumberSearch(BaseModel):
     An engine that sells numbers somewhere else declares its own answer by refusing a
     country it does not serve, by name.
 
+    `most` is how many offers the caller will look at: an engine whose account lists by pages
+    reads that many, and one that answers everything at once ignores it.
+
     `pattern` is THEIR unit: "3-character prefix for the phone number to search with"
     (`search.md:56-61`). It is not a regex and not a locality, and it is passed through
     rather than interpreted.
@@ -5823,8 +5826,11 @@ class NumberSearch(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     country: Literal["IN", "US"] = "IN"
-    pattern: str | None = Field(default=None, min_length=1, max_length=8)
+    #: Ten digits is a whole Indian number after its country code, which is how one number is
+    #: looked up on a carrier that lists by pages.
+    pattern: str | None = Field(default=None, min_length=1, max_length=10)
     provider: str | None = Field(default=None, max_length=32)
+    most: int = Field(default=20, ge=1, le=200)
 
 
 class AvailableNumber(BaseModel):

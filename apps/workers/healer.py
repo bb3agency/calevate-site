@@ -6,8 +6,10 @@ been unwell for long enough or whose line is broken — or one platform incident
 voice platform itself is failing.
 
 `run_healer` (every minute) does everything else, in this order: opens incidents for open
-alarm episodes a playbook answers; advances every due incident one step (act, verify,
-retry, escalate, protect, restore); pages the founder on WhatsApp for new `page` alarms;
+alarm episodes a playbook answers; makes a waiting incident due when what it waits for has
+changed; closes each due incident that can no longer happen and advances the others one step
+(act, verify, retry, wait, escalate, protect, restore), and emails once about any of them open
+too long without progress; pages the founder on WhatsApp for new `page` alarms;
 and tells clients about their line.
 
 `healer_sweep` wraps the seven repair sweeps so each runs as its playbook: under the kill
@@ -31,10 +33,12 @@ from uuid import UUID
 
 from sqlalchemy import text
 from whyb_shared.config import SELECTABLE_ENGINES
+from whyb_shared.engine_scope import engine_of_handle
 
 from apps.api.agents.engine_settings import check_agent_settings
 from apps.api.agents.publishing import engine_drift_for
-from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
+from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES, INBOUND_SILENCE_HEALER
+from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -42,11 +46,21 @@ from apps.api.core.queue import job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.api.engine import acting_engine_name, acting_for, acting_on, engine_for
+from apps.api.engine import acting_engine_name, acting_for, acting_on, engine_for, engine_named
 from apps.api.engine.health import SPIKE_THRESHOLD
-from apps.api.healer import health, incidents, ledger, notices, proposals, protection
+from apps.api.healer import (
+    carrier_forwards,
+    health,
+    incidents,
+    ledger,
+    notices,
+    proposals,
+    protection,
+    relevance,
+)
 from apps.api.healer import voice as voices
 from apps.api.healer.incidents import Incident
+from apps.api.healer.models import MAX_ACTION_DETAIL
 from apps.api.healer.playbooks import (
     AGENT_HEALTH_DEGRADED,
     AGENT_LINE_BROKEN,
@@ -54,8 +68,10 @@ from apps.api.healer.playbooks import (
     AGENT_SILENT_CALL,
     AGENT_VOICE_FAILED,
     CALL_MISTAKE_FIX,
+    CALL_MISTAKE_REACHING,
     CALL_MISTAKE_SEEN,
     ENGINE_PLATFORM_OUTAGE,
+    OWN_CALL_SERVICE,
     PLAYBOOK_BY_JOB,
     PLAYBOOK_BY_KEY,
     PLAYBOOK_BY_TRIGGER,
@@ -68,7 +84,7 @@ from apps.api.healer.playbooks import (
 from apps.api.ops.maintenance import read_open_window
 from apps.api.reliability.engine_actions import check_agent_actions
 from apps.api.reliability.service import read_dead_letter_queue, replay_dead_letters
-from apps.workers import healer_watch, mistake_fix, voice_fallback
+from apps.workers import healer_watch, mistake_fix, own_loop_heal, voice_fallback
 from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk, rotating_page
 
 log = get_logger(__name__)
@@ -154,7 +170,7 @@ def healer_sweep(fn: Callable[..., Awaitable[str]]) -> Callable[..., Awaitable[s
                 step="schedule",
                 outcome="failed",
                 attempt=job_try(ctx),
-                detail=type(exc).__name__,
+                detail=ledger.failure(exc),
             )
             raise
         await _record(
@@ -212,6 +228,7 @@ async def _open_from_alarms(tally: Counter[str]) -> None:
                 trigger_code=str(code),
                 scope="tenant" if tenant else "platform",
                 tenant_id=tenant,
+                seen_at=last_seen_at,
             )
             tally["opened"] += int(opened)
 
@@ -555,7 +572,8 @@ async def _detect_voice_domains(fleet: _FleetFindings, tally: Counter[str]) -> N
             tally["opened_voice_domain"] += 1
             where = {
                 voices.OWN_VOICE_DOMAIN: "every Studio voice (our own voice key)",
-                voices.OWN_CLEAR_DOMAIN: "every Clear voice (our own key for them)",
+                voices.OWN_CLEAR_DOMAIN: "every Sarvam voice (our own key for them)",
+                voices.OWN_GNANI_DOMAIN: "every Gnani voice (our own key for them)",
                 "spread": "agents on different voices",
             }.get(domain, f"the Clear voice {domain}")
             alert(
@@ -655,6 +673,7 @@ async def run_healer(ctx: dict[str, Any]) -> str:
     tally: Counter[str] = Counter()
     for step in (
         _open_from_alarms,
+        _wake_changed,
         _advance_due,
         _page_founder,
         _deliver_client_notices,
@@ -741,21 +760,310 @@ async def _advance_due(tally: Counter[str]) -> None:
             continue
         step = _STEPS.get(playbook.key, _escalate_only)
         try:
+            if await _close_what_cannot_happen(incident):
+                tally["closed"] += 1
+                continue
             await step(incident)
             tally[f"advanced_{playbook.key}"] += 1
         except Exception as exc:
             tally["step_failed"] += 1
-            await _record(
-                playbook=playbook.key,
-                step="act",
-                outcome="failed",
-                incident_id=incident.id,
-                attempt=incident.attempts,
-                tenant_id=incident.tenant_id,
-                agent_id=incident.agent_id,
-                alarm_code=incident.trigger_code,
-                detail=type(exc).__name__,
+            await _record_change(incident, step="act", outcome="failed", detail=ledger.failure(exc))
+    await _tell_overdue([incident.id for incident in due], tally)
+
+
+# --- closing, waiting and telling (D-1135) ---------------------------------------------------
+
+
+_GONE_WORDS: Final[dict[incidents.ClosedReason, str]] = {
+    "agent_gone": "the agent was archived or deleted",
+    "client_closed": "the client's account is closed",
+}
+_RETIRED_WORDS: Final = "every call behind it ran on a voice engine no longer in use"
+
+
+async def _close_what_cannot_happen(incident: Incident) -> bool:
+    """Close an incident whose agent or client is gone, or a line or health one known only from
+    calls of a retired engine, giving back whatever it holds. False when it can still happen;
+    True also when the line cannot be given back until the engine's keys are saved. A platform
+    incident is closed by what opened it."""
+    if incident.scope == "platform":
+        return False
+    reason: incidents.ClosedReason | None
+    if incident.tenant_id is None:
+        # The client's row was deleted, and with it every row this incident could hold.
+        reason = "client_closed"
+    else:
+        async with tenant_session(incident.tenant_id) as session:
+            reason = await relevance.gone(session, incident)
+            if (
+                reason is None
+                and incident.playbook in ("line_protection", "agent_repair")
+                and await relevance.only_retired_calls(session, incident)
+            ):
+                reason = "retired_engine"
+    if reason is None:
+        return False
+    why = _GONE_WORDS.get(reason, _RETIRED_WORDS)
+    if incident.tenant_id is not None:
+        if incident.playbook == CALL_MISTAKE_FIX:
+            await mistake_fix.close_gone(incident, reason, why=why)
+            return True
+        if incident.agent_id is not None and incident.playbook == "line_protection":
+            # A gone agent or a closed client is never published again; an agent that has moved
+            # to the engine in use gets its line back with a publish there.
+            publish = reason == "retired_engine"
+            if publish and await _waits_for_keys(incident):
+                return True
+            await _give_back(incident.tenant_id, incident.id, incident.agent_id, publish=publish)
+        async with tenant_session(incident.tenant_id) as session:
+            await protection.resolve_client_rows(session, incident_id=incident.id)
+            if incident.playbook == VOICE_FALLBACK:
+                # Left `switched`, the row would count as a switch in progress for ever.
+                await session.execute(
+                    text(
+                        "UPDATE agent_voice_switches SET state = 'stood_down', settled_at = now(), "
+                        "updated_at = now() WHERE incident_id = :i AND state = 'switched'"
+                    ),
+                    {"i": incident.id},
+                )
+    async with untenanted_session() as session:
+        await incidents.close(session, incident.id, reason=reason, why=why)
+    return True
+
+
+async def _live_engines(tenant_id: UUID, agent_id: UUID) -> frozenset[str]:
+    """The engines we can still reach that hold a copy of this agent, its lines' or its
+    campaigns'. Empty for an agent not live on any."""
+    selected = get_settings().engine
+    found = (
+        engine_of_handle(ref, selected=selected) for ref in await _agent_refs(tenant_id, agent_id)
+    )
+    return frozenset(engine for engine in found if engine is not None)
+
+
+async def _waits_for_keys(incident: Incident) -> bool:
+    """Park the incident when an engine holding the agent has no keys saved: nothing can be
+    read back from it or published to it until they are."""
+    assert incident.tenant_id is not None and incident.agent_id is not None
+    for engine in await _live_engines(incident.tenant_id, incident.agent_id):
+        with acting_on(engine):
+            ready = engine_named(acting_engine_name()).holds_credentials()
+        if not ready:
+            await _wait_for(incident, "engine_keys")
+            return True
+    return False
+
+
+async def _wait_for(incident: Incident, waiting_for: incidents.WaitingFor) -> None:
+    async with untenanted_session() as session:
+        await incidents.wait_for(
+            session,
+            incident.id,
+            waiting_for=waiting_for,
+            state="mitigated" if incident.state == "escalated" else None,
+        )
+
+
+async def _give_back(
+    tenant_id: UUID, incident_id: UUID, agent_id: UUID, *, publish: bool = True
+) -> protection.Restored:
+    """Give one agent's line back. With a copy on an engine we can reach that is a verified
+    publish (`protection.restore_agent`). With none there is nothing to publish to and no call
+    reaches the agent, so all a hold still does is silence its first publish on the engine in
+    use: the hold is lifted from our own records, and that publish goes live and is read back
+    as any other. Campaigns it paused then stay paused for the owner to start: nothing could
+    ring for them now, and they must not begin calling on the day the agent goes live."""
+    publish = publish and bool(await _live_engines(tenant_id, agent_id))
+    async with tenant_session(tenant_id) as session:
+        if publish:
+            return await protection.restore_agent(
+                session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
             )
+        await carrier_forwards.restore_own_numbers(session, tenant_id=tenant_id, agent_id=agent_id)
+        lifted = await session.execute(
+            text(
+                "UPDATE agents SET inbound_silenced_at = NULL, inbound_silence_reason = NULL, "
+                "updated_at = now() WHERE id = :a AND inbound_silence_reason = :healer"
+            ),
+            {"a": agent_id, "healer": INBOUND_SILENCE_HEALER},
+        )
+        await session.execute(
+            text(
+                "UPDATE campaigns SET paused_by_heal_id = NULL, updated_at = now() "
+                "WHERE paused_by_heal_id = :i AND agent_id = :a"
+            ),
+            {"i": incident_id, "a": agent_id},
+        )
+        await session.execute(
+            text(
+                "UPDATE heal_client_incidents SET state = 'resolved', resolved_at = now(), "
+                "updated_at = now() WHERE incident_id = :i AND agent_id = :a AND state = 'open'"
+            ),
+            {"i": incident_id, "a": agent_id},
+        )
+    return protection.Restored(
+        lifted=bool(getattr(lifted, "rowcount", 0)),
+        campaigns_resumed=0,
+        requeued=0,
+        missed_calls=0,
+    )
+
+
+#: How many clients' waiting incidents one tick asks about.
+WAKE_BATCH: Final = 25
+#: The least time between two looks a change brings forward: a running campaign's row changes
+#: with every call it makes.
+WAKE_SPACING: Final = timedelta(minutes=5)
+WAKE_WALK: Final = "healer-waiting"
+#: A waiting incident, or a mistake handed to a person, that no tick holds a lease on.
+_PARKED_SQL: Final = (
+    "i.resolved_at IS NULL AND i.next_attempt_at > now() + make_interval(secs => :lease) "
+    "AND i.updated_at < now() - make_interval(secs => :spacing) "
+    "AND (i.waiting_for IS NOT NULL OR (i.state = 'escalated' AND i.playbook = :mistakes))"
+)
+_WAKE_TENANTS = text(
+    f"SELECT DISTINCT i.tenant_id FROM heal_incidents i WHERE {_PARKED_SQL} "
+    "AND i.tenant_id IS NOT NULL AND (CAST(:after AS uuid) IS NULL "
+    "OR i.tenant_id > CAST(:after AS uuid)) ORDER BY i.tenant_id LIMIT :n"
+)
+#: Due now when the agent, one of its lines or one of its campaigns changed since the last look.
+_WAKE_CHANGED = text(
+    f"UPDATE heal_incidents i SET next_attempt_at = now() WHERE i.tenant_id = :t AND {_PARKED_SQL} "
+    "AND (NOT EXISTS (SELECT 1 FROM agents a WHERE a.id = i.agent_id AND a.deleted_at IS NULL "
+    "AND a.updated_at <= i.updated_at) "
+    "OR EXISTS (SELECT 1 FROM inbound_lines l WHERE l.agent_id = i.agent_id "
+    "AND GREATEST(l.updated_at, l.engine_agent_at, l.published_at) > i.updated_at) "
+    "OR EXISTS (SELECT 1 FROM campaigns g WHERE g.agent_id = i.agent_id "
+    "AND GREATEST(g.updated_at, g.engine_agent_at) > i.updated_at))"
+)
+#: Due now when a console setting or a key was saved since the last look.
+_WAKE_SETTINGS = text(
+    f"UPDATE heal_incidents i SET next_attempt_at = now() WHERE {_PARKED_SQL} "
+    "AND i.waiting_for IN ('engine_keys', 'carrier_keys', 'agent_not_live') "
+    "AND i.updated_at < GREATEST((SELECT max(updated_at) FROM platform_settings), "
+    "(SELECT max(created_at) FROM platform_secrets))"
+)
+_WAITS_ON_ALLOWANCE = text(
+    f"SELECT 1 FROM heal_incidents i WHERE i.tenant_id = :t AND {_PARKED_SQL} "
+    "AND i.waiting_for = 'client_allowance' LIMIT 1"
+)
+_WAKE_ALLOWANCE = text(
+    f"UPDATE heal_incidents i SET next_attempt_at = now() WHERE i.tenant_id = :t AND {_PARKED_SQL} "
+    "AND i.waiting_for = 'client_allowance'"
+)
+
+
+def _parked_params() -> dict[str, object]:
+    return {
+        "lease": incidents.CLAIM_LEASE_S,
+        "spacing": int(WAKE_SPACING.total_seconds()),
+        "mistakes": CALL_MISTAKE_FIX,
+    }
+
+
+async def _wake_tenants(after: str | None, limit: int) -> list[UUID]:
+    async with untenanted_session() as session:
+        rows = await session.execute(
+            _WAKE_TENANTS, {**_parked_params(), "after": after, "n": limit}
+        )
+        return [UUID(str(r[0])) for r in rows.all()]
+
+
+async def _wake_changed(tally: Counter[str]) -> None:
+    """Bring forward the look at each parked incident whose agent, script, AI allowance or
+    setting has changed since the last one. Our own rows only: no vendor is asked."""
+    woken = 0
+    async with untenanted_session() as session:
+        result = await session.execute(_WAKE_SETTINGS, _parked_params())
+        woken += int(getattr(result, "rowcount", 0) or 0)
+    cursor = WalkCursor(WAKE_WALK)
+    for tenant_id in await rotating_page(WAKE_WALK, _wake_tenants, limit=WAKE_BATCH):
+        async with tenant_session(tenant_id) as session:
+            params = {**_parked_params(), "t": tenant_id}
+            result = await session.execute(_WAKE_CHANGED, params)
+            woken += int(getattr(result, "rowcount", 0) or 0)
+            if (await session.execute(_WAITS_ON_ALLOWANCE, params)).first() is not None:
+                quota = await read_ai_quota(session, tenant_id=tenant_id)
+                if not (quota.at_ceiling or quota.platform_paused):
+                    result = await session.execute(_WAKE_ALLOWANCE, params)
+                    woken += int(getattr(result, "rowcount", 0) or 0)
+        await cursor.reached(tenant_id)
+    if woken:
+        tally["woken"] += woken
+
+
+#: The ledger steps that move an incident on. A look that only found it waiting is not one.
+_PROGRESS_STEPS: Final = ("act", "verify", "undo", "protect", "restore", "propose", "decide")
+#: Incidents this tick looked at, still open, with no progress for `healer_overdue_hours` and
+#: never told of. One handed to a person was emailed then, except a call mistake, whose own
+#: alarm only reaches the board.
+_OVERDUE = text(
+    "SELECT i.id, i.playbook, i.waiting_for, i.state, i.tenant_id, i.agent_id "
+    "FROM heal_incidents i WHERE i.id = ANY(CAST(:ids AS uuid[])) AND i.resolved_at IS NULL "
+    "AND (i.state <> 'escalated' OR i.playbook = :mistakes) "
+    "AND COALESCE((SELECT max(h.at) FROM heal_actions h WHERE h.incident_id = i.id "
+    "AND h.outcome = 'ok' AND h.step = ANY(CAST(:steps AS text[]))), i.opened_at) "
+    "< now() - make_interval(hours => :hours) "
+    "AND NOT EXISTS (SELECT 1 FROM heal_actions n WHERE n.incident_id = i.id "
+    "AND n.step = 'notify') ORDER BY i.opened_at, i.id"
+)
+
+
+def _overdue_words(playbook: str, waiting_for: str | None, state: str) -> str:
+    title = PLAYBOOK_BY_KEY[playbook].title
+    if waiting_for is not None:
+        return f"{title}: waiting for {incidents.WAITING_WORDS[waiting_for]}"
+    if state == "escalated":
+        return f"{title}: waiting for you"
+    return f"{title}: still being checked, with no change"
+
+
+async def _tell_overdue(looked_at: list[UUID], tally: Counter[str]) -> None:
+    """One email for the problems open past `healer_overdue_hours` without progress, saying
+    what each waits for; each is told of once. Only those this tick has just looked at, so one
+    that could be closed or moved on already was."""
+    hours = get_settings().healer_overdue_hours
+    async with untenanted_session() as session:
+        rows = [
+            row
+            for row in (
+                await session.execute(
+                    _OVERDUE,
+                    {
+                        "ids": [str(i) for i in looked_at],
+                        "mistakes": CALL_MISTAKE_FIX,
+                        "steps": list(_PROGRESS_STEPS),
+                        "hours": hours,
+                    },
+                )
+            ).all()
+            if (playbook := PLAYBOOK_BY_KEY.get(str(row[1]))) is not None and playbook.automatic
+        ]
+        if not rows:
+            return
+        words = Counter(_overdue_words(str(r[1]), r[2], str(r[3])) for r in rows)
+        for incident_id, key, waiting_for, state, tenant_id, agent_id in rows:
+            await ledger.record(
+                session,
+                playbook=str(key),
+                step="notify",
+                outcome="ok",
+                incident_id=incident_id,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                detail=f"open over {hours} h; {_overdue_words(str(key), waiting_for, state)}",
+            )
+    # After the rows are committed: a tick that failed to write them would email again.
+    alert(
+        "CORE_LOGIC",
+        "healer_overdue",
+        detail=f"{len(rows)} problem(s) open over {hours} hours without progress. "
+        + "; ".join(f"{n} x {line}" for line, n in sorted(words.items()))
+        + ". They are on Ops, Auto-healer.",
+        # The oldest names the episode, so a later problem is a new email and not a repeat.
+        episode=incidents.short_ref(rows[0][0]),
+    )
+    tally["overdue"] += len(rows)
 
 
 async def _advance(
@@ -777,8 +1085,8 @@ async def _advance(
         )
 
 
-async def _paused_already(incident_id: UUID, why: str) -> bool:
-    """Whether this incident's newest ledger row is already this pause."""
+async def _newest_row_is(incident_id: UUID, step: str, outcome: str, detail: str) -> bool:
+    """Whether this incident's newest ledger row already says this."""
     async with untenanted_session() as session:
         row = (
             await session.execute(
@@ -789,7 +1097,26 @@ async def _paused_already(incident_id: UUID, why: str) -> bool:
                 {"iid": incident_id},
             )
         ).first()
-    return row is not None and tuple(row) == ("act", "skipped", why)
+    return row is not None and tuple(row) == (step, outcome, detail)
+
+
+async def _record_change(
+    incident: Incident, *, step: ledger.Step, outcome: ledger.Outcome, detail: str
+) -> None:
+    """A ledger row for a look that may repeat: written once, until something else is."""
+    if await _newest_row_is(incident.id, step, outcome, detail[:MAX_ACTION_DETAIL]):
+        return
+    await _record(
+        playbook=incident.playbook,
+        step=step,
+        outcome=outcome,
+        incident_id=incident.id,
+        attempt=incident.attempts,
+        tenant_id=incident.tenant_id,
+        agent_id=incident.agent_id,
+        alarm_code=incident.trigger_code,
+        detail=detail,
+    )
 
 
 async def _paused(incident: Incident, *, why: str = "paused by a kill switch") -> None:
@@ -797,17 +1124,15 @@ async def _paused(incident: Incident, *, why: str = "paused by a kill switch") -
     outcome is left as the playbook wrote it, because the playbook resumes from it: line
     protection branches on `held:…` and `probation`, the outage on `restoring`, and a pause
     written over one left a held line with no step that gives it back."""
-    if not await _paused_already(incident.id, why):
-        await _record(
-            playbook=incident.playbook,
-            step="act",
-            outcome="skipped",
-            incident_id=incident.id,
-            tenant_id=incident.tenant_id,
-            agent_id=incident.agent_id,
-            detail=why,
+    await _record_change(incident, step="act", outcome="skipped", detail=why)
+    async with untenanted_session() as session:
+        await incidents.advance(
+            session,
+            incident,
+            state=incident.state,  # type: ignore[arg-type]
+            next_in_s=300,
+            waiting_for=incident.waiting_for,
         )
-    await _advance(incident, state=incident.state, next_in_s=300)  # type: ignore[arg-type]
 
 
 async def _escalate(incident: Incident, *, why: str, recheck_s: int = ESCALATED_RECHECK_S) -> None:
@@ -843,7 +1168,7 @@ async def _escalate_only(incident: Incident) -> None:
 
 
 async def _wait_for_person(incident: Incident) -> None:
-    """A status post an operator wrote: nothing to do and nobody to page."""
+    """Closed by a person or by the watch that opened it: nothing to do and nobody to page."""
     await _advance(incident, state=incident.state, next_in_s=ESCALATED_RECHECK_S)  # type: ignore[arg-type]
 
 
@@ -894,7 +1219,7 @@ async def _act(incident: Incident, act: Act) -> None:
         detail = await act(incident)
         outcome = "ok"
     except Exception as exc:
-        detail, outcome = type(exc).__name__, "failed"
+        detail, outcome = ledger.failure(exc), "failed"
     await _record(
         playbook=playbook.key,
         step="act",
@@ -981,26 +1306,40 @@ async def repair_agent_plumbing(tenant_id: UUID, agent_id: UUID) -> str:
     return "; ".join(outcomes) or "not_published"
 
 
-async def _agent_reads_back(tenant_id: UUID, agent_id: UUID) -> bool:
-    try:
-        drift = await engine_drift_for(tenant_id=tenant_id, agent_id=agent_id)
-    except Exception as exc:
-        # Unreadable counts as "not verified", which keeps the line held; the operator
-        # still learns why the verify step could not run.
-        log.warning(
-            "healer_verify_read_failed",
-            extra={"agent_id": str(agent_id), "error": type(exc).__name__},
-        )
-        return False
-    return drift.state not in ("unreachable", "unreadable") and (
-        drift.truthful_answer_applied is not False
-    )
+async def _read_back_fault(tenant_id: UUID, agent_id: UUID) -> str | None:
+    """Why the agent's live copies cannot be vouched for, or None when each one reads back:
+    its own and those of its lines and campaigns, which answer for an agent that holds none
+    (D-1019). A copy that cannot be read counts as a fault, which keeps the line held."""
+    for ref in await _agent_refs(tenant_id, agent_id):
+        if engine_for(ref) is None:
+            continue
+        try:
+            with acting_for(ref):
+                drift = await engine_drift_for(
+                    tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=ref
+                )
+        except Exception as exc:
+            log.warning(
+                "healer_verify_read_failed",
+                extra={"agent_id": str(agent_id), "error": type(exc).__name__},
+            )
+            return f"a copy could not be read ({ledger.failure(exc)})"
+        if drift.state in ("unreachable", "unreadable"):
+            return f"a copy is {drift.state}"
+        if drift.truthful_answer_applied is False:
+            return "a copy lost its truthful-answer rule"
+    return None
 
 
 async def _agent_repair(incident: Incident) -> None:
     assert incident.tenant_id is not None and incident.agent_id is not None
     tenant_id, agent_id = incident.tenant_id, incident.agent_id
     playbook = PLAYBOOK_BY_KEY[incident.playbook]
+    if not await _live_engines(tenant_id, agent_id):
+        await _wait_for(incident, "agent_not_live")
+        return
+    if await _waits_for_keys(incident):
+        return
     if incident.state == "open":
         detail = await repair_agent_plumbing(tenant_id, agent_id)
         signal = (incident.last_outcome or "").removeprefix("signal:") or None
@@ -1137,13 +1476,8 @@ async def _restore(
     incident: Incident, *, actor_type: str = "healer", actor_id: UUID | None = None
 ) -> None:
     assert incident.tenant_id is not None and incident.agent_id is not None
-    async with tenant_session(incident.tenant_id) as session:
-        restored = await protection.restore_agent(
-            session,
-            tenant_id=incident.tenant_id,
-            incident_id=incident.id,
-            agent_id=incident.agent_id,
-        )
+    restored = await _give_back(incident.tenant_id, incident.id, incident.agent_id)
+    async with untenanted_session() as session:
         await ledger.record(
             session,
             playbook=incident.playbook,
@@ -1166,6 +1500,14 @@ async def _line_protection(incident: Incident) -> None:
     tenant_id, agent_id = incident.tenant_id, incident.agent_id
     now = _now()
     outcome = incident.last_outcome or ""
+    if incident.state in ("open", "mitigated"):
+        # No copy to read back, hold or publish to: what it waits for is its next publish on
+        # the engine in use, which comes up held if the line was, and is then verified here.
+        if not await _live_engines(tenant_id, agent_id):
+            await _wait_for(incident, "agent_not_live")
+            return
+        if await _waits_for_keys(incident):
+            return
     if incident.state == "open":
         detail = await repair_agent_plumbing(tenant_id, agent_id)
         await _record(
@@ -1229,7 +1571,7 @@ async def _held_step(incident: Incident, *, now: datetime) -> None:
     if now - held_at < MIN_HOLD:
         await _advance(incident, state="mitigated", next_in_s=15 * 60)
         return
-    reads_back = await _agent_reads_back(incident.tenant_id, incident.agent_id)
+    fault = await _read_back_fault(incident.tenant_id, incident.agent_id)
     async with tenant_session(incident.tenant_id) as session:
         engines = await protection.agent_engines(session, [incident.agent_id])
     quiet = all(
@@ -1238,16 +1580,14 @@ async def _held_step(incident: Incident, *, now: datetime) -> None:
             for engine in engines[incident.agent_id]
         ]
     )
-    await _record(
-        playbook=incident.playbook,
+    found = fault or "every copy reads back"
+    await _record_change(
+        incident,
         step="verify",
-        outcome="ok" if reads_back and quiet else "failed",
-        incident_id=incident.id,
-        tenant_id=incident.tenant_id,
-        agent_id=incident.agent_id,
-        detail=f"reads_back={reads_back} platform_quiet={quiet}",
+        outcome="ok" if fault is None and quiet else "failed",
+        detail=f"{found}; the engine answered {'without' if quiet else 'with'} errors",
     )
-    if not (reads_back and quiet):
+    if fault is not None or not quiet:
         await _advance(incident, state="mitigated", next_in_s=15 * 60)
         return
     await _restore(incident)
@@ -1305,14 +1645,7 @@ async def restore_by_person(incident: Incident, *, actor_type: str, actor_id: UU
     elif incident.agent_id is not None and incident.tenant_id is not None:
         await _restore(incident, actor_type=actor_type, actor_id=actor_id)
     async with untenanted_session() as session:
-        await session.execute(
-            text(
-                "UPDATE heal_incidents SET state = 'resolved', resolved_at = now(), "
-                "last_outcome = 'restored_by_person', updated_at = now() WHERE id = :id "
-                "AND resolved_at IS NULL"
-            ),
-            {"id": incident.id},
-        )
+        await incidents.close_by_person(session, incident.id)
 
 
 # --- an engine's outage -----------------------------------------------------------------------
@@ -1333,6 +1666,17 @@ async def _engine_outage(incident: Incident) -> None:
     held once that engine is quiet. Lines on any other engine are never touched."""
     async with untenanted_session() as session:
         engine = await incidents.outage_engine(session, incident)
+    if engine not in SELECTABLE_ENGINES:
+        # Opened while a since retired engine was in use: none of its lines can fail again.
+        await _restore_platform(incident, actor_type="healer", actor_id=None)
+        async with untenanted_session() as session:
+            await incidents.close(
+                session,
+                incident.id,
+                reason="retired_engine",
+                why="the voice engine it was about is no longer in use",
+            )
+        return
     if incident.state in ("open", "mitigated") and incident.last_outcome != "restoring":
         held = failed = 0
         for tenant_id in await _platform_tenants():
@@ -1415,10 +1759,7 @@ async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UU
             ]
         for agent_id in agents:
             try:
-                async with tenant_session(tenant_id) as session:
-                    await protection.restore_agent(
-                        session, tenant_id=tenant_id, incident_id=incident.id, agent_id=agent_id
-                    )
+                await _give_back(tenant_id, incident.id, agent_id)
                 restored += 1
             except Exception as exc:
                 failed += 1
@@ -1439,6 +1780,8 @@ async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UU
 
 
 _STEPS: Final[dict[str, Callable[[Incident], Awaitable[None]]]] = {
+    # Opened and closed by the call-mistakes board's own hourly watch, one per kind.
+    CALL_MISTAKE_REACHING: _wait_for_person,
     "outbox_replay": _generic(_act_replay, _verify_dlq_empty),
     "agent_repair": _agent_repair,
     CALL_MISTAKE_FIX: mistake_fix.call_mistake_fix,
@@ -1447,6 +1790,7 @@ _STEPS: Final[dict[str, Callable[[Incident], Awaitable[None]]]] = {
     "line_protection": _line_protection,
     "engine_outage": _engine_outage,
     "status_post": _wait_for_person,
+    OWN_CALL_SERVICE: own_loop_heal.look_again,
 }
 
 
@@ -1734,10 +2078,17 @@ async def _notify_tenant(tenant_id: UUID, failures: Counter[str] | None = None) 
                     voice_moved = kind == "voice_switched"
                     # One message per platform outage, not one per agent of the same client.
                     repeat = kind == "platform_outage" and f"{kind}:{restored}" in outage_told
-                    loud = not repeat and (
-                        line_changed or voice_moved
-                        if restored
-                        else (must_act or line_changed or voice_moved)
+                    # Closed because it can no longer happen (D-1135): nothing was fixed or
+                    # given back, so there is nothing to write to them about.
+                    closed = (last_outcome or "").startswith(incidents.CLOSED_PREFIX)
+                    loud = (
+                        not repeat
+                        and not closed
+                        and (
+                            line_changed or voice_moved
+                            if restored
+                            else (must_act or line_changed or voice_moved)
+                        )
                     )
                     if not loud:
                         # Nothing was taken off the line, nothing is asked of them, or they were

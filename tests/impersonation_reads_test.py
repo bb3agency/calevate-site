@@ -44,6 +44,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     "/v1/ops/engine-setup/{engine}/left": "what our records still hold on an engine that closed",
     "/v1/ops/vendor-deletions": ("deletions an operator asks a vendor for by hand, across clients"),
     "/v1/ops/engine-setup/{engine}/carrier-balance": "our own phone carrier account's balance",
+    "/v1/ops/webhooks": "the platform's own vendor webhooks, no client's",
     "/v1/ops/carrier-recordings": "recordings our phone carrier holds, across clients",
     "/v1/ops/carrier-recordings/{recording_id}": "one of those, opened before deleting it",
     "/v1/ops/pipecat-cloud": "our own call loop's hosting, which serves every client",
@@ -93,16 +94,20 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     ),
     "/v1/ops/voice-lines": (
         "what our own call loop says when a call goes wrong (D-1119), written by the founder on "
-        "Ops > Call lines: platform-wide, never a client screen"
+        "Ops > How agents speak: platform-wide, never a client screen"
     ),
     "/v1/ops/spoken-style": (
         "the platform's spoken-style table under the founder's review (D-744): how agents "
         "speak each language, platform-wide, never a client screen"
     ),
+    "/v1/ops/speaking/{language}/review": (
+        "the review of those words one at a time (D-1137), with how many calls used each: "
+        "platform-wide counts, never a client screen"
+    ),
     **dict.fromkeys(
         ("/v1/ops/call-words", "/v1/ops/call-words/{key}"),
         "the words the platform's call checks listen for (G-C2), edited by the founder "
-        "on Ops > Call words: platform-wide, never a client screen",
+        "on Ops > How agents speak: platform-wide, never a client screen",
     ),
     # The blind voice comparison (D-946): platform tables of our own and our own keys,
     # admin console only. No client screen shows any of it.
@@ -169,6 +174,10 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     ),
     "/v1/ops/voices/studio-voices": (
         "whether Studio voices can be sold on our Cartesia key (D-688) — admin console, "
+        "platform-wide, never impersonated"
+    ),
+    "/v1/ops/voices/gnani-voices": (
+        "what is left before Gnani's voices are offered (D-1141) — admin console, "
         "platform-wide, never impersonated"
     ),
     "/v1/ops/voices/own-model/cache-shares": (
@@ -367,6 +376,10 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     "/v1/ops/healer/incidents": (
         "every healer incident across every client (D-701); a client's own view is "
         "GET /v1/healer/incidents, which is org:read"
+    ),
+    "/v1/ops/healer/results": (
+        "what came of the healer's work for every client (D-1135) — admin console, never "
+        "impersonated"
     ),
     "/v1/ops/healer/actions": (
         "the healer's cross-client ledger (D-701) — admin console, never impersonated"

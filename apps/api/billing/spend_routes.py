@@ -54,6 +54,7 @@ from apps.api.billing.attribution import (
     period_attribution,
 )
 from apps.api.billing.cost_breakdown import CostBreakdownOut, read_month_cost_breakdown
+from apps.api.billing.display import fixed_point
 from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.number_rental import rental_revenue_inr
 from apps.api.billing.own_model_prompt import floor_prompt_basis, tokens_of
@@ -739,7 +740,7 @@ class TtsSpeakingRateOut(Strict):
 
 
 def _money(value: Decimal | None) -> str | None:
-    return None if value is None else str(value)
+    return None if value is None else fixed_point(value)
 
 
 def _agent_charge(agent: AgentAttribution) -> AgentChargeOut:
@@ -1361,8 +1362,8 @@ async def fleet_tts_speaking_rate(
 
 def _point_out(point: tts_speaking_rate.SpeakingRatePoint) -> SpeakingRatePointOut:
     return SpeakingRatePointOut(
-        chars_per_minute=str(point.chars_per_minute),
-        tts_inr_per_minute=str(point.tts_inr_per_minute),
+        chars_per_minute=fixed_point(point.chars_per_minute),
+        tts_inr_per_minute=fixed_point(point.tts_inr_per_minute),
     )
 
 
@@ -1404,13 +1405,13 @@ def _fleet_speaking_rate_out(
     basis = fleet.basis()
     return FleetSpeakingRateOut(
         measured=basis.measured,
-        chars_per_minute=str(basis.chars_per_call_minute),
+        chars_per_minute=fixed_point(basis.chars_per_call_minute),
         calls=basis.calls,
         minimum_calls=basis.minimum_calls,
         window=basis.window,
         basis=basis.label,
-        cost_floor_inr_per_min=str(floor.inr_per_min),
-        refusal_floor_inr_per_min=str(floor.refusal_inr_per_min),
+        cost_floor_inr_per_min=fixed_point(floor.inr_per_min),
+        refusal_floor_inr_per_min=fixed_point(floor.refusal_inr_per_min),
         floor_above_refusal=floor.above_refusal,
     )
 

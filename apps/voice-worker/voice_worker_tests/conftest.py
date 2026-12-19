@@ -26,6 +26,13 @@ PROMPT = "You answer the phone for a shop. Keep replies short."
 OPENING = "Hello, this is the shop. How can I help you today?"
 
 
+_VOICES = {
+    "sarvam": ("bulbul:v4-flash", "kavitha_te_conversation"),
+    "cartesia": ("sonic-3.6", "voice-1"),
+    "gnani": ("timbre-v3.0", "Lakshmi"),
+}
+
+
 def free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -44,6 +51,8 @@ def worker_settings(doubles: str, **over: Any) -> WorkerSettings:
         "sarvam_speech_http_url": f"{doubles}/sarvam-speech-http",
         "cartesia_speech_url": f"{ws}/cartesia-speech",
         "cartesia_speech_http_url": f"{doubles}/cartesia-speech-http",
+        "gnani_speech_url": f"{ws}/gnani-speech",
+        "gnani_speech_http_url": f"{doubles}/gnani-speech-http",
         "thinking_url": doubles,
     }
     return WorkerSettings(**{**values, **over})
@@ -68,12 +77,12 @@ def session_for(key: str, doubles: str, **over: Any) -> dict[str, Any]:
         "thinking": {"model": PLATFORM_DEFAULT_LLM_MODEL, "temperature": 0.3, "max_tokens": 300},
         "speaking": {
             "provider": speaking_on,
-            "model": "bulbul:v4-flash" if speaking_on == "sarvam" else "sonic-3.6",
-            "voice": "kavitha_te_conversation" if speaking_on == "sarvam" else "voice-1",
+            "model": _VOICES[speaking_on][0],
+            "voice": _VOICES[speaking_on][1],
             "language": "te-IN",
             "speed": 1.1,
         },
-        "keys": {"sarvam": f"key-{key}", "google": f"key-{key}", "cartesia": f"key-{key}"},
+        "keys": dict.fromkeys(("sarvam", "google", "cartesia", "gnani"), f"key-{key}"),
         "manners": {
             "max_call_seconds": 600,
             "end_when_finished": True,

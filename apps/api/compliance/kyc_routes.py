@@ -59,7 +59,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Request, Response, UploadFile
@@ -68,6 +68,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.campaigns import new_numbers
+from apps.api.campaigns.papers_by_itself import owe_papers
 from apps.api.campaigns.provisioning import number_purchase_available
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.kyc import (
@@ -95,7 +96,11 @@ from apps.api.compliance.kyc_documents import (
     record_document,
     seal_document,
 )
-from apps.api.compliance.kyc_providers import IdDocument, available_provider
+from apps.api.compliance.kyc_providers import (
+    SIGNATURE_HEADERS,
+    IdDocument,
+    available_provider,
+)
 from apps.api.compliance.kyc_verification import (
     VERIFICATION_UNAVAILABLE_REASON,
     apply_outcome,
@@ -114,6 +119,12 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.reliability.hook_health import (
+    carries_any,
+    note_received,
+    note_refused,
+    refuse_unsigned,
+)
 
 log = get_logger(__name__)
 
@@ -737,6 +748,9 @@ async def upload_document(
                 # name a person (hard rule 6).
                 summary={"slot": checked_slot, "kind": kind, "size_bytes": accepted.size_bytes},
             )
+            if checked_slot == "business_second":
+                # The certificate its number was waiting for (D-1134).
+                await owe_papers(writer, tenant_id=principal.tenant_id)
     except Exception:
         await _discard_unrecorded_upload(key, document_id=document_id)
         raise
@@ -963,6 +977,7 @@ async def _read_bounded(file: UploadFile) -> bytes:
 # --- The receiver -----------------------------------------------------------
 
 webhook_router = APIRouter(prefix="/hooks/v1/kyc", tags=["compliance"])
+KYC_HOOK: Final[Literal["kyc"]] = "kyc"
 
 
 class VerificationAck(BaseModel):
@@ -997,8 +1012,11 @@ async def receive_verification_outcome(provider: str, request: Request) -> Verif
     this one would be a second mechanism for a solved problem that could later disagree
     with the first.
     """
+    if not carries_any(request.headers, *SIGNATURE_HEADERS):
+        raise refuse_unsigned(KYC_HOOK)
     capability = available_provider()
     if capability.provider is None:
+        await note_refused(KYC_HOOK, capability.reason or "unknown")
         # A deployment with no configured, credentialled provider has no verification
         # feed, and something is POSTing to it. 404 rather than 503: an unconfigured
         # endpoint should not confirm to a prober that it exists and is merely waiting
@@ -1017,9 +1035,11 @@ async def receive_verification_outcome(provider: str, request: Request) -> Verif
         # The one refusal that must never be softened. A forged delivery here marks an
         # arbitrary account verified, which defeats the entire control and the liability
         # case built on it.
+        await note_refused(KYC_HOOK, "bad_signature")
         alert("ROUTE_HANDLER", "kyc_webhook_bad_signature", provider=provider)
         raise ProblemError.unauthorized("Signature verification failed.")
 
+    await note_received(KYC_HOOK)
     try:
         outcome = capability.provider.parse_outcome(raw=raw)
     except (ValueError, KeyError):

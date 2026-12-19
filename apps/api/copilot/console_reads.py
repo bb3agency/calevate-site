@@ -540,7 +540,10 @@ async def _getting_a_number(session: AsyncSession, tenant_id: UUID) -> str:
     if blocked is not None:
         return blocked[1]
     if clients_buy_numbers():
-        return "One is bought on the Phone numbers screen."
+        return (
+            "One is bought on the Phone numbers screen, once the business is verified and "
+            "its details are approved there; the screen shows each step."
+        )
     return (
         "The owner presses Ask for a number on the Phone numbers screen; WHYB Voice gets it in "
         "the business's name and shows each step there."
@@ -554,6 +557,8 @@ _NEW_NUMBER: Final[dict[str, str]] = {
     "certificate": "Next for the client: send the one further certificate asked for, under Your "
     "new number on the Phone numbers screen.",
     "waiting": "Nothing for the client to do now; WHYB Voice is working on it and will write.",
+    "choose": "Next for the client: the business is approved; choose and buy a number on the Phone "
+    "numbers screen.",
     "confirm": "Next for the client: confirm the new number under Calling numbers on the Verify "
     "your business screen, so agents may call from it.",
     "line": "Next for the client: choose who answers the new number on the Inbound screen.",

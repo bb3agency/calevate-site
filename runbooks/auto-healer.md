@@ -16,10 +16,50 @@ says otherwise.
 
 ## 1. Read what it is doing
 
-`/admin/ops/healer` lists every incident (unresolved first), every playbook with what it
-does, how it proves the repair worked, its limits and whether it is paused, and the
-ledger. An incident's states are `open` (detected), `mitigated` (acted, waiting to
-verify), `escalated` (needs a person) and `resolved`.
+`/admin/ops/healer` (D-1135) has, from the top:
+
+- **Needs you now**: the problems a person has to act on, by client and then agent. Each says
+  the mistake or fault, the line or campaign and the script line where known, how many calls
+  and the last one, why it stopped, and one main button that opens the place to fix it or
+  closes it. The count at the top of the page is these only.
+- **Waiting for something else** (folded): nothing is being tried; the row says what it waits
+  for (the agent to go live, a key, the owner's draft, the client's AI allowance).
+- **Pip is on these** (folded): the healer is working; nothing is asked of you.
+- **What Pip changed**: the last 7 days' repairs, undone changes, problems that came back, and
+  problems closed without a repair, with why and for whom.
+- **Scheduled checks**: one line per check however often it ran. A failed one says why and has
+  the button for it.
+- **What Pip can fix on its own** (folded): every playbook, how it proves a repair worked, its
+  limits and whether it is paused.
+
+A row's "Why?" holds what the problem means, what to do, every step the healer took and the
+code for the logs. Its ⋯ menu holds Ask Pip to fix this, Check again now, the status page and
+Mark as handled. An incident's states are `open` (detected), `mitigated` (acted, waiting to
+verify), `escalated` (needs a person) and `resolved`; only `escalated` is in Needs you now.
+
+### 1a. Waiting, closed, or yours (D-1135)
+
+An open problem is one of three things:
+
+- **The healer is working on it.**
+- **It waits for something outside the healer** (`waiting_for`): the agent to go live on the
+  engine in use, the engine's keys, the owner to keep or discard a draft, the client's AI
+  allowance, or the carrier's keys. It is checked when that changes (within minutes), else every
+  `healer_waiting_recheck_minutes`.
+- **It is yours** (`escalated`). A key our own call service needs is both: it waits for the key,
+  and it is yours because nobody else can save one.
+
+One with no progress for `healer_overdue_hours` is emailed once (`healer_overdue`), with what it
+waits for.
+
+A problem that can no longer happen closes by itself with `closed_reason`, and is never counted as
+repaired: `retired_engine` (every call behind it ran on an engine we removed), `agent_gone`,
+`client_closed`, `cause_gone` (the script no longer causes it, or it has not shown for 30 days),
+`not_in_script` (no line causes it; the speech rules have it), `duplicate`, `by_person`. A repeat
+of an open problem is counted on it (`seen_count`, `last_seen_at`).
+
+The ledger holds changes: a look that found the same thing as the last one writes no row. A
+refusal is written with its code and sentence; any other failure with its class only.
 
 The kill switches are console settings, changed on the configuration screen under
 Auto-healer: `healer_enabled` (everything) and `healer_paused_playbooks` (comma-separated
@@ -47,40 +87,51 @@ Most of an agent's recent real calls failed or ended inside ten seconds. The pla
 4. if the line breaks again in that watch, holds it again and pages
    `healer_line_relapsed`; it will not give it back on its own after that.
 
+An agent with no copy on an engine we can reach has nothing to read back or publish to, so its
+line waits for it to go live (`agent_not_live`); its first publish there comes up held and is then
+checked and given back as in step 3. When every call behind the hold ran on a retired engine, the
+hold is lifted instead, with nothing published: the agent's next publish goes live unheld. Campaigns
+the healer paused then stay paused until the owner starts them.
+
 To give a line back by hand: press "Mark as handled" on the problem on `/admin/ops/healer` (step-up). The
 client can also press "Turn line back on" on their Line protection screen.
 
 Line protection never touches the agent's script. If the cause is the script, the client
 has a proposal to restore the previous version (`heal_proposals`); read it with them.
 
-### 2a. A mistake on real calls, fixed as a draft on its line or campaign (`call_mistake_fix`, D-985, D-1005)
+### 2a. A mistake on real calls, fixed in its line's or campaign's script (`call_mistake_fix`, D-985, D-1038)
 
 A real call showed a mistake kind (Training tab, "Mistakes on real calls"); the pipeline
 opened a fix for that agent and kind (`call_mistake_seen`, `record`). The playbook:
 
-1. finds the Inbound line or campaign the newest such call was on. A call on neither, or on
-   one with no script, has no script to fix: the fix settles `no_job`, nobody is paged, and
+1. finds the Inbound line or campaign the newest such call was on; for a call on neither, the
+   agent's current line or campaign whose script shows the same cause. With none, or one
+   archived or with no script, there is no script to fix: it closes, nobody is paged, and
    the owner's Training tab says so;
-2. waits, looking again every `call_mistake_fix_wait_minutes`, while that line or campaign
-   already has a Pip draft open, its script is hand-written, or the client's AI allowance is
-   used up (the owner is told, with the AI help page); after `call_mistake_fix_max_waits`
-   looks it hands the fix to you;
-3. runs the kind's script check on that script. No line causes it, or only the opening or
-   its notices do (never edited by the healer): handed to you as a platform rule
+2. waits while that line or campaign already has a Pip draft open, or the client's AI
+   allowance is used up (the owner is told, with the AI help page), until that changes. A
+   hand-written script is looked at every `call_mistake_fix_wait_minutes` and handed to you
+   after `call_mistake_fix_max_waits` looks;
+3. runs the kind's script check on that script. No line causes it: closed (`not_in_script`),
+   because the habit is the model's and the speech rules stop it on the call. Only the opening
+   or its notices do (never edited by the healer): handed to you
    (`call_mistake_fix_needs_person`, `attention`);
-4. asks Pip for a fix of exactly those lines, billed to the client's AI allowance, written as
-   the line's or campaign's own draft (`draft_mistake_fix`). A draft that could not be
-   written or changed nothing is cleared and asked again, up to
-   `call_mistake_fix_max_attempts`, then handed to you;
-5. once written, the fix is `proposed`: the owner gets a dashboard notice and "Review it" on
-   the Training tab, and keeps or discards the draft on the line's or campaign's page. The
-   incident closes when they have.
+4. asks the repair pass (`agents/script_heal`) to rewrite exactly those lines, billed to the
+   client's AI allowance. The pass saves the script and puts it on that line's or campaign's
+   calls, as the owner's Save does;
+5. reads the check again: no line faulted, the fix is `fixed`; still faulted, it asks again up
+   to `call_mistake_fix_max_attempts` times, then hands it to you. A draft from before the pass
+   saved by itself stays `proposed` until the owner keeps or discards it.
 
-Nothing is put live by the healer. What you do when it is handed to you: for a platform rule,
-change it and mark the kind fixed on `/admin/ops/call-mistakes`; otherwise fix the line's or
-campaign's script with the owner (view-as). Then "Mark as handled". Fixes the healer put live
+One handed to you is read again when the agent or its script changes, and at least every
+`call_mistake_fix_wait_minutes`: it closes once nothing is left to fix, and is repaired when the
+script can be after all (never after its repairs were spent, which the client paid for).
+
+What you do when it is handed to you: fix the line's or campaign's script with the owner
+(view-as). Then "Mark as handled". Fixes the healer put live
 on an agent's own script before D-1005 still show, and the owner can still Undo them. Every
-fix is on `/admin/ops/call-mistakes` under "Script fixes". Pause it with the kill switch
+fix is on `/admin/ops/call-mistakes` under "Script fixes": "With our team" only while its problem
+here is open, "No script fix" once it closed with nothing in the script to change. Pause it with the kill switch
 `healer_paused_playbooks=call_mistake_fix`.
 
 ### 2b. Callers cannot hear an agent (`voice_fallback`, D-987)
@@ -129,8 +180,8 @@ handled". Pause it with `healer_paused_playbooks=voice_fallback`; put it in dry 
 - **Action breaker.** More than `healer_action_breaker_count` automatic actions across all
   playbooks in `healer_action_breaker_minutes` stops every pausable repair and pages
   `healer_action_breaker`.
-- **Track record.** `/admin/ops/healer` shows the last week's actions, failures, undone
-  actions, dry-run steps and problems that came back; each resolved incident gets a draft
+- **Track record.** `/admin/ops/healer` shows the last week's repairs, undone changes,
+  problems that came back and problems closed without a repair; each resolved incident gets a draft
   summary from its ledger within `healer_summary_hours` (no model).
 - **Pages for failures callers hear.** A second one on one agent inside
   `healer_page_repeat_minutes` (`caller_heard_failure_repeat`), failures on several agents
@@ -158,13 +209,33 @@ block being watched or such a habit on `speech_heal_min_calls` calls. The step:
    `speech_heal_worse_per_100_calls` per 100 calls; otherwise takes it out (the block before is
    in force again, republished) and raises `speech_habit_fix_rolled_back`.
 
+A step that changes nothing is in the ledger when its outcome changes (`nothing_due`,
+`nothing_found`, `watching`, `retired_calls_only`, `agent_gone`). Habits heard only on calls of a
+retired engine are never written into the agent.
+
 It never edits a script, the opening, the notices or the truthful answers. It does nothing on
 an engine that does not run our call rules (`engine/hosted_platform.runs_our_call_rules`; Bolna
 and our own loop both do). What
 you do when a block is taken out: read the agent's calls, change the platform rule for the
-kind and mark it fixed on `/admin/ops/call-mistakes` ("Speech-habit fixes" lists every
+kind and note the change on `/admin/ops/call-mistakes` ("Speech-habit fixes" lists every
 block). Pause it with `healer_paused_playbooks=speech_habit_fix`; a paused playbook leaves
 blocks already in force as they are.
+
+### 2e. A mistake callers still hear, whatever was tried (`call_mistake_reaching`)
+
+`/admin/ops/call-mistakes` works every state out from the checked calls on the voice engine in
+use; nothing pressed there moves one. Every hour (`watch_call_mistakes`, :47) a kind still heard
+on `call_mistake_item_min_calls` calls gets ONE item for our team, however many clients, agents
+and calls show it. Its ledger row names the kind, how many calls, what was tried (stopped on
+calls, agent rules, script fixes) and the newest calls. The item's link is
+`/admin/ops/call-mistakes#<kind>`.
+
+What you do: open the calls from the kind's row, change the rule named under "Why?", and note
+what you changed. Do not close the item to say it is fixed: it closes by itself once
+`call_mistake_enough_calls` calls in a row, for each client that had the mistake, do not show
+it. One you do close opens again only for calls after that. After an engine switch it closes as
+`no_longer_judged`, because the calls it was opened for say nothing about the new engine. Pause
+it with `healer_paused_playbooks=call_mistake_reaching`.
 
 ## 3. Every line on one engine (`engine_platform_outage`)
 
@@ -222,7 +293,8 @@ right. It pages nobody: each has its own alarm.
 | Plivo refuses our dials | `engine_dial_setup_refused` | Nothing | `runbooks/carriers.md`, Plivo |
 | Every line is in use | `carrier_lines_busy` | Nothing: waiting calls go out as lines come free | Nothing |
 
-"Check again now" has no effect on these: the next five-minute look is the check. Pause it with
+A saved key is looked at within the next five minutes; "Check again now" looks at all of them
+within one. Pause it with
 `healer_paused_playbooks=own_call_service`.
 
 Plivo's numbers are checked daily by a playbook of their own (`carrier_account`): one whose agent
@@ -260,7 +332,7 @@ reopened by that alarm's quiet hour; only a fresh occurrence opens a new one (D-
 ## 4a. Ask Pip to fix it (D-776)
 
 The healer is Pip's work. Every open problem on `/admin/ops/healer` has "Ask Pip to fix
-this", which opens Pip with the problem's ref written in the ask box (nothing is sent until
+this" in its ⋯ menu, which opens Pip with the problem's ref written in the ask box (nothing is sent until
 you press Ask). Pip reads the problem (`healer_incidents`, `healer_incident`), explains it
 and suggests one of two confirmed actions, each going through the screen's own code:
 

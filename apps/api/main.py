@@ -312,10 +312,12 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.pipecat_cloud_routes import router as ops_pipecat_cloud_router
     from apps.api.ops.routes import router as ops_router
     from apps.api.ops.secret_routes import router as ops_secrets_router
+    from apps.api.ops.speak_review_routes import router as ops_speak_review_router
     from apps.api.ops.spoken_style_routes import router as ops_spoken_style_router
     from apps.api.ops.trial_number import router as ops_trial_number_router
     from apps.api.ops.voice_comparison_routes import router as ops_voice_comparison_router
     from apps.api.ops.voice_lines_routes import router as ops_voice_lines_router
+    from apps.api.ops.webhook_routes import router as ops_webhook_router
     from apps.api.public_api.routes import router as public_api_router
     from apps.api.quality.routes import router as quality_router
     from apps.api.quality.sampling_routes import router as qa_sampling_router
@@ -726,8 +728,11 @@ def _mount_routers(application: FastAPI) -> None:
     # Our call loop on Pipecat Cloud: its agent, calls, logs, scaling and secret set.
     application.include_router(ops_loop_place_router)
     application.include_router(ops_pipecat_cloud_router)
-    # Ops > Spoken style: the founder reviews how agents speak each language (D-744).
+    application.include_router(ops_webhook_router)
+    # Ops > How agents speak (D-744, D-1119, D-1137): the spoken style, the words the checks
+    # listen for, the lines callers hear, and the review that walks through them.
     application.include_router(ops_spoken_style_router)
+    application.include_router(ops_speak_review_router)
     application.include_router(ops_call_words_router)
     application.include_router(ops_voice_lines_router)
     # The ENCODER price attestation (D-608). Its own router for the voice one's reason and

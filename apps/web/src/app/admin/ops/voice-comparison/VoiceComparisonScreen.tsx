@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { AGENT_LANGUAGES, LANGUAGE_NAMES, baseOf, languageLabel } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
+import { formatMs } from "@/lib/api/replyTimes";
 import {
   MAX_PAIRS,
   MAX_SENTENCES,
@@ -46,6 +47,7 @@ import {
 const PROVIDER_NAME: Record<string, string> = {
   cartesia: "Cartesia",
   sarvam: "Sarvam",
+  gnani: "Gnani",
 };
 const providerName = (provider: string) =>
   lookup(PROVIDER_NAME, provider) ?? provider;
@@ -55,7 +57,7 @@ export function VoiceComparisonScreen({ enabled }: { enabled: boolean }) {
   const [roundId, setRoundId] = useState<string | null>(null);
   const first = useComparisonRounds(enabled).data?.rounds.length === 0;
   return (
-    // The set-up is two yes-or-no lines: it stands beside the work, not above it.
+    // The set-up is three yes-or-no lines: it stands beside the work, not above it.
     <PageColumns side={<SetupCard enabled={enabled} />}>
       {roundId ? (
         <RoundPanel roundId={roundId} onClose={() => setRoundId(null)} />
@@ -95,6 +97,7 @@ function SetupCard({ enabled }: { enabled: boolean }) {
           <ul className="space-y-1">
             <li>Sarvam voices ready: {data.sarvam_ready ? "yes" : "no"}</li>
             <li>Cartesia voices ready: {data.cartesia_ready ? "yes" : "no"}</li>
+            <li>Gnani voices ready: {data.gnani_ready ? "yes" : "no"}</li>
           </ul>
           {data.steps.length > 0 && (
             <ol className="list-decimal space-y-1 pl-5 text-ink-muted">
@@ -234,11 +237,12 @@ function NewRoundForm({
   const [title, setTitle] = useState("");
   const [cartesia, setCartesia] = useState<string[]>([]);
   const [sarvam, setSarvam] = useState<string[]>([]);
+  const [gnani, setGnani] = useState<string[]>([]);
   // The default sentences fill the box once; after that it is the listener's.
   const [sentences, setSentences] = useState(() => defaultSentences.join("\n"));
 
   const lines = sentenceLines(sentences);
-  const pairs = pairCount(cartesia.length, sarvam.length, lines.length);
+  const pairs = pairCount([cartesia.length, sarvam.length, gnani.length], lines.length);
   const tooMany = pairs > MAX_PAIRS;
   // Code points, which is what the server counts.
   const tooLong = lines.filter((line) => [...line].length > MAX_SENTENCE_CHARS).length;
@@ -250,7 +254,7 @@ function NewRoundForm({
         : null;
   const canStart =
     sentenceProblem === null &&
-    cartesia.length > 0 && sarvam.length > 0 && lines.length > 0 && !tooMany;
+    pairs > 0 && !tooMany;
 
   return (
         <form
@@ -265,6 +269,7 @@ function NewRoundForm({
                 language,
                 cartesia_voice_ids: cartesia,
                 sarvam_voice_ids: sarvam,
+                gnani_voice_ids: gnani,
                 sentences: lines,
               },
               { onSuccess: (round) => onStarted(round.id) },
@@ -280,7 +285,7 @@ function NewRoundForm({
               onChange={(event) => setTitle(event.target.value)}
             />
           </label>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
             <VoicePicks
               legend="Cartesia voices"
               voices={voices.cartesia}
@@ -292,6 +297,12 @@ function NewRoundForm({
               voices={voices.sarvam}
               picked={sarvam}
               onChange={setSarvam}
+            />
+            <VoicePicks
+              legend="Gnani voices"
+              voices={voices.gnani}
+              picked={gnani}
+              onChange={setGnani}
             />
           </div>
           <label className="block">
@@ -324,7 +335,7 @@ function NewRoundForm({
             waitingFor={
               canStart || tooMany
                 ? null
-                : (sentenceProblem ?? "Choose a voice on each side and at least one sentence.")
+                : (sentenceProblem ?? "Choose voices of two providers and at least one sentence.")
             }
             disabled={tooMany}
           >
@@ -610,6 +621,16 @@ function PairCard({
   );
 }
 
+/** How many voices of each provider a round holds: "2 Cartesia and 1 Gnani voices". */
+function inRound(round: ComparisonRound): string {
+  const held = [
+    [round.cartesia_voices, "Cartesia"],
+    [round.sarvam_voices, "Sarvam"],
+    [round.gnani_voices, "Gnani"],
+  ].filter(([count]) => Number(count) > 0);
+  return `${held.map(([count, name]) => `${count} ${name}`).join(" and ")} voices`;
+}
+
 function RoundPanel({
   roundId,
   onClose,
@@ -658,9 +679,8 @@ function RoundPanel({
       ) : (
         <div className="space-y-6">
           <p className="text-body text-ink-muted" aria-live="polite">
-            {data.rated} of {data.pairs} rated. {data.cartesia_voices} Cartesia
-            and {data.sarvam_voices} Sarvam voice(s); which is which stays
-            hidden until you finish.
+            {data.rated} of {data.pairs} rated. {inRound(data)}; which is which stays hidden until
+            you finish.
           </p>
           {current && (
             <PairCard
@@ -756,8 +776,11 @@ function Reveal({ round }: { round: ComparisonRound }) {
               <th scope="col" className="py-1 pr-3">
                 Naturalness
               </th>
-              <th scope="col" className="py-1">
+              <th scope="col" className="py-1 pr-3">
                 Preferred
+              </th>
+              <th scope="col" className="py-1">
+                Made in
               </th>
             </tr>
           </thead>
@@ -770,14 +793,21 @@ function Reveal({ round }: { round: ComparisonRound }) {
                 <td className="py-1 pr-3 break-words">{v.label}</td>
                 <td className="py-1 pr-3">{providerName(v.provider)}</td>
                 <td className="py-1 pr-3">{score(v.mean_naturalness)}</td>
-                <td className="py-1">
+                <td className="py-1 pr-3">
                   {v.preferred} of {v.heard}
+                </td>
+                <td className="whitespace-nowrap py-1 tabular-nums">
+                  {formatMs(v.made_ms)}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </ScrollRegion>
+      <p className="text-ink-muted">
+        Made in: the whole clip, from this server. How soon a caller hears a voice is measured where
+        the call loop runs.
+      </p>
       <p className="text-ink-muted">{data.cost_note}</p>
       {download.error ? <ProblemNotice error={download.error} /> : null}
       <ActionButton

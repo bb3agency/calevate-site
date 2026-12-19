@@ -152,6 +152,8 @@ describe("the costs beside the minute", () => {
   it("builds its sentences from the server's figures only", () => {
     expect(costValue({ ...COSTS[0], value: "2.36" })).toBe("2.36%");
     expect(costValue({ ...COSTS[1], value: "349" })).toBe("₹349 a month");
+    expect(costValue({ ...COSTS[1], value: "200.00" })).toBe("₹200.00 a month");
+    expect(costValue({ ...COSTS[1], value: "1000.00" })).toBe("₹1000.00 a month");
     expect(costValue(COSTS[0])).toBe("Not recorded");
     const standIn: CostAttestation = {
       ...COSTS[1],
@@ -161,6 +163,22 @@ describe("the costs beside the minute", () => {
       value: "3",
     };
     expect(costValue(standIn)).toBe("₹3 per 1,000 characters");
+  });
+
+  it("shows the vendor's published price beside the one you record", async () => {
+    const gnani: CostAttestation = {
+      ...COSTS[1],
+      subject: "gnani_voice_inr_kchar",
+      label: "Gnani voice, per 1,000 characters",
+      unit: "inr_per_kchar",
+      published: "1.80",
+      published_read_on: "2026-12-19",
+      published_source: "https://docs.gnani.ai/resources/limits-and-billing",
+    };
+    renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: [gnani], engine_in_use: "pipecat", parts_read_on: "2026-12-02", as_of: "2026-12-19T06:30:00Z" },
+    });
+    expect((await screen.findByText(/Published price/)).textContent).toContain("₹1.80 before GST, read 19 Dec 2026");
   });
 
   it("records the gateway fee in percent under its own step-up", async () => {

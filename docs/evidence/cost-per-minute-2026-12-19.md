@@ -36,7 +36,7 @@ This is a small sample: one client, and almost no Clear.
 | Part | Price | Source, read on |
 |---|---|---|
 | Phone line, Plivo | ₹0.376 a minute, 30-second steps | Our Plivo console, 11 Dec 2026 |
-| Number rent, Plivo | ₹200 a month | Our Plivo console, 19 Dec 2026 |
+| Number rent, Plivo | ₹200 a month, taxes extra | Our Plivo console, 19 Dec 2026 |
 | Hearing, Sarvam | ₹0.49 a minute, GST extra | sarvam.ai/api-pricing, 2 Dec 2026 |
 | Clear voice, Sarvam Bulbul v4 Flash | ₹2.00 per 1,000 characters, GST extra | docs.sarvam.ai pricing, 19 Dec 2026 |
 | Stand-in voice, Sarvam Bulbul v3 | ₹3.00 per 1,000 characters, GST extra | docs.sarvam.ai pricing, 19 Dec 2026 |
@@ -46,8 +46,8 @@ This is a small sample: one client, and almost no Clear.
 | Own server, Hostinger KVM 4 | ₹1,099 a month at first, ₹2,399 on renewal, GST extra | `engine-replacement-2026-12-02/self-built.md`, 2 Dec 2026 |
 | Razorpay | 2% + GST = 2.36% of a top-up | razorpay.com/pricing, 19 Dec 2026 |
 
-UNKNOWN: whether Plivo adds GST to its price (its console does not say), and whether ThinnestAI's
-minute carried any.
+Plivo adds tax to a number's rent: its Buy Number page says "₹200.00/month + taxes" (19 Dec 2026). Its
+call price states no tax, so GST on calls is assumed. UNKNOWN: whether ThinnestAI's minute carried any.
 
 ## 3. ESTIMATE: our own call loop
 

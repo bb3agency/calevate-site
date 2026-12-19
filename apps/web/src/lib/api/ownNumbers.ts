@@ -1,11 +1,10 @@
 "use client";
 
 /**
- * Phone numbers rented in the client's OWN calling account, in the business's own name
- * (D-693).
+ * Phone numbers a client buys for itself, in the business's own name (D-1097, D-1134).
  *
  * The journey is three steps, and the server decides which one the account is on
- * (`status.step`): verify the business, have the business details (which our team sends)
+ * (`status.step`): verify the business, have the business details (sent for it)
  * approved for phone numbers, then buy. Nothing here re-derives that order — a screen that recomputed it would
  * disagree with the purchase gate on exactly the day it matters.
  *

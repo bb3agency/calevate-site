@@ -2185,9 +2185,10 @@ class CallMistake(PKMixin, Base):
 
 
 class PlatformMistakeFix(PKMixin, Base):
-    """An operator's statement that one mistake kind is fixed in the platform (D-949). One
-    row per statement, only ever inserted; the latest per kind is in force. Platform state:
-    the kinds are the platform's rules, so there is no tenant and no `tenant_id`."""
+    """An operator's note of what was changed for one mistake kind (D-949). One row per note,
+    only ever inserted; the board shows the latest. It decides no state: the calls after it do
+    (`agents/mistake_states`). Platform state: the kinds are the platform's rules, so there is
+    no tenant and no `tenant_id`."""
 
     __tablename__ = "platform_mistake_fixes"
     __table_args__ = (
@@ -2207,7 +2208,7 @@ class PlatformMistakeFix(PKMixin, Base):
 
 #: `agent_mistake_fixes.state` (D-985, D-1005): the healer is writing or waiting to write the
 #: fix; the fix is live and being watched (before D-1005 only); it held; it was put back; a
-#: person must look; Pip's fix waits as a draft on the line or campaign for the owner.
+#: person must look; a draft from before Pip saved its repairs itself waits for the owner.
 MISTAKE_FIX_STATES: Final = ("fixing", "live", "fixed", "rolled_back", "needs_person", "proposed")
 #: Why a fix stopped, where it stopped short of `fixed`.
 MISTAKE_FIX_ENDINGS: Final = (

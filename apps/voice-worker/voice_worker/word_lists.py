@@ -1,7 +1,7 @@
 """The founder's word lists as they stand on the console, for a process that has no database.
 
 The image holds the two files they ship in. What was edited since comes with every call, so a word
-added or retired on Ops > Call words or Ops > Spoken style is used from the next one. The lists are
+added or retired on Ops > How agents speak is used from the next one. The lists are
 the platform's and not a client's, so they are installed for the whole process.
 """
 

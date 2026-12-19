@@ -43,6 +43,8 @@ class WorkerSettings(BaseSettings):
     sarvam_speech_http_url: str = "https://api.sarvam.ai/text-to-speech"
     cartesia_speech_url: str = "wss://api.cartesia.ai/tts/websocket"
     cartesia_speech_http_url: str = "https://api.cartesia.ai/tts/bytes"
+    gnani_speech_url: str = "wss://api.vachana.ai/api/v1/tts"
+    gnani_speech_http_url: str = "https://api.vachana.ai/api/v1/tts/inference"
     #: Empty leaves Google's own.
     thinking_url: str = ""
 

@@ -1,7 +1,7 @@
 """What our call loop stopped before the caller heard it, per call
 
 Revision ID: a9c3e7f1b5d2
-Revises: b7d3e1f5a9c2
+Revises: c6f2a9d4e7b1
 Create Date: 2026-12-19
 
 * `calls.speech_stops`: `[{"kind", "action", "count"}]` as the loop reported it, NULL on every
@@ -22,7 +22,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "a9c3e7f1b5d2"
-down_revision: str | None = "b7d3e1f5a9c2"
+down_revision: str | None = "c6f2a9d4e7b1"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

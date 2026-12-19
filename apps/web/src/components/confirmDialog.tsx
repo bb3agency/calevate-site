@@ -20,7 +20,8 @@ import { ProblemNotice } from "./ui";
  * (https://www.nngroup.com/articles/confirmation-dialog/, read 25 Aug 2026) — and GOV.UK's
  * Button guidance is more specific still: where an action "cannot easily be undone or
  * might have serious consequences", the final confirmation is a warning button
- * (https://design-system.service.gov.uk/components/button/, read 25 Aug 2026).
+ * (https://design-system.service.gov.uk/components/button/, read 25 Aug 2026). A confirmation
+ * that takes nothing away asks for `tone="primary"`.
  *
  * ## Why a shared component rather than three dialogs
  *
@@ -51,6 +52,7 @@ export function ConfirmDialog({
   confirmLabel,
   pendingLabel,
   cancelLabel = "Cancel",
+  tone = "danger",
   pending = false,
   status,
   successLabel = "Done",
@@ -67,6 +69,12 @@ export function ConfirmDialog({
   /** What the confirm button's face says while the mutation is in flight. */
   pendingLabel: string;
   cancelLabel?: string;
+  /**
+   * `primary` (green) for a step forward that takes nothing away: buying, starting, posting.
+   * `danger` (red) for one that removes, stops or overwrites something. Red is the default, so a
+   * dialog that says nothing errs towards the warning.
+   */
+  tone?: "primary" | "danger";
   /** The in-flight flag, for a caller without the kit's feedback; `status` supersedes it. */
   pending?: boolean;
   /**
@@ -107,7 +115,7 @@ export function ConfirmDialog({
             {cancelLabel}
           </ActionButton>
           <ActionButton
-            variant="danger"
+            variant={tone}
             status={shown}
             // A refusal the server calls final never wears "Try again".
             retryable={retryCanCure(error)}

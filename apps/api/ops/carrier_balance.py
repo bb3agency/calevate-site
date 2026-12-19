@@ -7,29 +7,35 @@ balance runs out every call stops with hangup cause 1010 and nothing tells us fi
 Redis, because the page and the watch run in different processes and a lost reading costs one
 interval.
 
-The figure is kept exactly as Plivo states it. Plivo documents `cash_credits` as USD while an
-India account pays in INR only; which one an India account reports is UNKNOWN, so nothing here
-converts it or names a currency Plivo did not.
+The figure is kept exactly as Plivo states it and named when it is judged, so a unit confirmed or
+corrected in the console applies to the reading already held. It is judged and shown in rupees at
+Plivo's own rupees per dollar, never the market's: on our India account `cash_credits` 12.5 was
+₹1,000 in Plivo's console (19 Dec 2026). Until both are confirmed it is shown as stated and no
+balance alarm is raised or kept.
 """
 
 from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass, replace
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Final, Literal
 
 from whyb_shared.config import Settings
 
+from apps.api.billing.display import exact_inr
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
+from apps.api.core.vendor_money import VendorAmount, stated_currency, vendor_amount
+from apps.api.engine.plivo_units import confirmed_currency, plivo_inr_per_usd
 
 log = get_logger(__name__)
 
 KEY: Final = "whyb:carrier:plivo:balance"
 
-#: `unread`: no figure has been read yet, or the last one is not a number.
-BalanceStanding = Literal["unread", "ok", "low", "critical"]
+#: `unread`: no figure has been read yet, or the last one is not a number. `unconfirmed`: nobody
+#: has said what the figure is in, so it is neither enough nor low.
+BalanceStanding = Literal["unread", "unconfirmed", "ok", "low", "critical"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,20 +55,34 @@ class BalanceReading:
     def failed(self, at: float) -> BalanceReading:
         return replace(self, tried_at=at, failures=self.failures + 1)
 
-    def figure(self) -> Decimal | None:
-        try:
-            return None if self.balance is None else Decimal(self.balance)
-        except InvalidOperation:
+    def amount(self) -> VendorAmount | None:
+        return vendor_amount(
+            self.balance, currency=stated_currency(self.currency) or confirmed_currency("balance")
+        )
+
+    def rupees(self) -> Decimal | None:
+        held = self.amount()
+        return None if held is None else held.in_rupees(plivo_inr_per_usd())
+
+    def shown(self) -> str | None:
+        """ "₹1,000 (12.5 credits)", or the bare figure saying its unit is not confirmed."""
+        held, rupees = self.amount(), self.rupees()
+        if held is None:
             return None
+        if rupees is None:
+            return f"{held.figure} (unit not confirmed)"
+        return f"{exact_inr(rupees)} ({held.figure.normalize():f} credits)"
 
 
 def standing(reading: BalanceReading | None, cfg: Settings) -> BalanceStanding:
-    figure = reading.figure() if reading is not None else None
-    if figure is None:
+    if reading is None or reading.amount() is None:
         return "unread"
-    if cfg.plivo_balance_critical and figure < cfg.plivo_balance_critical:
+    rupees = reading.rupees()
+    if rupees is None:
+        return "unconfirmed"
+    if cfg.plivo_balance_critical and rupees < cfg.plivo_balance_critical:
         return "critical"
-    if cfg.plivo_balance_warning and figure < cfg.plivo_balance_warning:
+    if cfg.plivo_balance_warning and rupees < cfg.plivo_balance_warning:
         return "low"
     return "ok"
 

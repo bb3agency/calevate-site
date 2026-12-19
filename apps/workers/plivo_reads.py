@@ -10,6 +10,7 @@ None of them writes a cost, deletes anything at Plivo, or logs a number or a rec
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -24,6 +25,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.settings import get_settings
+from apps.api.core.vendor_money import VendorAmount
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.carriers import carrier
 from apps.api.engine.plivo_reads import (
@@ -33,6 +35,7 @@ from apps.api.engine.plivo_reads import (
     list_recordings,
     lookup,
 )
+from apps.api.engine.plivo_units import CURRENCY_WORDS, likely_currency, plivo_inr_per_usd
 from apps.api.ops.carrier_list_price import ListPriceReading, keep
 
 log = get_logger(__name__)
@@ -46,7 +49,6 @@ NAMED_IDS: Final = 10
 #: The engine whose carrier-only minute is Plivo's line.
 _OWN_LOOP: Final = "pipecat"
 #: Attestations are in rupees (`billing/cost_attestations`, `billing/engine_minutes`).
-ATTESTED_CURRENCY: Final = "INR"
 
 
 # --- recordings ------------------------------------------------------------------------------
@@ -81,12 +83,39 @@ async def sweep_carrier_recordings(ctx: dict[str, Any]) -> str:
 # --- prices ----------------------------------------------------------------------------------
 
 
-def _currency(listed: PriceList) -> tuple[str | None, str | None]:
-    """The price list's currency and where it came from. The answer wins over the console."""
-    if listed.currency:
-        return listed.currency, "answer"
-    stated = get_settings().plivo_price_list_currency
-    return (stated, "console") if stated else (None, None)
+def _unit_question(
+    listed: PriceList, compared: Sequence[tuple[str, VendorAmount | None, Decimal | None]]
+) -> str | None:
+    """Why the list cannot be compared yet, or None when it can: nobody has said what it is in,
+    it is in dollars with no rate to turn them, or its figures sit where the other currency
+    would put them."""
+    if listed.currency is None:
+        asked = "nobody has said which currency Plivo's price list is in for our account."
+    elif listed.currency == "USD" and plivo_inr_per_usd() is None:
+        return "they are in dollars and Plivo's rupees for one dollar are not recorded."
+    else:
+        asked = f"they are recorded as {CURRENCY_WORDS[listed.currency]}."
+    likely = next(
+        (
+            found
+            for _, figure, attested in compared
+            if figure is not None
+            and attested is not None
+            and (found := likely_currency(figure.figure, attested)) is not None
+        ),
+        None,
+    )
+    if listed.currency is not None and likely in (None, listed.currency):
+        return None
+    looks = f" Beside the attested rates they look like {CURRENCY_WORDS[likely]}." if likely else ""
+    return (
+        f"{asked}{looks} Compare them with the prices in Plivo's console and set Currency of "
+        "Plivo's price list for our account in Platform configuration."
+    )
+
+
+def _stated(amount: VendorAmount | None) -> str | None:
+    return None if amount is None else str(amount.figure)
 
 
 def _drifted(listed: Decimal | None, attested: Decimal | None, pct: int) -> bool:
@@ -107,55 +136,46 @@ async def _attested(session: AsyncSession, at: datetime) -> tuple[Decimal | None
 async def check_carrier_prices(ctx: dict[str, Any]) -> str:
     """`same`, `drift`, `not_compared`, or `skipped` where no Plivo keys are saved.
 
-    Plivo's figures are kept for the price screen whatever the outcome. They are compared only
-    when the price list is known to be in rupees, the attested currency; nothing is converted.
+    Plivo's figures are kept as stated for the price screen whatever the outcome. They are
+    compared in rupees, and only once it is known what they are in.
     """
     del ctx
     if not carrier("plivo").ready():
         return "skipped"
     now = datetime.now(UTC)
     listed = await india_price_list()
-    currency, source = _currency(listed)
     await keep(
         ListPriceReading(
-            inbound_per_min=None if listed.inbound_per_min is None else str(listed.inbound_per_min),
-            outbound_per_min=None
-            if listed.outbound_per_min is None
-            else str(listed.outbound_per_min),
-            number_month=None if listed.number_month is None else str(listed.number_month),
-            currency=currency,
-            currency_from=source,
+            inbound_per_min=_stated(listed.inbound_per_min),
+            outbound_per_min=_stated(listed.outbound_per_min),
+            number_month=_stated(listed.number_month),
+            currency=listed.currency,
+            currency_from=listed.currency_from,
             read_at=now.isoformat(),
         )
     )
-    if currency != ATTESTED_CURRENCY:
+    async with untenanted_session() as session:
+        minute, rent = await _attested(session, now)
+    compared = (
+        ("outbound minute", listed.outbound_per_min, minute),
+        ("inbound minute", listed.inbound_per_min, minute),
+        ("number rent", listed.number_month, rent),
+    )
+    question = _unit_question(listed, compared)
+    if question is not None:
         alert(
             "CORE_LOGIC",
             "plivo_price_not_compared",
-            detail=(
-                "Plivo's published India prices were read but not compared with the attested "
-                "rates: "
-                + (
-                    "nobody has said which currency Plivo's price list is in for our account. "
-                    "Read it off Plivo's console and set it in Platform configuration."
-                    if currency is None
-                    else f"they are in {currency} and the attested rates are in rupees."
-                )
-            ),
-            currency=currency or "unknown",
+            detail="Plivo's published India prices were read but not compared with the attested "
+            f"rates: {question}",
+            currency=listed.currency or "unknown",
         )
         return "not_compared"
-    async with untenanted_session() as session:
-        minute, rent = await _attested(session, now)
-    pct = get_settings().plivo_price_drift_pct
+    pct, rate = get_settings().plivo_price_drift_pct, plivo_inr_per_usd()
     moved = [
-        f"{name} ₹{figure} against ₹{attested} attested"
-        for name, figure, attested in (
-            ("outbound minute", listed.outbound_per_min, minute),
-            ("inbound minute", listed.inbound_per_min, minute),
-            ("number rent", listed.number_month, rent),
-        )
-        if _drifted(figure, attested, pct)
+        f"{name} ₹{rupees} against ₹{attested} attested"
+        for name, figure, attested in compared
+        if _drifted(rupees := None if figure is None else figure.in_rupees(rate), attested, pct)
     ]
     if not moved:
         log.info("carrier_prices_same", extra={"minute_attested": minute is not None})
@@ -234,7 +254,6 @@ async def _stand_down(campaign_id: UUID, *, reason: str) -> None:
 
 
 __all__ = [
-    "ATTESTED_CURRENCY",
     "LOOKUP_BUDGET_S",
     "LOOKUP_JOB",
     "NAMED_IDS",

@@ -97,18 +97,38 @@ async def entry_states(
     rows = (
         await session.execute(text(_LATEST_PER_ENTRY), {"language": language, "through": through})
     ).all()
-    return {
-        (str(r[1]), str(r[2])): Revision(
-            seq=int(r[0]),
-            kind=str(r[1]),
-            key=str(r[2]),
-            value=dict(r[3]) if r[3] is not None else None,
-            approved=bool(r[4]),
-            created_at=r[5],
-            follows_file=bool(r[6]),
+    return {(str(r[1]), str(r[2])): _revision(r) for r in rows}
+
+
+async def newest_revisions(
+    session: AsyncSession, *, language: str, kind: str, key: str
+) -> list[Revision]:
+    """One entry's last two revisions, newest first: what an undo takes away and what it goes
+    back to."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT seq, kind, entry_key, value, approved, created_at, follows_file "
+                "FROM spoken_style_revisions "
+                "WHERE language = :language AND kind = :kind AND entry_key = :key "
+                "ORDER BY seq DESC LIMIT 2"
+            ),
+            {"language": language, "kind": kind, "key": key},
         )
-        for r in rows
-    }
+    ).all()
+    return [_revision(r) for r in rows]
+
+
+def _revision(r: Any) -> Revision:
+    return Revision(
+        seq=int(r[0]),
+        kind=str(r[1]),
+        key=str(r[2]),
+        value=dict(r[3]) if r[3] is not None else None,
+        approved=bool(r[4]),
+        created_at=r[5],
+        follows_file=bool(r[6]),
+    )
 
 
 def _publication(row: Any) -> Publication:
@@ -301,6 +321,7 @@ __all__ = [
     "entry_states",
     "last_revision",
     "latest_publications",
+    "newest_revisions",
     "publication_history",
     "published_layer",
     "refresh_spoken_style",

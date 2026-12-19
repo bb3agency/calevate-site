@@ -12,10 +12,10 @@ Each answer leaves this module as our own dataclass, never as Plivo's payload (h
   sub-account (D-1126) is listed with the filter too and a recording is taken once. A
   sub-account's recordings are read and deleted acting as it ("For recordings created via a
   subaccount, use the subaccount's Auth ID and Auth Token").
-* Pricing (https://www.plivo.com/docs/account/api/pricing, read 11 Dec 2026). The documented
-  answer carries no currency field and its only example is in dollars, so the currency of an
-  India account's answer is UNKNOWN. A figure read here is a check on what an operator
-  attested and never reaches a cost (hard rule 7).
+* Pricing (https://www.plivo.com/docs/account/api/pricing.md, read 19 Dec 2026). The documented
+  answer carries no currency field and its only example is the United States, so the currency of
+  an India account's answer is UNKNOWN until an operator confirms it (`plivo_units`). A figure
+  read here is a check on what an operator attested and never reaches a cost (hard rule 7).
 * Lookup (https://www.plivo.com/docs/lookup/overview, read 11 Dec 2026): `GET
   https://lookup.plivo.com/v1/Number/{e164}?type=carrier`, USD 0.004 a request, with
   `carrier.type` one of `fixed`, `mobile`, `voip`, `toll-free`, `unknown`. Whether it answers
@@ -34,8 +34,10 @@ from urllib.parse import quote
 import httpx
 
 from apps.api.core.settings import get_settings
+from apps.api.core.vendor_money import Currency, VendorAmount, stated_currency, vendor_amount
 from apps.api.engine.carriers import PlivoCarrier, carrier
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts
+from apps.api.engine.plivo_units import confirmed_currency
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
 
 #: Plivo answers at most 20 rows a page ("limit ... Max: 20").
@@ -76,11 +78,12 @@ class RecordingList:
 class PriceList:
     """Plivo's published India voice and number prices, as it states them."""
 
-    inbound_per_min: Decimal | None
-    outbound_per_min: Decimal | None
-    number_month: Decimal | None
-    #: The currency the answer names, or None: the documented answer names none.
-    currency: str | None
+    inbound_per_min: VendorAmount | None
+    outbound_per_min: VendorAmount | None
+    number_month: VendorAmount | None
+    #: The one currency of all three, and who said so: Plivo's answer, else an operator.
+    currency: Currency | None
+    currency_from: Literal["answer", "console"] | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,12 +228,12 @@ async def delete_recording(
     return True
 
 
-def _rate(block: object, *path: str) -> Decimal | None:
+def _at(block: object, *path: str) -> object:
     for name in path:
         if not isinstance(block, dict):
             return None
         block = block.get(name)
-    return _decimal(block)
+    return block
 
 
 async def india_price_list(*, client: PlivoCarrier | None = None) -> PriceList:
@@ -243,12 +246,16 @@ async def india_price_list(*, client: PlivoCarrier | None = None) -> PriceList:
         parse_float=Decimal,
     )
     voice = answered.get("voice")
-    currency = _text(answered.get("currency"))
+    stated = stated_currency(answered.get("currency"))
+    currency = stated or confirmed_currency("price_list")
     return PriceList(
-        inbound_per_min=_rate(voice, "inbound", "local", "rate"),
-        outbound_per_min=_rate(voice, "outbound", "local", "rate"),
-        number_month=_rate(answered.get("phone_numbers"), "local", "rate"),
-        currency=None if currency is None else currency.upper(),
+        inbound_per_min=vendor_amount(_at(voice, "inbound", "local", "rate"), currency=currency),
+        outbound_per_min=vendor_amount(_at(voice, "outbound", "local", "rate"), currency=currency),
+        number_month=vendor_amount(
+            _at(answered.get("phone_numbers"), "local", "rate"), currency=currency
+        ),
+        currency=currency,
+        currency_from="answer" if stated else "console" if currency else None,
     )
 
 

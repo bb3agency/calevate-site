@@ -22,9 +22,10 @@ from apps.api.actions import execution
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
+from apps.api.ingest import meta
 from apps.api.main import app as api_app
 from apps.api.whatsapp import accounts, graph, hook_routes, signup, templates, token_health
-from apps.api.whatsapp.webhooks import WabaEvent, extract_events
+from apps.api.whatsapp.webhooks import SUBSCRIBE_TO, WabaEvent, extract_events
 from apps.workers import whatsapp_meta
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
@@ -598,6 +599,84 @@ async def test_a_reinstated_account_is_connected_again(
     account = await _account(tenant_id, account_id)
     assert (account.status, account.account_alert) == ("connected", "REINSTATE")
     assert alarms == ["whatsapp_account_restricted"]
+
+
+async def test_a_routine_event_does_not_hide_that_meta_stopped_the_account(
+    meta_app: None, fake_graph: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alarms: list[str] = []
+    monkeypatch.setattr(whatsapp_meta, "alert", lambda _s, code, **_k: alarms.append(code))
+    tenant_id = await _client()
+    account_id, waba = await _connected(tenant_id)
+
+    async def arrives(field: str, value: dict[str, Any]) -> tuple[str, str | None]:
+        (event,) = extract_events(_entry(field, value, waba=waba))
+        await whatsapp_meta._apply(account_id, tenant_id, event)
+        account = await _account(tenant_id, account_id)
+        return account.status, account.account_alert
+
+    rejected = await arrives("account_review_update", {"decision": "REJECTED"})
+    assert rejected == ("needs_attention", "ACCOUNT_REVIEW_REJECTED")
+    assert await arrives("account_update", {"event": "PARTNER_ADDED"}) == rejected
+    approved = await arrives("account_review_update", {"decision": "APPROVED"})
+    assert approved == ("connected", "ACCOUNT_REVIEW_APPROVED")
+    photo = {"alert_info": {"alert_type": "PROFILE_PICTURE_LOST", "alert_severity": "WARNING"}}
+    assert await arrives("account_alerts", photo) == ("connected", "PROFILE_PICTURE_LOST")
+    assert alarms == ["whatsapp_account_restricted"]
+
+
+async def test_a_changed_pin_and_a_new_limit_are_acted_on(
+    meta_app: None, fake_graph: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alarms: list[str] = []
+    monkeypatch.setattr(whatsapp_meta, "alert", lambda _s, code, **_k: alarms.append(code))
+
+    async def unread(session: Any, **_kw: Any) -> None:
+        return None
+
+    monkeypatch.setattr(whatsapp_meta, "_refresh_number", unread)
+    tenant_id = await _client()
+    account_id, waba = await _connected(tenant_id)
+    for name in ("PIN_RESET_REQUEST", "PIN_CHANGED"):
+        (event,) = extract_events(_entry("security", {"event": name}, waba=waba))
+        assert await whatsapp_meta._apply(account_id, tenant_id, event) == "security_recorded"
+    assert alarms == ["whatsapp_number_pin_changed"], "asking for a reset changes nothing yet"
+    for limit, kept in (("TIER_2K", "TIER_2K"), (10000, "10000")):
+        value = {"max_daily_conversations_per_business": limit, "max_phone_numbers_per_waba": 25}
+        (event,) = extract_events(_entry("business_capability_update", value, waba=waba))
+        assert await whatsapp_meta._apply(account_id, tenant_id, event) == "quality_recorded"
+        assert (await _account(tenant_id, account_id)).messaging_limit == kept
+
+
+def test_every_field_we_ask_meta_for_is_one_we_act_on() -> None:
+    for name in SUBSCRIBE_TO:
+        if name == "messages":
+            continue
+        produced = extract_events(_entry(name, {"event": "X", "decision": "X"}))
+        assert [event.kind for event in produced] != ["activity"], name
+
+
+async def test_a_delivery_as_big_as_meta_sends_is_taken(
+    meta_app: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    body = json.dumps(_entry("automatic_events", {"padding": "x" * (3 * 1024 * 1024 - 400)}))
+    raw = body.encode()
+    assert 2 * 1024 * 1024 < len(raw) < hook_routes.MAX_HOOK_BODY_BYTES
+
+    async def taken(*_a: Any, **_k: Any) -> str:
+        return "id"
+
+    monkeypatch.setattr(hook_routes, "enqueue", taken)
+    headers = {meta.SIGNATURE_HEADER: meta.sign(app_secret=APP_SECRET, body=raw)}
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=api_app), base_url="http://api"
+    ) as http:
+        answer = await http.post("/hooks/v1/meta/whatsapp", content=raw, headers=headers)
+        over = await http.post(
+            "/hooks/v1/meta/whatsapp", content=raw + b" " * 200_000, headers=headers
+        )
+    assert answer.status_code == 200, answer.text
+    assert over.status_code == 413
 
 
 async def test_a_number_event_rereads_the_number_and_keeps_the_account_alert(

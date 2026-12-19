@@ -552,7 +552,9 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # its agent, setting its instances (each warm one is billed all day), making our region the
     # organisation's default, stopping a session (`stop_confirmation`, bound to it: a call on it
     # ends with no goodbye), and syncing the loop's secret, which redeploys it.
-    assert sites == 96, f"found {sites} step-up call sites, expected 96; the census went stale"
+    # ONE MORE makes or repairs our webhook at Resend and installs the signing secret it
+    # answers with (`ops/webhook_routes.connect_resend`): a credential change, as `set_secret`.
+    assert sites == 97, f"found {sites} step-up call sites, expected 97; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.
@@ -633,11 +635,28 @@ _OPS_WRITES_WITHOUT_STEP_UP = {
         "screen's primary action, repeated entry by entry through a review of a hundred-odd "
         "words, and it is audited and undone by the next change."
     ),
+    ("apps/api/ops/speak_review_routes.py", "decide_item"): (
+        "keeps, changes, removes or undoes ONE item of a language's review (D-1137), in the same "
+        "working copy as `change_entry` above and for its reason: it reaches no agent and no "
+        "call until the step-up-gated publish, and it is audited and undone with one press."
+    ),
+    ("apps/api/ops/speak_review_routes.py", "hear_line"): (
+        "speaks one line of at most 200 characters on our own voice key and keeps the clip, so "
+        "the same words are paid for once (D-1137). It saves nothing and reaches no agent or call."
+    ),
+    ("apps/api/ops/speak_review_routes.py", "suggest_item"): (
+        "asks our own model for other wordings of one platform line (D-1137), bounded by the "
+        "platform AI brake and metered to us. It saves nothing and reaches no agent or call."
+    ),
     # The blind voice comparison (D-946).
     ("apps/api/ops/voice_comparison_routes.py", "post_round"): (
         "starts a listening round: rows in two platform tables of our own, read by operators "
         "only. It reaches no agent, call, client or price, sends nothing and speaks nothing "
         "(a clip is spoken when it is first played), and it is audited."
+    ),
+    ("apps/api/ops/webhook_routes.py", "test_webhook"): (
+        "sends one signed, empty report to our own public address, which our receiver answers "
+        "and drops. It changes nothing and is audited."
     ),
     ("apps/api/ops/voice_comparison_routes.py", "post_finish"): (
         "closes a round once every pair is rated, which unlocks its reveal and CSV. It reaches "

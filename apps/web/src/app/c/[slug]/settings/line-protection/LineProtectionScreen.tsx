@@ -282,6 +282,7 @@ function Problems({
         <ConfirmDialog
           title={`Turn ${confirming.agent_name ?? "this line"} back on?`}
           confirmLabel="Turn it back on"
+          tone="primary"
           pendingLabel="Turning it on…"
           status={restoreFeedback.status}
           error={restore.error}
@@ -404,6 +405,7 @@ function Suggestions({
         <ConfirmDialog
           title={confirming.title}
           confirmLabel={confirming.action_label}
+          tone="primary"
           pendingLabel="Applying…"
           status={decideFeedback.status}
           error={decide.error}

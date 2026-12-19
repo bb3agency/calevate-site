@@ -15,6 +15,7 @@ import {
   ProblemNotice,
   Skeleton,
   formatIST,
+  formatISTDate,
   formatRupeeRateExact,
 } from "@/components/ui";
 import {
@@ -437,6 +438,16 @@ function CostInputs({
                 <p className="text-meta font-medium text-warn">Not recorded — left out of costs</p>
               )}
               {cost.subject === "carrier_number_month" && <ListPrice reading={listPrice} kind="rent" />}
+              {cost.published && cost.published_read_on ? (
+                <p className="text-meta text-ink-muted">
+                  Published price: {formatRupeeRateExact(cost.published)} before GST, read {formatISTDate(cost.published_read_on)}.{" "}
+                  {cost.published_source ? (
+                    <a className="underline" href={cost.published_source} target="_blank" rel="noreferrer">
+                      Their page
+                    </a>
+                  ) : null}
+                </p>
+              ) : null}
             </div>
             <ActionButton
               variant="secondary-sm"

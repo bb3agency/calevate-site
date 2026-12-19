@@ -788,6 +788,9 @@ class FakeApi:
     async def list_settlements(self, **_: Any) -> list[Any]:
         return []
 
+    async def list_disputes(self, **_: Any) -> list[dict[str, Any]]:
+        return []
+
 
 async def test_auto_recharge_cannot_be_switched_on_without_a_confirmed_mandate() -> None:
     tenant_id = await _tenant()

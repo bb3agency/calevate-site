@@ -129,8 +129,8 @@ function Affected({
 }
 
 /**
- * Whose name the calling number is in: the client's own business, in its own calling account
- * (D-693; `campaigns/engine_number_purchase.py`), naming no provider (D-679). A sentence, not
+ * Whose name the calling number is in: the client's own business
+ * (`campaigns/engine_number_purchase.py`), naming no provider (D-679). A sentence, not
  * a control: getting a number is the phone-number screen's job. No price and no timeline,
  * because neither is a fact this page can stand behind.
  */

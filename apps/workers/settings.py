@@ -146,6 +146,8 @@ from apps.workers.business_copy import (
 from apps.workers.business_outcomes_draft import draft_business_outcomes
 from apps.workers.business_type import apply_business_type
 from apps.workers.call_line_requests import notify_call_lines_request
+from apps.workers.call_mistake_watch import SWEEP_MINUTE as CALL_MISTAKE_WATCH_MINUTE
+from apps.workers.call_mistake_watch import watch_call_mistakes
 from apps.workers.call_quality_recheck import recheck_call_quality
 from apps.workers.call_timeline import fetch_call_timeline
 from apps.workers.call_translation import (
@@ -324,6 +326,7 @@ from apps.workers.new_numbers import (
     check_number_application_now,
     check_number_applications,
     notify_new_number,
+    send_number_papers,
 )
 from apps.workers.notifications import (
     notify_campaign_finished,
@@ -448,6 +451,7 @@ from apps.workers.voice_server_watch import WATCH_MINUTES as VOICE_SERVER_WATCH_
 from apps.workers.voice_server_watch import watch_voice_server
 from apps.workers.wallet_alerts import notify_low_balance
 from apps.workers.warm_hand_over import settle_warm_hand_over
+from apps.workers.webhook_watch import WATCH_MINUTES, watch_webhooks
 from apps.workers.webhooks_breaker import (
     BREAKER_SWEEP_MINUTE,
     notify_endpoint_paused,
@@ -632,6 +636,9 @@ FUNCTIONS: list[Any] = [
         # What a client is asked to do next on the way to its new number (D-1117), from the outbox
         # (`campaigns/new_numbers.tell_client`).
         notify_new_number,
+        # A paying, verified client's certificates sent to the phone company with nobody
+        # pressing (D-1134), from the outbox (`campaigns/papers_by_itself.owe_papers`).
+        send_number_papers,
         # Plivo's word that a client's application changed, queued by voice-runtime's
         # `plivo_papers`. Unregistered, that word would be lost and the quarter-hourly reading
         # alone would find the change.
@@ -740,6 +747,8 @@ FUNCTIONS: list[Any] = [
         # D-699. The client email for an auto-recharge or mandate event, published through
         # the outbox by `billing/auto_recharge`. `check_job_wiring` shape 3.
         send_payment_notice,
+        # Also a daily cron; queued when Razorpay retries with a secret we have replaced.
+        reconcile_razorpay,
         # D-685. THE "YOUR TRIAL HAS STARTED" EMAIL, published by `trial_routes.open_trial`
         # through the outbox in the trial row's transaction. Unregistered, the outbox marks
         # the row published and arq drops it: `check_job_wiring` shape 3.
@@ -1803,6 +1812,15 @@ CRON_JOBS = [
         second={15},
         max_tries=WORKER_MAX_TRIES,
     ),
+    # Hourly: one healer item per call mistake that still reaches callers, closed once enough
+    # calls do not show it (`workers/call_mistake_watch`).
+    _cron(
+        traced_job(watch_call_mistakes),
+        walk=bounded("one admin read of the mistakes board (in-database loops), one write"),
+        minute={CALL_MISTAKE_WATCH_MINUTE},
+        second={15},
+        max_tries=WORKER_MAX_TRIES,
+    ),
     # D-936. Hourly in the IST working day: one bulk `detect_pip_notes` per open account,
     # keyed by account and hour so a retried tick queues nothing twice. In-app notes only.
     _cron(
@@ -2144,6 +2162,13 @@ CRON_JOBS = [
         traced_job(sweep_topup_settlement),
         walk=fleet_wide("one tenant_session per organization, under a time budget"),
         minute=set(SETTLEMENT_MINUTES),
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Webhooks that are set up and stopped being heard or started being refused.
+    _cron(
+        traced_job(watch_webhooks),
+        walk=bounded("one read of the inbox and one small hash per webhook"),
+        minute=set(WATCH_MINUTES),
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-699. Auto-recharge: a wallet below its threshold gets ONE recharge started; a

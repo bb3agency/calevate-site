@@ -18,7 +18,7 @@ fails the build rather than a call. An entry the founder empties is a check swit
 `say` answers a pattern that never matches, `words` an empty tuple, and `extend` the English
 alternatives alone, so a pattern whose English stays in code keeps its English check.
 
-THE FILE IS THE SHIPPED DEFAULT; THE FOUNDER EDITS ON THE CONSOLE (G-C2). Ops > Call words
+THE FILE IS THE SHIPPED DEFAULT; THE FOUNDER EDITS ON THE CONSOLE (G-C2). Ops > How agents speak
 saves an entry as a revision in the database (`apps/api/ops/call_words_store.py`), and each
 API and worker process installs the newest revisions over the file with `install`. A check
 therefore never compiles its pattern at import: it holds a `Live` (or a `LivePattern`), which

@@ -188,6 +188,7 @@ export function StartCampaign({
         <ConfirmDialog
           title={shown.length > 0 ? "This campaign can't start yet" : "Start this campaign?"}
           confirmLabel="Start campaign"
+          tone="primary"
           pendingLabel="Starting"
           cancelLabel={shown.length > 0 ? "Close" : "Not now"}
           status={action.status}

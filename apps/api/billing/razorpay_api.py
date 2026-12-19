@@ -466,7 +466,19 @@ class RazorpayApi(RazorpayOrders):
                 )
         return out
 
-    async def _list(self, path: str, since: int, until: int) -> list[Any]:
+    async def list_disputes(self, *, since: int, until: int) -> list[dict[str, Any]]:
+        """`GET /v1/disputes?from&to&count&skip` (`api/disputes/fetch-all`, read 19 Dec 2026):
+        the same entity a `payment.dispute.*` event carries, so `disputes.extract_dispute`
+        reads it. An empty list "omits" `items`, the one listing that does."""
+        return [
+            item
+            for item in await self._list("/disputes", since, until, items_optional=True)
+            if isinstance(item, dict)
+        ]
+
+    async def _list(
+        self, path: str, since: int, until: int, *, items_optional: bool = False
+    ) -> list[Any]:
         items: list[Any] = []
         skip = 0
         while True:
@@ -476,6 +488,8 @@ class RazorpayApi(RazorpayOrders):
                 params={"from": since, "to": until, "count": LIST_PAGE, "skip": skip},
             )
             page = body.get("items") if isinstance(body, dict) else None
+            if page is None and items_optional and isinstance(body, dict) and "entity" in body:
+                page = []
             if not isinstance(page, list):
                 raise _unreadable()
             items.extend(page)

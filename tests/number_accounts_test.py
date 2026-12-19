@@ -219,14 +219,16 @@ async def test_a_number_on_an_engine_not_in_use_waits_on_the_line_without_being_
     )
 
 
-@pytest.mark.parametrize(("recorded", "stated"), [(None, "INR"), ("USD", "USD")])
+@pytest.mark.parametrize(("recorded", "stated"), [(None, None), ("INR", "INR"), ("USD", "USD")])
 async def test_a_rent_is_named_in_the_currency_of_the_account_that_charges_it(
     account: Account,
     engines: dict[str, NamedEngine],
     monkeypatch: pytest.MonkeyPatch,
     recorded: str | None,
-    stated: str,
+    stated: str | None,
 ) -> None:
+    """Plivo's is in what an operator confirmed, and in nothing while nobody has: 2.50 of a
+    number that is ₹200 a month must not be read as rupees (D-1138)."""
     monkeypatch.setattr(get_settings(), "plivo_price_list_currency", recorded)
     headers = await _headers()
     number = _e164()

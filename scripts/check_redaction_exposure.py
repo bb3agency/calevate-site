@@ -293,7 +293,7 @@ KNOWN_SAFE_FIELDS: dict[str, str] = {
         "imagined caller, never a recorded one (tests/agent_intelligence_test.py)"
     ),
     "EntryValue.text": (
-        "one entry of the PLATFORM's spoken-style table (D-744, Ops > Spoken style): a "
+        "one entry of the PLATFORM's spoken-style table (D-744, Ops > How agents speak): a "
         "register line, filler, number or punctuation rule, or opening, from "
         "`whyb_shared/spoken_style.json` or typed by the founder on the review screen. "
         "Platform-written words about how a language is spoken; no tenant, no caller"
@@ -403,7 +403,7 @@ ACKNOWLEDGED_PASSTHROUGH: dict[str, str] = {
             "CallWordDetailOut.shipped",
             "RevisionOut.value",
         ),
-        "one of the platform's call-word lists (G-C2, Ops > Call words): a table by "
+        "one of the platform's call-word lists (G-C2, Ops > How agents speak): a table by "
         "language of patterns from `whyb_shared/call_words.json` or typed by the "
         "founder, validated to the shipped shape by `call_words.problems` before it is "
         "stored; platform words a check listens for, no tenant's and no caller's",

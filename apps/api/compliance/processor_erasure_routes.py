@@ -87,7 +87,11 @@ _ASKS: Final[dict[str, _Ask]] = {
             "below, with the documents filed in them. Confirm in writing, with the date."
         ),
     ),
-    "speech": _Ask(holder="Sarvam", one_person=_ALL, everything=_ALL),
+    "speech": _Ask(
+        holder="The speech companies: Sarvam, and Cartesia and Gnani where a voice of theirs spoke",
+        one_person=_ALL,
+        everything=_ALL,
+    ),
     "llm": _Ask(
         holder="The language model providers (Google, Azure OpenAI)",
         one_person=_ALL,

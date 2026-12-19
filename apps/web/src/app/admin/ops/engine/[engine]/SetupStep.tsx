@@ -18,6 +18,7 @@ import {
   type CarrierBalance as Balance,
 } from "@/lib/api/engineSetup";
 import type { EngineName, SwitchCheck } from "@/lib/api/engineSwitch";
+import { formatINR } from "@/lib/numberDisplay";
 import { useOpsConfig, type ConfigField } from "@/lib/api/opsConfig";
 import { useSecrets } from "@/lib/api/opsSecrets";
 
@@ -231,13 +232,14 @@ const BALANCE_PILL: Record<Balance["standing"], Pill> = {
   ok: { tone: "ok", label: "Enough" },
   low: { tone: "warn", label: "Low" },
   critical: { tone: "stop", label: "Nearly gone" },
+  unconfirmed: { tone: "warn", label: "Not watched" },
   unread: { tone: "neutral", label: "Not read" },
 };
 
 /**
- * The Plivo balance the workers last read, exactly as the API states it. The API names no currency
- * (its documents say USD); Plivo's console shows this India account in rupees (read 11 Dec 2026).
- * No currency is printed that the API did not send.
+ * The Plivo balance the workers last read, in rupees beside the API's own figure. Plivo's API
+ * names no currency, so until an operator has said what it counts in the server sends the bare
+ * figure and no alarm is raised on it.
  */
 function CarrierBalance({ engine }: { engine: EngineName }) {
   const read = useCarrierBalance(engine);
@@ -265,10 +267,7 @@ function CarrierBalance({ engine }: { engine: EngineName }) {
         </p>
       ) : (
         <p className="text-body text-ink [overflow-wrap:anywhere]">
-          <span className="font-medium tabular-nums">
-            {held.balance}
-            {held.currency ? ` ${held.currency}` : ""}
-          </span>{" "}
+          <span className="font-medium tabular-nums">{held.shown}</span>{" "}
           <span className="text-ink-muted">read {formatIST(held.read_at)} IST</span>
         </p>
       )}
@@ -279,9 +278,9 @@ function CarrierBalance({ engine }: { engine: EngineName }) {
         </p>
       )}
       <p className="max-w-prose text-meta text-ink-muted">
-        Shown as Plivo&apos;s API states it, which names no currency. Plivo&apos;s console shows
-        this account&apos;s balance in rupees (read 11 Dec 2026). Alarms below {held.warning} and{" "}
-        {held.critical}.
+        {held.standing === "unconfirmed"
+          ? "Compare it with the balance in Plivo's console, then set what it is counted in. Until then it raises no alarm."
+          : `Alarms below ${formatINR(String(held.warning))} and ${formatINR(String(held.critical))}.`}
       </p>
     </div>
   );

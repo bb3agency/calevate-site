@@ -70,6 +70,7 @@ def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
         # The reminder registry is read the same way, and the real one names codes this
         # miniature tree never raises.
         monkeypatch.setattr(guard, "REPEATING", {})
+        monkeypatch.setattr(guard, "MAIL_CAPPED", {})
         # Every `page` above has its plain-language summary, so the summary check has its
         # own controls at the bottom of this file.
         monkeypatch.setattr(guard, "SUMMARISED", {"thing_broke": object(), "host_thing": object()})

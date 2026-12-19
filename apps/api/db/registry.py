@@ -894,8 +894,8 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "`ops:manage`; every rating is audited."
     ),
     "platform_mistake_fixes": (
-        "platform-scoped, admin realm only (D-949). An operator's statement that one "
-        "mistake kind of the platform's own speaking rules is fixed: a kind name, a note, an "
+        "platform-scoped, admin realm only (D-949). An operator's note of what was changed "
+        "for one mistake kind of the platform's own speaking rules: a kind name, a note, an "
         "admin id and a time. The kinds are the platform's rules, the same for every client, "
         "so there is no tenant whose row this could be and it carries no tenant_id. Written "
         "only behind `ops:manage` (`agents/call_mistake_routes.py`), every row audited."

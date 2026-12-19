@@ -57,7 +57,7 @@ function Statement({
         <span className="max-w-prose">{data.attestation_text}</span>
       </label>
       <p className={`${FIELD_HINT} tabular-nums`}>
-        Numbers listed: {numbers.map((number) => formatPhone(number)).join(", ")}
+        Numbers listed: {numbers.map((number) => formatPhone(number).replaceAll(" ", "\u00a0")).join(", ")}
       </p>
     </div>
   );
@@ -83,7 +83,7 @@ export function PurchaseCallingNumberTick({
   const data = declaration.data;
   const numbers = confirmationList(data, e164);
   return (
-    <fieldset className="space-y-2 border-t border-line pt-3">
+    <fieldset className="space-y-2">
       <legend className="text-body font-medium text-ink">Will your agents call out from it?</legend>
       <Statement
         data={data}

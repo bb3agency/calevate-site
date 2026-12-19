@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Iterator
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -19,7 +20,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import untenanted_session
 from apps.api.engine.loop_health import LoopHealth, missing_loop_keys
-from apps.api.healer import incidents, ledger
+from apps.api.healer import board, incidents, ledger
 from apps.api.healer.incidents import Incident
 from apps.api.healer.playbooks import OWN_CALL_SERVICE
 from apps.api.main import app
@@ -149,13 +150,23 @@ async def test_keys_not_saved_are_named_waited_for_and_closed_when_saved(
         assert missing_loop_keys(get_settings()) == ["gemini_api_key", "plivo_auth_token"]
         await _tick()
         found = await _open()
-        assert {c: i.last_outcome for c, i in found.items()} == {
-            "carrier_not_configured": "waiting:carrier_keys",
-            "voice_worker_not_configured": "waiting:engine_keys",
+        assert {c: i.waiting_for for c, i in found.items()} == {
+            "carrier_not_configured": "carrier_keys",
+            "voice_worker_not_configured": "engine_keys",
         }
-        assert all(i.state == "escalated" for i in found.values())
+        # It waits, and it is a person's: nobody else can save a key.
+        assert all(i.state == "escalated" and i.escalated_at for i in found.values())
         told = await _steps(found["carrier_not_configured"])
-        assert told == [("escalate", "ok", "not saved: PLIVO_AUTH_TOKEN")]
+        assert sorted(told) == [
+            ("act", "skipped", "waiting for the phone carrier's keys to be saved"),
+            ("escalate", "ok", "not saved: PLIVO_AUTH_TOKEN"),
+        ]
+        shown = await _shown(found["carrier_not_configured"])
+        assert shown == (
+            "needs_person",
+            "The phone company's keys are not saved.",
+            ("open_credential", "plivo_auth_token"),
+        )
         # Looked at again and again, it is one problem and one row.
         await _tick()
         assert (await _open()).keys() == found.keys()
@@ -166,13 +177,34 @@ async def test_keys_not_saved_are_named_waited_for_and_closed_when_saved(
     assert closed[-1][:2] == ("verify", "ok")
 
 
+async def _shown(incident: Incident) -> tuple[str, str, tuple[str, str | None] | None]:
+    """The bucket, the reason and the button the healer's page gives it."""
+    async with untenanted_session() as session:
+        facts = (await board.facts_of(session, [incident]))[incident.id]
+    waits = board.waiting_for(incident, facts)
+    action = board.main_action(incident, facts, waits=waits)
+    return (
+        board.bucket(incident, waits),
+        board.why(incident, facts, waits=waits),
+        (action.kind, action.target) if action else None,
+    )
+
+
+async def test_a_saved_key_closes_its_problem_on_the_healers_tick(loop_service: Service) -> None:
+    with configured(FakeCarrier(), engine="pipecat", plivo_auth_token=None):
+        await _tick()
+        [held] = (await _open()).values()
+    await healer._STEPS[OWN_CALL_SERVICE](held)
+    assert await _open() == {}
+
+
 async def test_the_healers_own_tick_leaves_these_to_their_job(loop_service: Service) -> None:
-    loop_service.balance = "1"
+    await _alarm("carrier_lines_busy")
     await _tick()
+    assert await _open() != {}
     async with untenanted_session() as session:
         due = await incidents.claim_due(session, limit=500)
     assert OWN_CALL_SERVICE not in {i.playbook for i in due}
-    assert OWN_CALL_SERVICE not in healer._STEPS
 
 
 @pytest.mark.parametrize(
@@ -282,25 +314,62 @@ async def test_a_failing_company_is_asked_whether_it_takes_our_key(loop_service:
     with configured(FakeCarrier(), engine="pipecat", cartesia_api_key=None):
         await _tick()
     found = await _open()
-    assert found["voice_provider_failed"].last_outcome == "waiting:engine_keys"
-    assert found["carrier_balance_unread"].last_outcome == "waiting:carrier_keys"
-    assert (await _steps(found["voice_provider_failed"]))[-1][2] == "refused: SARVAM_VOICE_API_KEY"
+    assert found["voice_provider_failed"].waiting_for == "engine_keys"
+    assert found["carrier_balance_unread"].waiting_for == "carrier_keys"
+    assert await _shown(found["voice_provider_failed"]) == (
+        "needs_person",
+        "A key saved for it is refused. Save a working one.",
+        ("open_credential", "sarvam_voice_api_key"),
+    )
     assert "cartesia_api_key" not in loop_service.probed, "a key not saved is not asked about"
     # The key is right again and calls still fail: the company's fault, said once more.
     loop_service.refused = set()
     await _tick()
     found = await _open()
-    assert found["voice_provider_failed"].last_outcome == "escalated"
-    assert len(await _steps(found["voice_provider_failed"])) == 2
-    assert found["carrier_balance_unread"].last_outcome == "escalated"
+    assert found["voice_provider_failed"].waiting_for is None
+    handed = [s for s in await _steps(found["voice_provider_failed"]) if s[0] == "escalate"]
+    assert len(handed) == 2
+    assert await _shown(found["voice_provider_failed"]) == (
+        "needs_person",
+        "The keys are accepted; the company itself or its balance is failing calls.",
+        ("open_engine", "pipecat"),
+    )
+    assert found["carrier_balance_unread"].waiting_for is None
+
+
+async def test_a_gnani_key_that_is_refused_waits_for_a_key_and_a_slow_moment_for_nobody(
+    loop_service: Service,
+) -> None:
+    await _alarm("gnani_voice_stood_in")
+    with configured(FakeCarrier(), engine="pipecat", gnani_api_key="gn-test"):
+        await _tick()
+        assert "gnani_voice_stood_in" not in await _open(), "callers heard every word"
+        loop_service.refused = {"gnani_api_key"}
+        await _tick()
+        found = (await _open())["gnani_voice_stood_in"]
+        assert (found.state, found.waiting_for) == ("escalated", "engine_keys")
+        assert (await _shown(found))[2] == ("open_credential", "gnani_api_key")
+        loop_service.refused = set()
+        await _tick()
+        assert "gnani_voice_stood_in" not in await _open()
 
 
 async def test_a_low_balance_waits_for_money_and_full_lines_for_nobody(
     loop_service: Service,
 ) -> None:
-    cfg = {"plivo_balance_warning": 2000, "plivo_balance_critical": 500}
+    cfg = {
+        "plivo_balance_warning": 2000,
+        "plivo_balance_critical": 500,
+        "plivo_balance_currency": "USD",
+    }
     with configured(FakeCarrier(), engine="pipecat", **cfg):
-        loop_service.balance = "1500"
+        # A figure nobody can turn into rupees yet is neither low nor enough.
+        loop_service.balance = "1"
+        await _tick()
+        assert await _open() == {}
+    cfg["plivo_inr_per_usd"] = Decimal(80)
+    with configured(FakeCarrier(), engine="pipecat", **cfg):
+        loop_service.balance = "18.75"
         await _alarm("carrier_lines_busy")
         await _tick()
         found = await _open()
@@ -308,7 +377,12 @@ async def test_a_low_balance_waits_for_money_and_full_lines_for_nobody(
             "carrier_balance_low": "escalated",
             "carrier_lines_busy": "mitigated",
         }
-        loop_service.balance = "100"
+        assert await _shown(found["carrier_lines_busy"]) == (
+            "working",
+            "Clears by itself; nothing for you to do.",
+            None,
+        )
+        loop_service.balance = "1.25"
         await _quiet("carrier_lines_busy")
         await _tick()
         assert set(await _open()) == {"carrier_balance_critical"}
@@ -364,9 +438,13 @@ async def test_a_service_not_made_yet_is_one_thing_to_do_and_alarms_only_a_live_
         assert await voice_loop_watch.watch_voice_loop({}) == "not_made"
         await _tick()
         found = await _open()
-        assert [(c, i.last_outcome) for c, i in found.items()] == [
-            ("voice_worker_not_configured", "waiting:engine_keys")
+        assert [(c, i.waiting_for) for c, i in found.items()] == [
+            ("voice_worker_not_configured", "engine_keys")
         ]
+        assert (await _shown(found["voice_worker_not_configured"]))[1:] == (
+            "The call service is not made yet.",
+            ("open_engine", "pipecat"),
+        )
         assert raised == []
         carries = True
         assert await voice_loop_watch.watch_voice_loop({}) == "down"

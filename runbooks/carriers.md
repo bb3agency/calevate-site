@@ -28,7 +28,7 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
    address and attach each number to it. If somebody deletes or edits it, it is put right the next time a
    number is attached. The application also carries a **fallback answer address**: when our answer
    address errors or is too slow, Plivo asks it, and the caller is put through to their business's phone
-   where one is set, or hears the "trouble" line (Ops > Call lines, English) and is hung up on. Every use
+   where one is set, or hears the "trouble" line (Ops > How agents speak, English) and is hung up on. Every use
    pages `voice_answer_fallback_used`. An application made before the fallback existed gets it the next
    time a number is rented or attached; to give it at once, attach any number again.
 6. **Plivo signs every request it sends us**, with the Auth Token (plivo.com/docs/voice/concepts/
@@ -171,11 +171,11 @@ per-minute rates panel beside the carrier minute and number rent you recorded, l
 price with the time it was read. It never becomes a cost: minutes and rent are metered only at the
 figures you attest.
 
-Plivo's answer does not say which currency it is in. Read it off Plivo's console (billing) and set
-**Currency of Plivo's price list for our account** in Platform configuration. Until it is set, or while
-it is not rupees, nothing is compared and `plivo_price_not_compared` says so; nothing is converted. Once it
-is rupees, a figure further than **How far Plivo's price may move before an alarm** (10%) from yours
-raises `plivo_price_drift`: read the latest invoice and record a new rate if it changed.
+Plivo's answer does not say which currency it is in. Set **Currency of Plivo's price list for our
+account** as "What Plivo's figures are in" below says. Rupees are compared as they are and dollars at
+Plivo's own rate; while neither can be done, `plivo_price_not_compared` says why. A figure further than
+**How far Plivo's price may move before an alarm** (10%) from yours raises `plivo_price_drift`: read the
+latest invoice and record a new rate if it changed.
 
 ### Landline check
 
@@ -189,6 +189,24 @@ uploaded to a campaign is then checked once and remembered for **Days a checked 
 If Lookup refuses, checking stops by itself and `plivo_lookup_stood_down` says so once. Uploads carry on;
 they are just not checked. To start again, switch the setting off and on.
 
+### What Plivo's figures are in
+
+Plivo's API does not count in what its console shows. On 19 Dec 2026 the API said our balance was 12.5
+while the console said ₹1,000: dollars, at Plivo's own 80 rupees each. Its documents name dollars for the
+balance, an audio stream and a number's rent, and nothing for a call's charge or the price list
+(`docs/evidence/money-units-2026-12-19.md`). So each is confirmed by a person, once, in the own call loop's
+**Phone carrier** step, with what you compared and the day as the reason:
+
+1. **What Plivo's balance is counted in**: US dollars. **Plivo's rupees for one dollar**: the console's
+   balance divided by the API's, 80 on 19 Dec 2026.
+2. **What Plivo's call charges are counted in**: leave it unset until the first real call, then do
+   OPERATIONS E-14. Setting it from the balance alone is a guess.
+3. **Currency of Plivo's price list for our account** (Platform configuration): compare the figures on our
+   per-minute rates panel with the console's rupee prices. About 0.0047 beside ₹0.376 is dollars.
+
+Nothing here changes what a call costs us in our books or what a client pays: those come only from the
+prices you attest.
+
 ### Plivo balance
 
 An Indian Plivo account is never topped up automatically, and Plivo sends no balance notice we can
@@ -197,13 +215,11 @@ every call stops at once with hangup cause 1010. So the workers read it every fi
 (`workers/carrier_balance`) and the own call loop's set-up page shows the last reading in the Phone carrier
 step.
 
-- **Set the two figures** in that step: **Tell us when the Plivo balance is low** (`carrier_balance_low`,
-  default 2000) and **Page us when the Plivo balance is nearly gone** (`carrier_balance_critical`, default
-  500). 0 turns either off.
-- **Check the units once.** Plivo's API documents its balance (`cash_credits`) as dollars and states no
-  currency in the answer; Plivo's console shows our India-region account's balance in rupees (founder's
-  console, read 11 Dec 2026). After the first reading, compare the figure on the set-up page with the
-  console's, and if they differ by the dollar's rate, set the two figures in dollars.
+- **Say what it is counted in first** (above). Until then the page shows the bare figure as "Not watched"
+  and `carrier_unit_not_confirmed` is raised instead of a balance alarm.
+- **Set the two figures**, in rupees, in that step: **Tell us when the Plivo balance is low**
+  (`carrier_balance_low`, default 2000) and **Page us when the Plivo balance is nearly gone**
+  (`carrier_balance_critical`, default 500). 0 turns either off.
 - `carrier_balance_unread`: two readings in a row failed. Press **Check now**; a refused key is fixed in
   step 3.
 - **Founder: set Plivo's own balance email alerts as a second line** beside ours. The console offers up
@@ -221,10 +237,11 @@ the phone line alone) makes of the same calls at our 30-second step.
 
 - `carrier_charges_unchecked`: no line minute is attested. Attest it on the own call loop's price step.
 - `carrier_charge_variance`: the two differ by more than **How far Plivo's charges may differ from our line
-  price** (default 10%). Plivo names no currency for a call's charge and documents a stream's as dollars,
-  so first check whether its figure is ours in dollars. Otherwise read the calls on Plivo's invoice: India billing is documented both as 30-second and
-  as 60-second steps, and a 60-second step shows as Plivo charging more for short calls. Correct the
+  price** (default 10%). Read the calls on Plivo's invoice: India billing is documented both as 30-second
+  and as 60-second steps, and a 60-second step shows as Plivo charging more for short calls. Correct the
   attested price, never the comparison.
+- `carrier_unit_not_confirmed`: the charges were not compared, because their unit is not confirmed or they
+  look like the other currency. Compare one call with Plivo's console ("What Plivo's figures are in").
 - The day's figures live in Redis for eight days; a day lost with Redis is not checked.
 
 9. **The daily account check** (`workers/plivo_hygiene.sweep_plivo_account`, 07:38 IST). For every
@@ -320,7 +337,27 @@ hours and each record placed by its own stated time).
 
 An Indian number is rented for the business that uses it, after the phone company has accepted that
 business's documents. **New numbers** (`/admin/new-numbers`) lists every client, whose turn it is and the
-one thing to press. Nothing is sent to a client or a phone company without a press.
+one thing to press.
+
+**On our own loop with Plivo nobody has to press anything (D-1134).** A client pays, is verified, and the rest
+goes by itself:
+
+- Its sub-account is made at the first payment, and its certificate is sent for that sub-account as soon as it
+  has paid **and** is verified **and** holds a certificate, whichever comes last. A free trial files nothing. A
+  client that was ready before this, or whose job was lost, is picked up by the quarter-hourly check.
+- Plivo says when it has decided, usually within minutes. Approved: the client gets one email and a bell note
+  and chooses and buys its own number on its Phone numbers page, at our price, into its own sub-account and
+  under its own papers. The list then says **Client's turn**. You can still get it one yourself.
+- Turned down: you get `number_application_turned_down`, and the client is asked for a fresh certificate. That
+  certificate is sent by itself. The same papers are never sent again by themselves, and neither are suspended
+  or lapsed ones.
+- The drawer says who sent each one: *Sent by itself*, *Sent by one of us*, *Filed by hand*.
+- To stop it, switch off **Send clients' certificates by itself** (Platform configuration, Voice engine). It
+  acts at once; every client then waits for your press.
+- The client can buy only while our written permission to supply numbers and a client monthly price are both
+  recorded. Without either, an approved client stays **Our turn**.
+
+Everywhere else, and whenever you want to step in, by hand:
 
 1. **Write to the client.** It gets one email and a bell note about its own next step: verify the business,
    send a certificate, confirm the number, or send its callers to it. *Write to all* takes only the clients
@@ -344,7 +381,7 @@ which asks for its own confirmation and is marked in the audit log. A client can
 
 | | Plivo | Bolna's own numbers | Exotel |
 |---|---|---|---|
-| Documents | One of GST, incorporation or Udyam by its guide; its request page lists a registration certificate **and** GST. We send what we hold of the list and it decides | Certificate of incorporation **and** GST certificate, as PDFs, GST number, owner's first and last name. No sole proprietor without a company | Its check is of **our account's** company. Numbers stay Exotel's and cannot be put in a client's name |
+| Documents | Any one of GST, incorporation or Udyam by its guide for our kind of account (`plivo.com/docs/numbers/india-kyc-platform-partners`, read 19 Dec 2026); its request page lists a registration certificate **and** GST. We send what we hold of the list, each file once, and it decides | Certificate of incorporation **and** GST certificate, as PDFs, GST number, owner's first and last name. No sole proprietor without a company | Its check is of **our account's** company. Numbers stay Exotel's and cannot be put in a client's name |
 | From our console | Yes | Yes | No: file there, then record the result |
 | How long, by their pages | Usually 5 minutes for 080 and 022 numbers | 12 to 24 hours | 1 to 3 working days |
 | Numbers for service calls | 080, 022 and other landlines. Not 140 (promotions) or 160 (banks) | The same, through Plivo | Landline or mobile. Toll-free cannot call out |
@@ -355,7 +392,7 @@ Because Exotel rents nothing in the client's own name, use it only when Plivo ca
 **Turned down.** The drawer has the phone company's reason. Usual ones: the name differs from the
 certificate, a blurred or cropped file, a lapsed registration. *Ask the client for a certificate* opens an
 upload on its Phone numbers page, for that one paper, without opening its verification again. Then send
-again: a rejected application is corrected, a lapsed one replaced. A **suspended** one is lifted at Plivo
+again (on Plivo its certificate goes by itself): a rejected application is corrected, a lapsed one replaced. A **suspended** one is lifted at Plivo
 (complaints about calls), never by filing again, and holds the client's calls out until you press
 **Check** after Plivo lifts it (Plivo, step 10).
 

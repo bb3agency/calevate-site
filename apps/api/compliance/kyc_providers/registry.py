@@ -29,11 +29,16 @@ from apps.api.compliance.kyc_providers.base import (
     IdentityVerificationProvider,
     ProviderContractUnverifiedError,
 )
+from apps.api.compliance.kyc_providers.cashfree import SIGNATURE_HEADER as CASHFREE_SIGNATURE
 from apps.api.compliance.kyc_providers.cashfree import CashfreeDigiLocker
+from apps.api.compliance.kyc_providers.fake import SIGNATURE_HEADER as FAKE_SIGNATURE
 from apps.api.compliance.kyc_providers.fake import FakeIdentityProvider
 from apps.api.compliance.kyc_providers.setu import SetuDigiLocker
 from apps.api.core.settings import get_settings
 
+#: The header each adapter's vendor signs with. A request to the receiver carrying none of them
+#: came from nobody we could be set up with, whatever this deployment's configuration.
+SIGNATURE_HEADERS: Final = (CASHFREE_SIGNATURE, FAKE_SIGNATURE)
 #: The machine reasons a client's screen switches on. Client-facing sentences live in
 #: `kyc_verification.py`, so one condition is never explained three ways.
 NO_PROVIDER_CONFIGURED: Final = "no_provider_configured"
@@ -110,6 +115,7 @@ __all__ = [
     "NO_WEBHOOK_SECRET",
     "PROVIDER_CONTRACT_UNVERIFIED",
     "PROVIDER_NOT_LICENSED",
+    "SIGNATURE_HEADERS",
     "ProviderCapability",
     "available_provider",
 ]

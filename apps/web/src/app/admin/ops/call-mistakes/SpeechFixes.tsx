@@ -3,11 +3,11 @@
 import { AgentMark } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { StatusPill } from "@/components/console/statusPill";
-import { ProblemNotice, Skeleton, formatCount, formatIST, type NoticeTone } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatISTDate, type NoticeTone } from "@/components/ui";
 import {
   FLEET_FIXES_LIMIT,
-  SPEECH_HEAL_ENDED_WORDS,
-  SPEECH_HEAL_STATE_WORDS,
+  speechHealState,
+  speechHealStory,
   useFleetSpeechHeals,
   type FleetSpeechHeal,
 } from "@/lib/api/callMistakes";
@@ -22,9 +22,10 @@ const TONES: Record<FleetSpeechHeal["state"], NoticeTone> = {
 
 /**
  * Every agent's speech-habit fixes (D-1089): the healer's `speech_habit_fix` playbook writes a
- * habit the agent's own calls show into its call rules, watches the next calls and takes the
- * block out when it does not hold. Kinds and counts only; the block's words are the agent's
- * and stay on its account. Being watched first, then newest.
+ * rule against a habit the agent's own calls show into its call rules, watches the next calls
+ * and takes the rule out when it does not hold. Each row says what was tried and what happened.
+ * Kinds and counts only; the rule's words are the agent's and stay on its account. Being
+ * watched first, then newest.
  */
 export function SpeechFixes() {
   const heals = useFleetSpeechHeals();
@@ -36,7 +37,7 @@ export function SpeechFixes() {
       cell: (row) => (
         <span className="flex min-w-0 items-start gap-2">
           <AgentMark id={row.agent_id} name={row.agent_name || "An agent"} className="mt-0.5" />
-          <span className="min-w-0 break-words">
+          <span className="min-w-0 break-words sm:min-w-24">
             <span className="font-semibold text-ink">{row.agent_name || "An agent"}</span>
             <span className="block text-meta text-ink-muted">{row.client_slug}</span>
           </span>
@@ -45,55 +46,45 @@ export function SpeechFixes() {
     },
     {
       id: "kinds",
-      header: "Habits",
+      header: "Rule added against",
       card: "block",
-      cell: (row) => <span className="[overflow-wrap:anywhere]">{row.labels.join(", ")}</span>,
+      width: "grow",
+      cell: (row) => (
+        <ul className="space-y-0.5 [overflow-wrap:anywhere]">
+          {row.labels.map((label) => (
+            <li key={label}>{label}</li>
+          ))}
+        </ul>
+      ),
     },
     {
       id: "state",
-      header: "State",
+      header: "What happened",
+      card: "block",
       cell: (row) => (
         <span>
-          <StatusPill tone={TONES[row.state]}>{SPEECH_HEAL_STATE_WORDS[row.state]}</StatusPill>
-          {row.ended_because ? (
-            <span className="block text-meta text-ink-muted">
-              {SPEECH_HEAL_ENDED_WORDS[row.ended_because]}
-            </span>
-          ) : null}
+          <StatusPill tone={TONES[row.state]}>{speechHealState(row)}</StatusPill>
+          <span className="block text-meta text-ink-muted sm:w-64">{speechHealStory(row)}</span>
         </span>
       ),
     },
     {
-      id: "calls",
-      header: "Calls watched",
-      align: "right",
-      cell: (row) => (row.state === "watching" ? "—" : formatCount(row.calls_watched)),
-    },
-    {
-      id: "chars",
-      header: "Characters",
-      align: "right",
-      cell: (row) => formatCount(row.block_chars),
-    },
-    {
       id: "applied",
-      header: "In since (IST)",
-      cell: (row) => formatIST(row.applied_at),
+      header: "Added (IST)",
+      width: "fit",
+      cell: (row) => formatISTDate(row.applied_at),
       sort: { value: (row) => row.applied_at, kind: "time", first: "desc" },
     },
   ];
-  const takenOut = heals.data?.items.filter((row) => row.state === "rolled_back").length ?? 0;
   return (
     <FixLogFold
       title="Speech-habit fixes"
       error={heals.error}
       data={heals.data}
-      owed={takenOut > 0 ? <StatusPill tone="warn">{formatCount(takenOut)} taken out</StatusPill> : null}
       info={
         <p>
-          Habits no script line causes, such as the same opening words or a line said twice,
-          written into the agent&apos;s own call rules from its calls. A block taken out goes
-          to us: change the platform rule and mark the kind fixed above.
+          A habit no script line causes, such as the same opening words, gets a rule in the
+          agent&apos;s own call rules. A rule that does not help is taken out, and the habit is ours to fix.
         </p>
       }
     >

@@ -181,6 +181,7 @@ class ReconcileOut(_Strict):
     refunds_seen: int
     credited_late: list[str]
     refunds_recorded_late: list[str]
+    disputes_recorded_late: list[str]
     unexplained: list[str]
     settlements: int
     settled_inr: Decimal
@@ -226,6 +227,7 @@ async def run_reconciliation(
         refunds_seen=report.refunds_seen,
         credited_late=report.credited_late,
         refunds_recorded_late=report.refunds_recorded_late,
+        disputes_recorded_late=report.disputes_recorded_late,
         unexplained=report.unexplained,
         settlements=report.settlements,
         settled_inr=to_paise(report.settled_inr),

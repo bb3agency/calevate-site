@@ -119,6 +119,8 @@ VENDOR_OF: dict[str, str | None] = {
     "supermemory": "Supermemory",
     # Our Cartesia key, the Studio voice (D-688).
     "cartesia": "Cartesia",
+    # Our Gnani key, some Clear voices on our own call loop (D-1141).
+    "gnani": "Gnani",
     # R2 is Cloudflare's object storage; the endpoint is how we address it.
     "object_store": "Cloudflare",
     # NO IDENTITY, DELIBERATELY. An OTLP collector address is whatever an operator points

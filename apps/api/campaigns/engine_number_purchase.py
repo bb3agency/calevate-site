@@ -1,18 +1,18 @@
-"""A client buying and releasing its own number on Bolna, under its own compliance application
-(D-1097, `bolna_own_numbers`).
+"""A client buying and releasing its own number on the engine in use, under its own application
+(D-1097 on Bolna, D-1134 on our own loop; `own_numbers` is the vendor half).
 
 Who may buy is decided once, by `purchase_readiness`, for the client app and the admin console
 alike:
 
 1. the account is open and past its free trial (D-697);
 2. its KYC record is verified (D-692);
-3. its compliance application is accepted (`bolna_own_numbers.client_application`);
+3. its application is accepted where its number is rented (`own_numbers.client_application`);
 4. numbers are on sale here, and a client monthly price is attested (OPERATIONS §2 gate 26) —
    the client pays THAT, never the vendor's price, which is our cost (hard rule 7).
 
 THE MONEY ORDER. Every refusal that costs nothing, then the wallet check, then the vendor's
 purchase, then, in one transaction, the number recorded and the client's first month collected
-(`bolna_own_numbers.buy_for_client`). A vendor refusal therefore charges the client nothing,
+(`own_numbers.buy_for_client`). A vendor refusal therefore charges the client nothing,
 and a client is charged only for a number we hold.
 
 ONE NUMBER PER CLICK. The request is keyed by the caller's idempotency key and committed as
@@ -31,11 +31,13 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import EngineName
 
 from apps.api.billing.display import display_inr
 from apps.api.billing.number_rental import RentalOutcome
 from apps.api.billing.service import to_paise
-from apps.api.campaigns import bolna_own_numbers
+from apps.api.campaigns import own_numbers
+from apps.api.campaigns.number_accounts import clients_buy_on
 from apps.api.campaigns.number_catalog import NumberDirection, assert_can_afford
 from apps.api.campaigns.number_pricing import attested_price_inr, require_attested_price_inr
 from apps.api.compliance.kyc import KycRecord, read_kyc
@@ -66,9 +68,9 @@ _BLOCKER_STEP: Final[dict[str, PurchaseStep]] = {
 
 
 def clients_buy_numbers() -> bool:
-    """Does a client buy its own number on its own screen on this deployment? Once Bolna sells
-    numbers here and we may buy them."""
-    return bolna_own_numbers.clients_buy_on_bolna()
+    """Does a client buy its own number on its own screen on this deployment? Where the engine
+    in use sells numbers here and we may buy them."""
+    return clients_buy_on() is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,28 +88,29 @@ class PurchaseReadiness:
     blockers: list[str] = field(default_factory=list)
     #: When the application being checked was sent.
     business_submitted_at: datetime | None = None
+    #: How long the check usually takes; None where numbers are not on sale.
+    review_takes: own_numbers.ReviewTakes | None = None
 
 
-async def refresh_bolna_application(tenant_id: UUID) -> bool:
-    """Read the client's application again from Bolna, outside the caller's session; what it
-    returns is `purchase_readiness`'s `application_read`."""
-    return await bolna_own_numbers.refresh_application(tenant_id)
+async def refresh_own_application(tenant_id: UUID) -> bool:
+    """Read the client's application again where it was filed, outside the caller's session; what
+    it returns is `purchase_readiness`'s `application_read`."""
+    return await own_numbers.refresh_application(tenant_id)
 
 
 async def purchase_readiness(
     session: AsyncSession, *, tenant_id: UUID, application_read: bool = True
 ) -> PurchaseReadiness:
     """Every gate a number purchase passes, read in the caller's tenant session. The
-    application is read as recorded: a screen runs `refresh_bolna_application` first and passes
-    its answer as `application_read`. Our team sends the business details from New numbers
-    (`new_number_papers`); Bolna is asked only once the business is verified and numbers are on
-    sale here."""
+    application is read as recorded: a screen runs `refresh_own_application` first and passes
+    its answer as `application_read`. The business details are sent for the client
+    (`papers_by_itself`, or our team from New numbers)."""
     kyc = await read_kyc(session, tenant_id=tenant_id)
     price = await attested_price_inr(session)
-    offered = bolna_own_numbers.clients_buy_on_bolna()
+    on = clients_buy_on()
     application = (
-        await bolna_own_numbers.client_application(session, tenant_id, kyc, read=application_read)
-        if kyc.is_verified and offered
+        await own_numbers.client_application(session, tenant_id, kyc, on=on, read=application_read)
+        if kyc.is_verified and on is not None
         else None
     )
     blockers: list[str] = []
@@ -119,7 +122,7 @@ async def purchase_readiness(
         blockers.append("number_application_unread")
     elif application is not None and application.status != "accepted":
         blockers.append("business_details_not_approved")
-    if not offered:
+    if on is None:
         blockers.append("number_purchase_not_offered")
     if price is None:
         blockers.append("number_price_not_attested")
@@ -134,6 +137,7 @@ async def purchase_readiness(
         business_review_note=application.review_note if application is not None else None,
         business_submitted_at=application.submitted_at if application is not None else None,
         client_inr_per_month=price.inr_per_month if price is not None else None,
+        review_takes=own_numbers.review_takes(on) if on is not None else None,
         blockers=blockers,
     )
 
@@ -235,7 +239,8 @@ async def purchase_engine_number(
     purchase is refused before anything is rented unless it is still the attested price:
     a rate an operator changed after the screen loaded is never charged unseen."""
     wanted = digits(number)
-    application_read = await refresh_bolna_application(tenant_id)
+    on = clients_buy_on()
+    application_read = await refresh_own_application(tenant_id)
     async with tenant_session(tenant_id) as session:
         await assert_account_open(session, tenant_id=tenant_id)
         kyc = await read_kyc(session, tenant_id=tenant_id)
@@ -265,7 +270,7 @@ async def purchase_engine_number(
                     "This purchase was already refused. Nothing was charged.",
                     remediation="Search again and pick another number.",
                 )
-            if str(row[4]) != wanted or row[5] != bolna_own_numbers.BOLNA:
+            if on is None or str(row[4]) != wanted or row[5] != on:
                 raise ProblemError.conflict(
                     "idempotency_key_reused",
                     "This purchase was already started for a different number.",
@@ -277,8 +282,8 @@ async def purchase_engine_number(
             readiness = await purchase_readiness(
                 session, tenant_id=tenant_id, application_read=application_read
             )
-            if readiness.blocker is not None:
-                raise _refuse(readiness.blocker)
+            if readiness.blocker is not None or on is None:
+                raise _refuse(readiness.blocker or "number_purchase_not_offered")
             await _assert_agent_can_take_it(session, agent_id=agent_id)
             price = await require_attested_price_inr(session)
             if quoted_inr_per_month is not None and to_paise(quoted_inr_per_month) != to_paise(
@@ -303,7 +308,7 @@ async def purchase_engine_number(
                     "tid": tenant_id,
                     "key": idempotency_key,
                     "num": wanted,
-                    "engine": bolna_own_numbers.BOLNA,
+                    "engine": on,
                     "aid": agent_id,
                     "dir": direction,
                     "by": requested_by,
@@ -323,7 +328,8 @@ async def purchase_engine_number(
             quoted_inr_per_month=quoted_inr_per_month,
         )
 
-    return await _purchase_on_bolna(
+    return await _purchase_there(
+        on=on,
         tenant_id=tenant_id,
         purchase_id=purchase_id,
         number=wanted,
@@ -334,8 +340,9 @@ async def purchase_engine_number(
     )
 
 
-async def _purchase_on_bolna(
+async def _purchase_there(
     *,
+    on: EngineName,
     tenant_id: UUID,
     purchase_id: UUID,
     number: str,
@@ -344,10 +351,11 @@ async def _purchase_on_bolna(
     resumed: bool,
     kyc: KycRecord,
 ) -> PurchasedEngineNumber:
-    """The vendor half on Bolna (`bolna_own_numbers.buy_for_client`): settled as refused when
+    """The vendor half (`own_numbers.buy_for_client`): settled as refused when
     nothing was bought, left `renting` for the next press when that is unclear."""
     try:
-        bought = await bolna_own_numbers.buy_for_client(
+        bought = await own_numbers.buy_for_client(
+            on=on,
             tenant_id=tenant_id,
             purchase_id=purchase_id,
             number=number,
@@ -356,7 +364,7 @@ async def _purchase_on_bolna(
             resumed=resumed,
             kyc=kyc,
         )
-    except bolna_own_numbers.NotBoughtError as refused:
+    except own_numbers.NotBoughtError as refused:
         if (done := await _recorded_meanwhile(tenant_id, purchase_id)) is not None:
             return done
         await _settle(tenant_id, purchase_id, status="refused", code=refused.problem.code)
@@ -375,7 +383,7 @@ async def _purchase_on_bolna(
         raise _unconfirmed() from exc
     log.info(
         "engine_number_purchased",
-        extra={"tenant_id": str(tenant_id), "number_id": str(bought.number_id), "engine": "bolna"},
+        extra={"tenant_id": str(tenant_id), "number_id": str(bought.number_id), "engine": on},
     )
     return PurchasedEngineNumber(
         number_id=bought.number_id,
@@ -439,12 +447,12 @@ def _unconfirmed() -> ProblemError:
 async def release_engine_number(
     session: AsyncSession, *, tenant_id: UUID, number_id: UUID, knowingly: bool = False
 ) -> bool:
-    """Give a number the client bought itself back to Bolna for good, and stop our rental.
+    """Give a number the client bought itself back for good, and stop our rental.
     True when it was released now, False when it already was. In the caller's tenant session.
 
     A number an operator gave the client from our account stays an operator's to take back
     (`admin/number_routes.release_number`), so it is not found here."""
-    released = await bolna_own_numbers.release_for_client(
+    released = await own_numbers.release_for_client(
         session, number_id=number_id, knowingly=knowingly
     )
     if released:
@@ -462,6 +470,6 @@ __all__ = [
     "clients_buy_numbers",
     "purchase_engine_number",
     "purchase_readiness",
-    "refresh_bolna_application",
+    "refresh_own_application",
     "release_engine_number",
 ]

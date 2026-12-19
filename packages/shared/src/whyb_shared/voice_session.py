@@ -32,7 +32,9 @@ MEASURE_PATH: Final = f"{SESSIONS_PATH}/measure"
 _STRICT = ConfigDict(extra="forbid")
 
 CarrierName = Literal["plivo", "exotel"]
-SpeechProvider = Literal["sarvam", "cartesia"]
+SpeechProvider = Literal["sarvam", "cartesia", "gnani"]
+#: What a loop that does not say can speak with (`OpenSession.voices`).
+VOICES_BEFORE_GNANI: Final[tuple[str, ...]] = ("sarvam", "cartesia")
 
 _Ref = Annotated[str, Field(min_length=1, max_length=200)]
 _Phone = Annotated[str, Field(max_length=32)]
@@ -75,6 +77,9 @@ class OpenSession(BaseModel):
     #: a loop older than the question.
     place: LoopPlace | None = None
     build: str = Field(default="", max_length=64)
+    #: The providers this loop has voices for. The loop and the API are deployed apart, and a
+    #: session with a voice the loop never heard of would fail to open, so it is given another.
+    voices: list[str] = Field(default_factory=lambda: list(VOICES_BEFORE_GNANI), max_length=20)
 
 
 class HearingConfig(BaseModel):
@@ -93,8 +98,8 @@ class HearingConfig(BaseModel):
     min_speech_ms: int | None = Field(default=None, ge=50, le=1000)
 
 
-#: More than Ops > Call words lets anybody save for one of these, over every list they are made of
-#: (`apps/api/ops/call_words_routes.MAX_LIST_ITEMS`): one word too many would end every call.
+#: More than Ops > How agents speak lets anybody save for one of these, over every list they are
+#: made of (`apps/api/ops/call_words_routes.MAX_LIST_ITEMS`): one word too many ends every call.
 _WORDS_MAX: Final = 2500
 
 
@@ -138,6 +143,15 @@ class ThinkingConfig(BaseModel):
     max_tokens: int = Field(ge=50, le=4000)
 
 
+class StandInVoice(BaseModel):
+    """The Sarvam voice that speaks when the agent's own cannot."""
+
+    model_config = _STRICT
+
+    model: str
+    voice: str
+
+
 class SpeakingConfig(BaseModel):
     model_config = _STRICT
 
@@ -153,6 +167,8 @@ class SpeakingConfig(BaseModel):
     other_languages: list[str] = Field(default_factory=list, max_length=20)
     #: Whose way of reading digits, dates and amounts, when it is not the language's own (Cartesia).
     read_numbers_as: str | None = None
+    #: None leaves the loop its own (`voice_lines.stand_in_voice`).
+    stand_in: StandInVoice | None = None
 
 
 class SessionKeys(BaseModel):
@@ -163,6 +179,7 @@ class SessionKeys(BaseModel):
     sarvam: SecretStr
     google: SecretStr
     cartesia: SecretStr | None = None
+    gnani: SecretStr | None = None
 
 
 #: What the loop itself lets an agent do on the line. The last is the name Bolna's adapter gives
@@ -271,9 +288,11 @@ class LoopTuning(BaseModel):
     idle_seconds: int = Field(default=300, ge=0, le=7200)
     #: A call whose frames stop moving for this long is reported stalled; 0 never.
     heartbeat_seconds: int = Field(default=10, ge=0, le=600)
-    #: A Studio voice that fails is replaced by a stand-in Sarvam voice for the rest of the call,
-    #: rather than the call ending.
+    #: A voice of another company's that fails is replaced by a stand-in Sarvam voice for the rest
+    #: of the call, rather than the call ending.
     voice_failover: bool = True
+    #: A Gnani voice that has made no sound by then is taken over by the stand-in.
+    first_sound_ms: int = Field(default=1200, ge=300, le=5000)
 
 
 class ReportedTurn(BaseModel):
@@ -355,12 +374,12 @@ class VoiceSession(BaseModel):
     loop: LoopTuning = Field(default_factory=LoopTuning)
     #: Which call mistakes are stopped before the caller hears them, and the script's small steps.
     speech: SpeechRules = Field(default_factory=SpeechRules)
-    #: The entries of `call_words.json` edited on Ops > Call words, as they stand now: the loop's
-    #: image holds only the shipped file. Empty when none is edited; None from an API that does not
-    #: send them, and the loop then keeps what it has.
+    #: The entries of `call_words.json` edited on Ops > How agents speak, as they stand now: the
+    #: loop's image holds only the shipped file. Empty when none is edited; None from an API that
+    #: does not send them, and the loop then keeps what it has.
     edited_words: dict[str, Any] | None = None
-    #: The textbook words swapped for everyday ones, by language, as they stand on Ops > Spoken
-    #: style. A language not named here keeps the image's own list.
+    #: The textbook words swapped for everyday ones, by language, as they stand on Ops > How
+    #: agents speak. A language not named here keeps the image's own list.
     word_swaps: dict[str, list[tuple[str, str]]] = Field(default_factory=dict, max_length=20)
 
 
@@ -500,6 +519,10 @@ class CallReport(BaseModel):
     answered_by: Literal["person", "machine", ""] = ""
     #: Keys the caller pressed during the call, counted and never listed.
     keypad_entries: int = Field(default=0, ge=0)
+    #: Why the agent's own voice gave way to the stand-in during the call, in the loop's word for
+    #: it (`key`, `busy`, `refused`, `slow`, `error`, `lost`); empty when it did not. A string, so
+    #: a word a newer loop adds never costs the report.
+    stand_in_why: str = Field(default="", max_length=40, pattern=r"^[a-z_]*$")
     #: The mistakes stopped before the caller heard them, by kind and how.
     speech_stops: list[SpeechStop] = Field(default_factory=list, max_length=200)
     #: How often the model was asked a second time because nothing sayable was left, and how often
@@ -546,6 +569,7 @@ __all__ = [
     "SessionTool",
     "SpeakingConfig",
     "SpeechProvider",
+    "StandInVoice",
     "ThinkingConfig",
     "ToolRun",
     "TurnTaking",

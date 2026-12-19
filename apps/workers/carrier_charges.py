@@ -15,14 +15,19 @@ Where the charge comes from:
 * the call record (`GET /Call/{uuid}/`, `total_amount`) plus the `billed_amount` of each of the
   call's audio streams, which Plivo bills apart from the call (`GET /Call/{uuid}/Stream/`), read
   by `read_carrier_charge` a few minutes after every answered call, never on voice-runtime's
-  request path. That sum is Plivo's whole charge and replaces the notice's.
+  request path. The two together are Plivo's whole charge and replace the notice's.
 
 THE CHECK. Yesterday's (IST) calls whose charge is known are priced at our attested line minute
-(`carrier` rate key: the phone line alone) on our 30-second pulse, and the two totals compared.
-A call with no attested line price at its instant is left out and counted. A gap above
-`carrier_charge_tolerance_pct` alarms. Plivo names no currency for a call's charge and says USD
-for a stream's; the figures are compared as stated, and the alarm says so: a figure that is ours
-in dollars answers that open question rather than showing a billing fault.
+(`carrier` rate key: the phone line alone) on our 30-second pulse, and the two totals compared in
+rupees. A call with no attested line price at its instant is left out and counted. A gap above
+`carrier_charge_tolerance_pct` alarms.
+
+THE UNIT COMES FIRST. Plivo names no currency for a call's charge and documents a stream's in
+dollars (`engine/plivo_units`), so nothing is judged until an operator has confirmed the first.
+While they have not, and whenever the figure sits where the other currency would put it, the
+check raises `carrier_unit_not_confirmed` and asks, rather than reporting a billing fault that is
+only a unit. The ledger keeps figures as stated and names them when they are compared, so
+confirming or correcting the unit applies to every day still held.
 """
 
 from __future__ import annotations
@@ -49,15 +54,23 @@ from apps.api.billing.engine_minutes import (
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns.carrier_accounts import subaccount_of
-from apps.api.core.alerting import alert
+from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.core.vendor_money import VendorAmount
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import voice_records as records
 from apps.api.engine.carriers import CarrierCharge, CarrierEvent, read_plivo_charge
+from apps.api.engine.plivo_units import (
+    CURRENCY_WORDS,
+    DOCUMENTED,
+    confirmed_currency,
+    likely_currency,
+    plivo_inr_per_usd,
+)
 from apps.api.engine.voice_records import CallRow, ChargedFacts
 
 log = get_logger(__name__)
@@ -87,9 +100,8 @@ async def _ledger(call_id: UUID, charge: CarrierCharge, *, seconds: int, at: dat
     key = ledger_key(_day_of(at))
     entry = json.dumps(
         {
-            "amount": str(charge.total),
-            "call": str(charge.amount),
-            "streams": None if charge.streams is None else str(charge.streams),
+            "call": str(charge.amount.figure),
+            "streams": None if charge.streams is None else str(charge.streams.figure),
             "seconds": seconds,
             "at": at.isoformat(),
             "source": charge.source,
@@ -126,11 +138,12 @@ async def note_charge(
         facts = row.facts()
         if _replaces(charge.source, facts.charged.source if facts.charged else None):
             stated = ChargedFacts(
-                amount=str(charge.amount),
-                rate=None if charge.rate is None else str(charge.rate),
+                amount=str(charge.amount.figure),
+                currency=charge.amount.currency,
+                rate=None if charge.rate is None else str(charge.rate.figure),
                 billed_s=charge.billed_s,
                 source=charge.source,
-                streams=None if charge.streams is None else str(charge.streams),
+                streams=None if charge.streams is None else str(charge.streams.figure),
             )
             await records.save_facts(session, facts.model_copy(update={"charged": stated}), row.id)
     await _ledger(row.id, charge, seconds=seconds, at=at)
@@ -203,7 +216,8 @@ async def read_carrier_charge(ctx: dict[str, Any], payload: dict[str, Any]) -> s
 
 @dataclass(frozen=True, slots=True)
 class _Entry:
-    amount: Decimal
+    call: Decimal
+    streams: Decimal
     seconds: int
     at: datetime
 
@@ -212,8 +226,8 @@ def _entry(raw: str) -> _Entry | None:
     try:
         held = json.loads(raw)
         at = datetime.fromisoformat(str(held["at"]))
-        amount = Decimal(str(held["amount"]))
-        return _Entry(amount, max(0, int(held["seconds"])), at) if at.tzinfo else None
+        call, streams = Decimal(str(held["call"])), Decimal(str(held.get("streams") or 0))
+        return _Entry(call, streams, max(0, int(held["seconds"])), at) if at.tzinfo else None
     except (ValueError, KeyError, TypeError, InvalidOperation):
         return None
 
@@ -224,10 +238,19 @@ async def _line_price(session: AsyncSession, at: datetime) -> EngineMinutePrice 
 
 @dataclass(frozen=True, slots=True)
 class DayCompared:
-    plivo: Decimal
+    #: The calls' charges and their streams', each summed as Plivo stated it.
+    calls: VendorAmount
+    streams: VendorAmount
+    #: The same calls at our attested line price, in rupees.
     ours: Decimal
     compared: int
     unpriced: int
+
+    def plivo_inr(self) -> Decimal | None:
+        """Plivo's whole charge in rupees; None while a unit or Plivo's rate is not confirmed."""
+        rate = plivo_inr_per_usd()
+        calls, streams = self.calls.in_rupees(rate), self.streams.in_rupees(rate)
+        return None if calls is None or streams is None else calls + streams
 
 
 async def compare_day(day: date) -> DayCompared | None:
@@ -240,7 +263,7 @@ async def compare_day(day: date) -> DayCompared | None:
     entries = [found for value in raw.values() if (found := _entry(value)) is not None]
     if not entries:
         return None
-    plivo = ours = Decimal(0)
+    calls = streams = ours = Decimal(0)
     compared = unpriced = 0
     async with untenanted_session() as session:
         latest = await _line_price(session, max(entry.at for entry in entries))
@@ -253,16 +276,49 @@ async def compare_day(day: date) -> DayCompared | None:
                 continue
             minutes = billed_minutes(Decimal(entry.seconds), pulse_s=PULSE_SECONDS[_ENGINE])
             ours += minutes * price.inr_per_min
-            plivo += entry.amount
+            calls += entry.call
+            streams += entry.streams
             compared += 1
-    return DayCompared(plivo=plivo, ours=ours, compared=compared, unpriced=unpriced)
+    return DayCompared(
+        calls=VendorAmount(calls, confirmed_currency("charge")),
+        streams=VendorAmount(streams, DOCUMENTED),
+        ours=ours,
+        compared=compared,
+        unpriced=unpriced,
+    )
 
 
-def _gap_pct(found: DayCompared) -> Decimal | None:
+def _gap_pct(plivo: Decimal, ours: Decimal) -> Decimal | None:
     """None when there is nothing on our side to measure the gap against."""
-    if found.ours == 0:
+    if ours == 0:
         return None
-    return (abs(found.plivo - found.ours) / found.ours * 100).quantize(_PRICE_Q, rounding=ROUNDING)
+    return (abs(plivo - ours) / ours * 100).quantize(_PRICE_Q, rounding=ROUNDING)
+
+
+def _unit_question(found: DayCompared) -> str | None:
+    """What an operator has to settle before this day can be judged; None when nothing is."""
+    confirmed = found.calls.currency
+    likely = likely_currency(found.calls.figure, found.ours)
+    if confirmed is None and found.calls.figure > 0:
+        said = "nobody has recorded what Plivo's call charges are counted in"
+    elif confirmed is not None and likely not in (None, confirmed):
+        said = f"they are recorded as {CURRENCY_WORDS[confirmed]}"
+    elif found.plivo_inr() is None:
+        return (
+            "part of them is in dollars and Plivo's rupees for one dollar are not recorded. Set "
+            "that in the phone carrier step"
+        )
+    else:
+        return None
+    looks = {
+        None: "",
+        "USD": ", and this looks like dollars, not rupees",
+        "INR": ", and this looks like rupees, not dollars",
+    }[likely]
+    return (
+        f"{said}{looks}. Compare one of these calls with the same call in Plivo's console, then "
+        "set What Plivo's call charges are counted in, in the phone carrier step"
+    )
 
 
 async def check_carrier_charges(ctx: dict[str, Any]) -> str:
@@ -283,18 +339,33 @@ async def check_carrier_charges(ctx: dict[str, Any]) -> str:
             episode=episode,
         )
         return "unpriced"
+    ours = found.ours.quantize(_PRICE_Q, rounding=ROUNDING)
+    question = _unit_question(found)
+    if question is not None:
+        alert(
+            "CORE_LOGIC",
+            "carrier_unit_not_confirmed",
+            detail=f"Plivo stated {found.calls.figure} for {found.compared} call(s) on "
+            f"{day.isoformat()}, where our attested line price makes {ours} rupees. The two were "
+            f"not compared: {question}.",
+            episode="plivo:charge-unit",
+        )
+        return "unit_not_confirmed"
+    resolve_alert("CORE_LOGIC", "carrier_unit_not_confirmed", episode="plivo:charge-unit")
+    plivo = found.plivo_inr()
+    assert plivo is not None, "a day with no question left is in rupees"
     tolerance = Decimal(get_settings().carrier_charge_tolerance_pct)
-    gap = _gap_pct(found)
+    gap = _gap_pct(plivo, found.ours)
     if gap is not None and gap <= tolerance:
         return f"within:{gap}"
-    if gap is None and found.plivo == 0:
+    if gap is None and plivo == 0:
         return "within:0"
     alert(
         "CORE_LOGIC",
         "carrier_charge_variance",
-        detail=f"On {day.isoformat()} Plivo charged {found.plivo} for {found.compared} call(s); "
-        f"our attested line price makes {found.ours.quantize(_PRICE_Q, rounding=ROUNDING)} "
-        "rupees of the same calls"
+        detail=f"On {day.isoformat()} Plivo charged {plivo.quantize(_PRICE_Q, rounding=ROUNDING)} "
+        f"rupees for {found.compared} call(s); our attested line price makes {ours} rupees of the "
+        "same calls"
         + (f", {gap}% apart" if gap is not None else "")
         + f", more than the {tolerance}% allowed."
         + (
@@ -302,9 +373,7 @@ async def check_carrier_charges(ctx: dict[str, Any]) -> str:
             if found.unpriced
             else ""
         )
-        + " Plivo names no currency for a call's charge and says dollars for its audio "
-        "streams, so first check whether its figure is ours in dollars; otherwise compare "
-        "Plivo's invoice with the attested line price.",
+        + " Compare Plivo's invoice with the attested line price.",
         episode=episode,
     )
     return f"apart:{gap}"

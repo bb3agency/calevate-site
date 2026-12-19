@@ -540,7 +540,7 @@ phone_number_holds(id, tenant_id, number_id FK phone_numbers, agent_id NULL,
   -- tenant erasure leaves the rows, as it leaves `phone_numbers`.
 number_applications(id, tenant_id → organizations RESTRICT, account ENUM[plivo,bolna,exotel,other],
   status ENUM[sending,submitted,accepted,rejected,suspended,expired,unknown], vendor_ref NULL,
-  filed_by ENUM[request,hand], attempt INT DEFAULT 1, note NULL (≤1000), sent_at, checked_at NULL,
+  filed_by ENUM[request,itself,hand], attempt INT DEFAULT 1, note NULL (≤1000), sent_at, checked_at NULL,
   created_at, updated_at, UNIQUE(tenant_id, account))
   -- D-1117, migration e7b2c9d4f1a6. A business's documents at one account its number is rented
   -- from (`campaigns/new_number_papers.py`). `sending` is committed before the account is asked, and
@@ -569,8 +569,9 @@ engine_number_purchases(id, tenant_id → organizations RESTRICT, idempotency_ke
   refusal_code NULL, requested_by ENUM[client,admin], created_at, updated_at,
   UNIQUE(tenant_id, idempotency_key))
   -- D-693, migration d93b6f2a4c18. One number-purchase request by a client
-  -- (`campaigns/engine_number_purchase.py`; on Bolna `campaigns/bolna_own_numbers.py`, D-1097).
-  -- `workspace_id` named ThinnestAI's customer workspace and is NULL on Bolna; kept until the
+  -- (`campaigns/engine_number_purchase.py`, `campaigns/own_numbers.py`), on Bolna (D-1097) or our
+  -- own loop (D-1134, migration c4a9e2d7f1b6); `engine` says which.
+  -- `workspace_id` named ThinnestAI's customer workspace and is NULL on both; kept until the
   -- next release. Committed as `renting` BEFORE the vendor rents, because the rent charges our
   -- balance at once: a retry with the same key finds this
   -- row and answers its outcome, and an unfinished one is resolved by reading the number
@@ -1978,6 +1979,13 @@ audit_log  -- (defined in §9) exempt because the admin realm reads cross-tenant
 | `heal_proposals` | tenant, FORCE RLS | A behaviour change waiting for a person: `kind` rollback_prompt/review_knowledge/review_languages, `status`, `detail` (ids and numbers only); one pending per agent and kind. |
 | `agent_voice_history` (D-987, migration `d7f3a9c1e5b2`) | tenant, FORCE RLS | Per agent and voice (`engine_voice_id`, our catalogue id): `first_good_at`, `last_good_at` (a call went through with no failure the caller heard) and `last_failed_at`. One row per (agent, voice). The healer's "last working voice". Ids and times only. |
 | `agent_voice_switches` (D-987, migration `d7f3a9c1e5b2`) | tenant, FORCE RLS | One move of an agent to a backup voice by the healer: `from_voice`/`to_voice`, `from_rung`/`to_rung` clear/studio, `reason` voice_failed/silent_call, `state` switched/restored/held/stood_down/undone/shadow, `probes_passed`, `switched_at`, `restored_at`, `settled_at`, `incident_id`. One `switched` per agent (`uq_agent_voice_switches_active`). |
+
+D-1135 (migration `c6f2a9d4e7b1`) adds to `heal_incidents`: `waiting_for`
+(`agent_not_live`/`engine_keys`/`owner_draft`/`client_allowance`/`carrier_keys`, or NULL while the
+healer works on it or a person must), `closed_reason` (`retired_engine`/`agent_gone`/
+`client_closed`/`cause_gone`/`not_in_script`/`duplicate`/`by_person`; NULL on a repaired one, whose
+`last_outcome` is otherwise `closed:<reason>`), `seen_count` (default 1) and `last_seen_at`: a repeat
+joins the open incident and is counted there. `updated_at` is when the healer last looked at it.
 
 D-987 also adds `heal_incidents.summary` (draft post-incident summary, 4000 chars) and
 `heal_actions.outcome` `shadow` (a dry-run step), `heal_client_incidents.kind`

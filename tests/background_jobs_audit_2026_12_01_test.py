@@ -260,7 +260,12 @@ async def test_the_outage_restore_gives_back_every_line_it_can(
     async def _tenants() -> list[UUID]:
         return [first, second]
 
+    async def _live(*_args: Any) -> frozenset[str]:
+        # A line with no live copy is given back without a publish (D-1135).
+        return frozenset({"fake"})
+
     monkeypatch.setattr(protection, "restore_agent", _restore)
+    monkeypatch.setattr(healer, "_live_engines", _live)
     monkeypatch.setattr(healer, "_platform_tenants", _tenants)
     incident = SimpleNamespace(id=incident_id, playbook="engine_outage")
     failed = await healer._restore_platform(

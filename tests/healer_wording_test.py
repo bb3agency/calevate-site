@@ -9,16 +9,24 @@ from __future__ import annotations
 import ast
 import re
 from pathlib import Path
+from typing import get_args
 
 import pytest
-from apps.api.healer import wording
-from apps.api.healer.playbooks import PLAYBOOK_BY_KEY, PLAYBOOK_BY_TRIGGER, PLAYBOOKS, STATUS_POST
+from apps.api.healer import incidents, wording
+from apps.api.healer.playbooks import (
+    CALL_MISTAKE_REACHING,
+    PLAYBOOK_BY_KEY,
+    PLAYBOOK_BY_TRIGGER,
+    PLAYBOOKS,
+    STATUS_POST,
+)
+from apps.workers import own_loop_heal
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def _openable_codes() -> set[str]:
-    return set(PLAYBOOK_BY_TRIGGER) | {STATUS_POST}
+    return set(PLAYBOOK_BY_TRIGGER) | {STATUS_POST, CALL_MISTAKE_REACHING} | own_loop_heal.CODES
 
 
 def test_every_openable_code_has_plain_words() -> None:
@@ -53,11 +61,20 @@ def test_no_incident_is_opened_with_a_code_outside_the_registry() -> None:
     assert _literal_trigger_codes() <= _openable_codes()
 
 
-def test_every_kind_is_documented_in_the_alarm_index() -> None:
-    """The lines restate the alarm index; a code it does not list has no source."""
+def test_every_kind_is_documented_in_a_runbook() -> None:
+    """The lines restate the alarm index, or the healer's runbook for a problem that raises no
+    alarm (the index lists only raised ones); a code neither has is a line with no source."""
     index = (ROOT / "runbooks" / "alarm-index.md").read_text(encoding="utf-8")
+    healer = (ROOT / "runbooks" / "auto-healer.md").read_text(encoding="utf-8")
+    sections = "\n".join(line for line in healer.splitlines() if line.startswith("### "))
     for code in wording.INCIDENT_KINDS:
-        assert f"| `{code}` |" in index, f"{code} has no row in runbooks/alarm-index.md"
+        assert f"| `{code}` |" in index or f"(`{code}`)" in sections, f"{code} is in no runbook"
+
+
+def test_every_wait_and_every_close_has_words() -> None:
+    waits = set(get_args(incidents.WaitingFor))
+    assert waits <= set(wording.WAITING) and waits == set(incidents.WAITING_WORDS)
+    assert set(get_args(incidents.ClosedReason)) == set(wording.CLOSED)
 
 
 @pytest.mark.parametrize("code", sorted(wording.INCIDENT_KINDS))
@@ -116,13 +133,22 @@ _OUTCOMES = (
     ("voice_probation", "mitigated"),
     ("stood_down", "resolved"),
     ("shadow", "resolved"),
+    # Our own call service and the mistakes that still reach callers, by their own watches.
+    ("passing", "mitigated"),
+    ("no_longer_judged", "resolved"),
 )
 
 
 def test_the_worker_writes_no_outcome_this_test_does_not_know() -> None:
     source = "".join(
         (ROOT / "apps" / "workers" / name).read_text(encoding="utf-8")
-        for name in ("healer.py", "mistake_fix.py", "voice_fallback.py")
+        for name in (
+            "healer.py",
+            "mistake_fix.py",
+            "voice_fallback.py",
+            "own_loop_heal.py",
+            "call_mistake_watch.py",
+        )
     )
     written = set(re.findall(r'outcome="([a-z_]+)"', source)) | set(
         re.findall(r"last_outcome = '([a-z_]+)'", source)

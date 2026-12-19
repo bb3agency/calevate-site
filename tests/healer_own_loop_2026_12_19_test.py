@@ -27,7 +27,7 @@ from apps.api.agents.service import publish_agent
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine import voice_records as records
 from apps.api.engine.catalogue import PreviewAudio
@@ -597,7 +597,13 @@ class _Companies:
         self.asked: list[str] = []
 
     async def speak(self, *, voice_id: str, **_: Any) -> PreviewAudio:
-        rung = "clear" if voice_id.startswith("sarvam-") else "studio"
+        rung = (
+            "clear"
+            if voice_id.startswith("sarvam-")
+            else "gnani"
+            if voice_id.startswith("gnani-")
+            else "studio"
+        )
         self.asked.append(rung)
         if rung in self.down:
             raise self.down[rung]
@@ -740,6 +746,46 @@ async def test_a_refused_key_that_also_hears_callers_is_handed_over_not_switched
     async with tenant_session(live.tenant) as session:
         agent = await voices.agent_voice(session, live.agent)
     assert agent is not None and agent.voice_id == clear
+
+
+@pytest.mark.parametrize("why", ["refused", "unsaved"])
+async def test_a_refused_gnani_key_moves_the_agent_because_sarvam_still_hears(
+    two_voices: tuple[Place, str, str, _Companies],
+    shelf: CatalogueRows,
+    loop: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    paged: list[str],
+    why: str,
+) -> None:
+    """And to a Sarvam voice, which costs the client nothing more, before a Studio one."""
+    live, clear, _studio, companies = two_voices
+    gnani = await shelf.add("engine", vendor_id="gnani-v3-lakshmi", accent="te")
+    async with admin_session() as session:
+        await session.execute(
+            text("UPDATE platform_voice_catalog SET provider = 'gnani' WHERE voice_id = :v"),
+            {"v": gnani},
+        )
+    async with tenant_session(live.tenant) as session:
+        await session.execute(
+            text("UPDATE agents SET engine_voice_id = :v WHERE id = :a"),
+            {"v": gnani, "a": live.agent},
+        )
+        agent = await voices.agent_voice(session, live.agent)
+    assert agent is not None
+    if why == "refused":
+        monkeypatch.setattr(get_settings(), "gnani_api_key", "gn-test")
+        companies.down["gnani"] = EngineRejectedError(status=401)
+    probe = await voices.probe_voice(gnani, agent)
+    assert probe.account_refused and not voices.hears_callers(gnani)
+    await record_call_problem(
+        live.tenant, live.agent, engine_call_id="pipecat:g", kind="voice_failed", at=None
+    )
+    await voice_fallback.voice_fallback(await _voice_incident(live))
+    assert (await _voice_incident(live)).last_outcome == "voice_switched"
+    async with tenant_session(live.tenant) as session:
+        moved = await voices.agent_voice(session, live.agent)
+    assert moved is not None and moved.voice_id == clear
+    assert (await rings(loop, live.e164))["speaking"]["provider"] == "sarvam"
 
 
 async def test_a_voice_of_the_retired_engine_cannot_be_asked(live: Place) -> None:

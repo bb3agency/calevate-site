@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * ONE CLIENT'S DOCUMENTS (D-1117): exactly what leaves this platform and to whom, then the one
- * press that sends it. Where the phone company takes none by request, the same values to type
+ * ONE CLIENT'S DOCUMENTS (D-1117): exactly what leaves this platform and to whom, who sent it (they
+ * go by themselves where they can, D-1134), and the press that sends it. Where the phone company takes none by request, the same values to type
  * there, and a place to record what became of it.
  */
 
@@ -195,6 +195,12 @@ function Papers({
   );
 }
 
+/** Who sent it: nobody pressed, one of us did, or one of us filed it there and said so here. */
+function sentBy(application: NonNullable<ClientJourney["application"]>): string {
+  if (application.by_itself) return "Sent by itself";
+  return application.by_hand ? "Filed by hand" : "Sent by one of us";
+}
+
 function Standing({
   application,
   to,
@@ -211,7 +217,7 @@ function Standing({
         </p>
       )}
       <p className="mt-1">
-        Sent {formatIST(application.sent_at)}
+        {sentBy(application)} {formatIST(application.sent_at)}
         {application.checked_at && `, read ${formatIST(application.checked_at)}`}.
       </p>
       {application.reference && (

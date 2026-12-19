@@ -1,5 +1,5 @@
-"""Ops > Call lines: the founder writes the fixed lines agents say, and what our own call loop says
-when something goes wrong (D-1119).
+"""Ops > How agents speak, Lines callers hear: the founder writes the fixed lines agents say, and
+what our own call loop says when something goes wrong (D-1119).
 
     GET /v1/ops/voice-lines                    every line in every language: what is said now and
                                                 where it comes from
@@ -80,6 +80,8 @@ class VoiceLineOut(BaseModel):
     #: The founder is asked for it: offered, and a draft or missing.
     waiting: bool
     changed_at: datetime | None
+    #: Other words decided in the language review, which callers hear once it is published.
+    decided: str | None
     #: The step-up string `PUT` needs.
     confirmation: str
 
@@ -113,7 +115,7 @@ class VoiceLineIn(BaseModel):
     text: str | None = Field(max_length=1000)
 
 
-def _agents(line: CallLineKey) -> AgentLineKey | None:
+def agents_line(line: CallLineKey) -> AgentLineKey | None:
     return next((key for key in spoken_lines.AGENT_LINE_KEYS if key == line), None)
 
 
@@ -121,28 +123,28 @@ def _loops(line: CallLineKey) -> LineKey | None:
     return next((key for key in voice_lines.LINE_KEYS if key == line), None)
 
 
-def _use(line: CallLineKey) -> str:
+def line_use(line: CallLineKey) -> str:
     mine = _loops(line)
     if mine is not None:
         return voice_lines.use(mine)
-    theirs = _agents(line)
+    theirs = agents_line(line)
     assert theirs is not None
     return spoken_lines.said_when(theirs)
 
 
-def _languages(line: CallLineKey) -> tuple[Language, ...]:
+def line_languages(line: CallLineKey) -> tuple[Language, ...]:
     """The languages a line is written in. The last resort for a quiet caller is English by
     definition: it is asked when nothing is written in theirs."""
     rows = built_languages()
     return tuple(r for r in rows if r.bcp47 == ENGLISH) if line == "still_on_call" else rows
 
 
-def _line(
+def line_row(
     line: CallLineKey, row: Language, revisions: dict[str, store.Revision], offered: bool
 ) -> VoiceLineOut:
     written = store.written_lines(revisions)
     draft: str | None = None
-    mine, theirs = _loops(line), _agents(line)
+    mine, theirs = _loops(line), agents_line(line)
     if mine is not None:
         now = voice_lines.said(mine, row.bcp47, written=written)
     else:
@@ -157,6 +159,8 @@ def _line(
         if offer and voice_lines.problem(row.bcp47, offer) is None:
             draft = str(offer)
     revision = revisions.get(store.line_key(line, row.bcp47))
+    decision = store.line_decision(revisions, line, row.bcp47)
+    decided = str(decision.value["text"]) if decision is not None else now.text
     return VoiceLineOut(
         language=row.bcp47,
         language_name=row.english_name,
@@ -166,6 +170,7 @@ def _line(
         offered=offered,
         waiting=offered and now.source in ("draft", "missing"),
         changed_at=revision.created_at if revision is not None else None,
+        decided=decided if decided != now.text else None,
         confirmation=change_confirmation(line, row.bcp47),
     )
 
@@ -176,10 +181,10 @@ async def _view(session: AsyncSession) -> VoiceLinesOut:
     groups = [
         VoiceLineGroupOut(
             line=line,
-            said_by="agents" if _agents(line) else "loop",
-            use=_use(line),
+            said_by="agents" if agents_line(line) else "loop",
+            use=line_use(line),
             languages=[
-                _line(line, row, revisions, row.bcp47 in offered) for row in _languages(line)
+                line_row(line, row, revisions, row.bcp47 in offered) for row in line_languages(line)
             ],
         )
         for line in (*spoken_lines.AGENT_LINE_KEYS, *voice_lines.LINE_KEYS)
@@ -224,7 +229,7 @@ async def change_voice_line(
     tasks: BackgroundTasks,
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> VoiceLinesOut:
-    if language not in {row.bcp47 for row in _languages(line)}:
+    if language not in {row.bcp47 for row in line_languages(line)}:
         raise ProblemError.not_found("Language")
     step_up.require(x_confirm_action, change_confirmation(line, language))
     if principal.user_id is None:
@@ -254,7 +259,7 @@ async def change_voice_line(
     revision = await store.add_revision(
         session, key=key, value=said, note=None, actor_id=principal.user_id
     )
-    if _agents(line):
+    if agents_line(line):
         await queue_live_apply(
             session, scope="platform", reason=f"call_line:{line}", requested_by=principal.user_id
         )
@@ -272,4 +277,13 @@ async def change_voice_line(
     return await _view(session)
 
 
-__all__ = ["change_confirmation", "router"]
+__all__ = [
+    "CallLineKey",
+    "VoiceLineOut",
+    "agents_line",
+    "change_confirmation",
+    "line_languages",
+    "line_row",
+    "line_use",
+    "router",
+]

@@ -64,6 +64,8 @@ class FakePhone:
         self.headers = headers or {}
         self.closed = asyncio.Event()
         self.received = bytearray()
+        #: When each piece of it came.
+        self.arrivals: list[float] = []
         self.clears: list[int] = []
         self.chunk_sizes: set[int] = set()
         self.first_sound_at: float | None = None
@@ -143,6 +145,7 @@ class FakePhone:
                 self.chunk_sizes.add(len(sound))
                 self.received.extend(sound)
                 self.last_sound_at = time.monotonic()
+                self.arrivals.append(self.last_sound_at)
                 self.first_sound_at = self.first_sound_at or self.last_sound_at
         self.closed.set()
 

@@ -1,5 +1,5 @@
 /**
- * Ops > Spoken style (D-744): the founder reviews how agents speak each language.
+ * Ops > How agents speak (D-744): how agents speak each language, entry by entry.
  *
  *   GET  /v1/ops/spoken-style                     every language: review state and counts
  *   GET  /v1/ops/spoken-style/{language}          one language, entry by entry
@@ -15,6 +15,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest } from "./client";
 import type { components } from "./schema";
+import { speakingKeys } from "./speaking";
+import { voiceLinesKey } from "./voiceLines";
 
 type Schemas = components["schemas"];
 
@@ -65,6 +67,9 @@ function useLanguageWrite<I>(tag: string, send: (input: I) => Promise<LanguageSt
     onSuccess: (view) => {
       client.setQueryData(spokenStyleKeys.language(tag), view);
       void client.invalidateQueries({ queryKey: spokenStyleKeys.all, exact: true });
+      // The same words, read two other ways: the review's queue, and the lines a publish saves.
+      void client.invalidateQueries({ queryKey: speakingKeys.review(tag) });
+      void client.invalidateQueries({ queryKey: voiceLinesKey });
     },
   });
 }
@@ -100,7 +105,7 @@ export function usePublishSpokenStyle(tag: string) {
   );
 }
 
-/** What each kind of entry is, in the reviewer's words, in the order the screen lists them. */
+/** What each kind of entry is, in the reviewer's words. */
 export const KIND_LABELS: Record<EntryKind, { title: string; hint: string }> = {
   register: {
     title: "How the language is spoken",
@@ -131,16 +136,6 @@ export const KIND_LABELS: Record<EntryKind, { title: string; hint: string }> = {
     hint: "A new agent's greeting. {business} becomes the business's name.",
   },
 };
-
-export const KIND_ORDER: EntryKind[] = [
-  "register",
-  "swap",
-  "filler",
-  "number_rule",
-  "punctuation",
-  "example",
-  "opening",
-];
 
 /** Kinds a reviewer may add to; the others exist once per language and are edited. */
 export const ADDABLE_KINDS: ReadonlySet<EntryKind> = new Set<EntryKind>([

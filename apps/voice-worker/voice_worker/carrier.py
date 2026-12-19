@@ -14,7 +14,7 @@ import json
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import Any, Final, get_args
 from urllib.parse import parse_qsl
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -24,7 +24,12 @@ from pipecat.serializers.exotel import ExotelFrameSerializer
 from pipecat.serializers.plivo import PlivoFrameSerializer
 from pydantic import ValidationError
 from whyb_shared.loop_places import shared_build
-from whyb_shared.voice_session import CarrierName, CarrierSignature, OpenSession
+from whyb_shared.voice_session import (
+    CarrierName,
+    CarrierSignature,
+    OpenSession,
+    SpeechProvider,
+)
 
 #: A carrier sends `start` as soon as its socket is open. Anything that does not is not one.
 HANDSHAKE_TIMEOUT_S: Final = 5.0
@@ -163,6 +168,7 @@ def open_request(
             # Only our own server sees the carrier's request; Pipecat Cloud hands over the socket.
             place="own_server" if signed is not None else "pipecat_cloud",
             build=shared_build(),
+            voices=list(get_args(SpeechProvider)),
         )
     except ValidationError as exc:
         raise NotACallError from exc

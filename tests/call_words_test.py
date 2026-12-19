@@ -221,7 +221,7 @@ def _module_level_reads(path: Path) -> list[int]:
 
 def test_no_check_fixes_its_words_at_import() -> None:
     """G-C2: every read of an entry happens inside a function, a lambda or a `Live`, so an
-    edit on Ops > Call words reaches the check without a restart. A module that builds a
+    edit on Ops > How agents speak reaches the check without a restart. A module that builds a
     pattern from the words at import must wrap it in `call_words.Live` / `LivePattern`."""
     offenders: dict[str, list[int]] = {}
     for root in ("apps", "packages/shared/src"):

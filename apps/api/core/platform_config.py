@@ -354,6 +354,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_nudge_answer_ms": AppliesRule(LIVE),
     "own_loop_wrap_up_seconds": AppliesRule(LIVE),
     "stopped_agent_call_seconds": AppliesRule(LIVE),
+    # Read by each filing as it runs (`campaigns/papers_by_itself`).
+    "number_papers_auto_send": AppliesRule(LIVE),
     # Read on each sweep (`workers/carrier_reconcile`).
     "plivo_orphan_hang_up": AppliesRule(LIVE),
     "plivo_orphan_grace_minutes": AppliesRule(LIVE),
@@ -388,6 +390,12 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_idle_seconds": AppliesRule(LIVE),
     "own_loop_stall_seconds": AppliesRule(LIVE),
     "own_loop_voice_failover": AppliesRule(LIVE),
+    "own_loop_first_sound_ms": AppliesRule(LIVE),
+    # Read when a call opens and when a voice is offered (`engine/gnani_voices`).
+    "gnani_voices_enabled": AppliesRule(LIVE),
+    "gnani_disclosed": AppliesRule(LIVE),
+    "gnani_connection_limit": AppliesRule(LIVE),
+    "gnani_connections_spare": AppliesRule(LIVE),
     "own_loop_stop_repeats": AppliesRule(LIVE),
     "own_loop_stop_steps": AppliesRule(LIVE),
     "own_loop_stop_wording": AppliesRule(LIVE),
@@ -405,6 +413,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_calls_per_second": AppliesRule(LIVE),
     # Read by each balance reading and each day's charge check (`workers/carrier_balance`,
     # `workers/carrier_charges`) and by the set-up page.
+    "plivo_balance_currency": AppliesRule(LIVE),
+    "plivo_charge_currency": AppliesRule(LIVE),
+    "plivo_inr_per_usd": AppliesRule(LIVE),
     "plivo_balance_warning": AppliesRule(LIVE),
     "plivo_balance_critical": AppliesRule(LIVE),
     "carrier_charge_tolerance_pct": AppliesRule(LIVE),
@@ -530,6 +541,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "speech_heal_worse_per_100_calls": AppliesRule(LIVE),
     "speech_heal_block_max_chars": AppliesRule(LIVE),
     "speech_heal_calls_read": AppliesRule(LIVE),
+    # Read through `get_settings()` by the Call mistakes board and its hourly watch.
+    "call_mistake_enough_calls": AppliesRule(LIVE),
+    "call_mistake_item_min_calls": AppliesRule(LIVE),
     # Read through `get_settings()` on every call page and mistakes list.
     "call_mistakes_shown": AppliesRule(LIVE),
     "campaign_script_repair_rounds": AppliesRule(LIVE),
@@ -581,6 +595,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "healer_publish_watch_hours": AppliesRule(LIVE),
     "healer_publish_watch_drop_points": AppliesRule(LIVE),
     "healer_summary_hours": AppliesRule(LIVE),
+    "healer_overdue_hours": AppliesRule(LIVE),
+    "healer_waiting_recheck_minutes": AppliesRule(LIVE),
     # D-91's Cloud API credentials. `LIVE` was CHECKED, not inherited from the family
     # above, because the classification's whole job is to refuse an assumption: every
     # read goes through `get_settings()` at the point of use — `whatsapp_delivery_status`
@@ -923,6 +939,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # `workers/bolna_keys`.
     "cartesia_api_key": AppliesRule(LIVE),
     "sarvam_voice_api_key": AppliesRule(LIVE),
+    "gnani_api_key": AppliesRule(LIVE),
     # `sentry_sdk.init` runs once at boot (from `init_observability`) with this DSN;
     # nothing reconfigures it afterwards.
     "sentry_dsn": AppliesRule(
@@ -989,6 +1006,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "smtp_password": AppliesRule(LIVE),  # core/transport.get_transport(), per send
     # Read inline by the Resend webhook receiver on every delivery (D-1130).
     "resend_webhook_secret": AppliesRule(LIVE),
+    "webhook_refusals_alarm_count": AppliesRule(LIVE),  # workers/webhook_watch, per run
+    "webhook_silence_alarm_hours": AppliesRule(LIVE),
     # D-91's Meta token, `live` because nothing caches a WhatsApp transport:
     # `get_whatsapp_transport()` is called inline at both send sites and builds a fresh
     # `CloudApiWhatsAppTransport` per message, and that object holds no token cache of its

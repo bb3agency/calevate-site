@@ -101,7 +101,12 @@ class BoughtNumber:
 
 
 async def search_numbers(
-    engine: VoiceEngine, *, country: str, pattern: str | None, provider: str | None
+    engine: VoiceEngine,
+    *,
+    country: str,
+    pattern: str | None,
+    provider: str | None,
+    most: int = 20,
 ) -> list[AvailableNumber]:
     """What the engine says it could sell us. Read-only; spends nothing; still gated.
 
@@ -111,7 +116,7 @@ async def search_numbers(
     """
     assert_number_supply_authorized()
     query = NumberSearch.model_validate(
-        {"country": country, "pattern": pattern, "provider": provider}
+        {"country": country, "pattern": pattern, "provider": provider, "most": most}
     )
     offers = list(await engine.search_numbers(query))
     log.info(
@@ -134,6 +139,7 @@ async def buy_number(
     purpose: str | None,
     direction: str = "inbound",
     application_ref: str | None = None,
+    rent_in_dollars: bool = True,
 ) -> BoughtNumber:
     """Buy `e164` for this tenant, then record it. **Irreversible at step two.**
 
@@ -143,6 +149,11 @@ async def buy_number(
     a value at all, and a purchase without one is refused rather than recorded — a number
     with no rental on file is a number the monthly meter will silently skip for ever, which
     is precisely the leak this whole decision had to close.
+
+    `rent_in_dollars` is False when the account states its rents in another currency, or in one
+    nobody has confirmed (`engine/carriers.rent_currency`): the quote then says only that the
+    number has a price, and is not kept in the dollar column. Such an account's rent is metered
+    at the operator-attested figure (`_meter_purchase_month`).
 
     `application_ref` is this client's own accepted application: the number is rented in its name
     (`campaigns/new_number_papers.application_for`).
@@ -253,7 +264,7 @@ async def buy_number(
             engine_number_ref=ref,
             engine_owned=True,
             purchase_price_usd=bought.purchase_price_usd,
-            monthly_rental_usd=monthly_rental_usd,
+            monthly_rental_usd=monthly_rental_usd if rent_in_dollars else None,
         )
     except Exception:
         # THE MONEY IS ALREADY SPENT. This is the one failure in this module that cannot be

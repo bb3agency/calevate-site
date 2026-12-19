@@ -377,8 +377,13 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "our emails until it is fixed. Their account screen asks them to check it.",
     ),
     "resend_webhook_not_configured": _s(
-        "Email bounce reports are being refused",
+        "Resend is sending us email reports and its secret is not saved",
         "Every client: we cannot tell when an owner's email bounces, so it looks delivered.",
+    ),
+    "whatsapp_webhook_not_configured": _s(
+        "Meta is sending us WhatsApp reports and its secret is not saved",
+        "Clients with WhatsApp: template verdicts, account warnings and failed messages are not "
+        "reaching their screens.",
     ),
     "job_function_not_registered": _s(
         "A background job was dropped",
@@ -436,6 +441,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     "healer_needs_person": _s(
         "The auto-healer needs a person",
         "An incident it could not fix is waiting for an operator.",
+    ),
+    "healer_overdue": _s(
+        "Problems have been open too long",
+        "The auto-healer cannot finish them until something else changes; the email says what.",
     ),
     "healer_step_failing": _s(
         "Part of the auto-healer has stopped working",
@@ -495,8 +504,9 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     # --- money and platform state -----------------------------------------------------
     "razorpay_webhook_unconfigured": _s(
-        "Payments cannot be verified",
-        "Clients' top-ups are arriving and cannot be credited until the webhook secret is set.",
+        "Razorpay is sending us payment reports we cannot check",
+        "Clients' top-ups: none is credited until the webhook secret is saved. The daily check "
+        "finds any payment missed meanwhile.",
     ),
     "razorpay_unknown_tenant": _s(
         "A payment arrived for an account we cannot find",

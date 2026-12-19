@@ -16,11 +16,12 @@ function row(
     offered,
     waiting: offered && (source === "draft" || source === "missing"),
     changed_at: source === "written" ? "2026-12-03T05:00:00Z" : null,
+    decided: null,
     confirmation: `change_voice_line:${line}:${language}`,
   };
 }
 
-/** Ops > Call lines (D-1119): a line of each source. English stands in for every language; the
+/** Lines callers hear (D-1119): a line of each source. English stands in for every language; the
  *  real lines are the founder's. */
 export const VOICE_LINES: VoiceLines = {
   waiting: 2,

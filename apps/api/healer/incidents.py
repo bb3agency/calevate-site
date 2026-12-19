@@ -4,13 +4,18 @@
 NULL`, so `open_incident` is the alert-episode pattern (`core/alert_records.py`): an
 INSERT that either opens the incident or finds the open one, and `xmax = 0` says which.
 Every state change is a compare-and-swap on the state it read.
+
+An open incident is one of three things (D-1135): the healer is working on it, it waits for
+something outside the healer (`waiting_for`, `wait_for`), or it is a person's (`escalated`).
+One whose cause can no longer happen is closed with its reason (`close`), never as repaired.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -19,24 +24,55 @@ from whyb_shared.config import SELECTABLE_ENGINES
 
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
+from apps.api.healer import ledger
 
 Scope = Literal["agent", "tenant", "platform"]
 State = Literal["open", "mitigated", "escalated", "resolved"]
 Component = Literal["calls", "dashboard", "numbers", "assistant"]
+WaitingFor = Literal[
+    "agent_not_live", "engine_keys", "owner_draft", "client_allowance", "carrier_keys"
+]
+ClosedReason = Literal[
+    "retired_engine",
+    "agent_gone",
+    "client_closed",
+    "cause_gone",
+    "not_in_script",
+    "duplicate",
+    "by_person",
+]
+
+#: What an incident waits for, for the ledger and the overdue email.
+WAITING_WORDS: Final[dict[str, str]] = {
+    "agent_not_live": "the agent to go live on the voice engine in use",
+    "engine_keys": "the voice engine's keys to be saved",
+    "owner_draft": "the owner to keep or discard a draft script",
+    "client_allowance": "the client's AI allowance, which is used up",
+    "carrier_keys": "the phone carrier's keys to be saved",
+}
+#: `last_outcome` of an incident closed without a repair: `closed:<closed_reason>`.
+CLOSED_PREFIX: Final = "closed:"
 
 _OPEN = text(
     "INSERT INTO heal_incidents (id, dedupe_key, playbook, trigger_code, scope, tenant_id, "
     "agent_id, state, attempts, next_attempt_at, component, public, public_title, opened_at, "
-    "created_at, updated_at) VALUES (:id, :key, :playbook, :code, :scope, :tenant, :agent, "
-    "'open', 0, now(), :component, :public, :title, now(), now(), now()) "
-    "ON CONFLICT (dedupe_key) WHERE resolved_at IS NULL DO UPDATE SET updated_at = now() "
+    "last_seen_at, created_at, updated_at) VALUES (:id, :key, :playbook, :code, :scope, :tenant, "
+    ":agent, 'open', 0, now(), :component, :public, :title, now(), "
+    "COALESCE(CAST(:seen AS timestamptz), now()), now(), now()) "
+    # `updated_at` is left alone: it says when the healer last looked, which is what tells a
+    # waiting incident that its agent changed since (`workers/healer._wake_changed`).
+    "ON CONFLICT (dedupe_key) WHERE resolved_at IS NULL DO UPDATE SET "
+    "seen_count = heal_incidents.seen_count + CASE WHEN CAST(:seen AS timestamptz) > "
+    "COALESCE(heal_incidents.last_seen_at, heal_incidents.opened_at) THEN 1 ELSE 0 END, "
+    "last_seen_at = GREATEST(heal_incidents.last_seen_at, CAST(:seen AS timestamptz)) "
     "RETURNING id, (xmax = 0) AS opened"
 )
 
 _COLUMNS = (
     "id, dedupe_key, playbook, trigger_code, scope, tenant_id, agent_id, state, attempts, "
     "next_attempt_at, component, public, public_title, last_outcome, opened_at, "
-    "mitigated_at, escalated_at, resolved_at, summary"
+    "mitigated_at, escalated_at, resolved_at, summary, waiting_for, closed_reason, seen_count, "
+    "last_seen_at"
 )
 
 
@@ -62,6 +98,12 @@ class Incident:
     resolved_at: datetime | None
     #: The draft post-incident summary (D-987), once the incident is resolved.
     summary: str | None = None
+    #: What it waits for, or None while the healer works on it or a person must.
+    waiting_for: str | None = None
+    #: Why it closed without a repair.
+    closed_reason: str | None = None
+    seen_count: int = 1
+    last_seen_at: datetime | None = None
 
 
 def _incident(row: Any) -> Incident:
@@ -84,7 +126,11 @@ def _incident(row: Any) -> Incident:
         mitigated_at=row[15],
         escalated_at=row[16],
         resolved_at=row[17],
-        summary=row[18] if len(row) > 18 else None,
+        summary=row[18],
+        waiting_for=row[19],
+        closed_reason=row[20],
+        seen_count=int(row[21]),
+        last_seen_at=row[22],
     )
 
 
@@ -104,8 +150,11 @@ async def open_incident(
     agent_id: UUID | None = None,
     component: Component | None = None,
     public_title: str | None = None,
+    seen_at: datetime | None = None,
 ) -> tuple[UUID, bool]:
-    """The open incident for `key`, and whether this call opened it."""
+    """The open incident for `key`, and whether this call opened it. `seen_at` is when the
+    problem showed: later than the open incident's last, it counts there as a repeat. A caller
+    that only knows the problem is still there passes none, and nothing is counted."""
     row = (
         await session.execute(
             _OPEN,
@@ -120,6 +169,7 @@ async def open_incident(
                 "component": component,
                 "public": public_title is not None,
                 "title": public_title,
+                "seen": seen_at,
             },
         )
     ).one()
@@ -133,6 +183,16 @@ async def read_incident(session: AsyncSession, incident_id: UUID) -> Incident | 
         )
     ).first()
     return _incident(row) if row else None
+
+
+async def read_incidents(session: AsyncSession, ids: Sequence[UUID]) -> list[Incident]:
+    rows = (
+        await session.execute(
+            text(f"SELECT {_COLUMNS} FROM heal_incidents WHERE id = ANY(CAST(:ids AS uuid[]))"),
+            {"ids": [str(i) for i in ids]},
+        )
+    ).all()
+    return [_incident(r) for r in rows]
 
 
 async def open_for(session: AsyncSession, key: str) -> Incident | None:
@@ -180,13 +240,15 @@ async def advance(
     next_in_s: int | None,
     outcome: str | None = None,
     attempted: bool = False,
+    waiting_for: str | None = None,
 ) -> bool:
-    """Move an incident on, as a CAS on the state and attempt count it was read with."""
+    """Move an incident on, as a CAS on the state and attempt count it was read with. A step
+    that moves it ends its wait unless it names one."""
     result = await session.execute(
         text(
             "UPDATE heal_incidents SET state = CAST(:state AS text), "
             "last_outcome = COALESCE(CAST(:outcome AS text), last_outcome), "
-            "attempts = attempts + :inc, "
+            "attempts = attempts + :inc, waiting_for = CAST(:waiting AS text), "
             "next_attempt_at = CASE WHEN CAST(:next_s AS integer) IS NULL THEN NULL "
             "ELSE now() + make_interval(secs => CAST(:next_s AS integer)) END, "
             "mitigated_at = CASE WHEN CAST(:state AS text) = 'mitigated' "
@@ -205,7 +267,126 @@ async def advance(
             "next_s": next_in_s,
             "was": incident.state,
             "attempts": incident.attempts,
+            "waiting": waiting_for,
         },
+    )
+    return bool(getattr(result, "rowcount", 0))
+
+
+async def wait_for(
+    session: AsyncSession,
+    incident_id: UUID,
+    *,
+    waiting_for: WaitingFor,
+    outcome: str | None = None,
+    state: Literal["open", "mitigated", "escalated"] | None = None,
+    next_in_s: int | None = None,
+) -> bool:
+    """Park an open incident on something outside the healer. Its next look is `next_in_s`, or
+    `healer_waiting_recheck_minutes`, away, sooner when what it waits for changes
+    (`workers/healer._wake_changed`). Its state and last outcome stay unless given, because a
+    playbook resumes from them; `escalated` is a wait only a person can end. One ledger row
+    when the wait starts, none for later looks. False when the incident is closed."""
+    row = (
+        await session.execute(
+            text(
+                "WITH was AS (SELECT id, waiting_for, attempts FROM heal_incidents WHERE id = :id "
+                "AND resolved_at IS NULL FOR UPDATE) UPDATE heal_incidents i SET "
+                "waiting_for = :waiting, state = COALESCE(CAST(:state AS text), i.state), "
+                "mitigated_at = CASE WHEN CAST(:state AS text) = 'mitigated' "
+                "THEN COALESCE(i.mitigated_at, now()) ELSE i.mitigated_at END, "
+                "escalated_at = CASE WHEN CAST(:state AS text) = 'escalated' "
+                "THEN COALESCE(i.escalated_at, now()) ELSE i.escalated_at END, "
+                "last_outcome = COALESCE(CAST(:outcome AS text), i.last_outcome), "
+                "next_attempt_at = now() + make_interval(secs => :next_s), updated_at = now() "
+                "FROM was WHERE i.id = was.id RETURNING was.waiting_for, i.playbook, i.tenant_id, "
+                "i.agent_id, i.trigger_code, i.attempts"
+            ),
+            {
+                "id": incident_id,
+                "waiting": waiting_for,
+                "state": state,
+                "outcome": outcome,
+                "next_s": get_settings().healer_waiting_recheck_minutes * 60
+                if next_in_s is None
+                else next_in_s,
+            },
+        )
+    ).first()
+    if row is None:
+        return False
+    if row[0] != waiting_for:
+        await ledger.record(
+            session,
+            playbook=str(row[1]),
+            step="act",
+            outcome="skipped",
+            incident_id=incident_id,
+            tenant_id=row[2],
+            agent_id=row[3],
+            alarm_code=str(row[4]),
+            attempt=int(row[5]),
+            detail=f"waiting for {WAITING_WORDS[waiting_for]}",
+        )
+    return True
+
+
+async def close(
+    session: AsyncSession,
+    incident_id: UUID,
+    *,
+    reason: ClosedReason,
+    why: str,
+    outcome: str | None = None,
+) -> bool:
+    """Close an incident that needs no repair any more, with its reason and a plain sentence
+    in the ledger. False when it was already closed."""
+    row = (
+        await session.execute(
+            text(
+                "UPDATE heal_incidents SET state = 'resolved', resolved_at = now(), "
+                "waiting_for = NULL, closed_reason = :reason, last_outcome = :outcome, "
+                "next_attempt_at = NULL, updated_at = now() WHERE id = :id "
+                "AND resolved_at IS NULL RETURNING playbook, tenant_id, agent_id, trigger_code, "
+                "attempts"
+            ),
+            {
+                "id": incident_id,
+                "reason": reason,
+                "outcome": outcome or f"{CLOSED_PREFIX}{reason}",
+            },
+        )
+    ).first()
+    if row is None:
+        return False
+    await ledger.record(
+        session,
+        playbook=str(row[0]),
+        step="decide",
+        outcome="ok",
+        incident_id=incident_id,
+        tenant_id=row[1],
+        agent_id=row[2],
+        alarm_code=str(row[3]),
+        attempt=int(row[4]),
+        detail=f"closed, nothing repaired: {why}",
+    )
+    return True
+
+
+async def seen_again(
+    session: AsyncSession, incident_id: UUID, *, at: datetime, times: int = 1
+) -> bool:
+    """Count a repeat on the open incident, and have a handed-over one looked at again: the
+    new call may be on a script the healer can repair. An occurrence no later than the last
+    one counted is a job run twice, not a repeat."""
+    result = await session.execute(
+        text(
+            "UPDATE heal_incidents SET seen_count = seen_count + :n, last_seen_at = :at, "
+            "next_attempt_at = CASE WHEN state = 'escalated' THEN now() ELSE next_attempt_at END "
+            "WHERE id = :id AND resolved_at IS NULL AND :at > COALESCE(last_seen_at, opened_at)"
+        ),
+        {"id": incident_id, "at": at, "n": times},
     )
     return bool(getattr(result, "rowcount", 0))
 
@@ -289,6 +470,7 @@ async def close_by_person(session: AsyncSession, incident_id: UUID) -> bool:
     result = await session.execute(
         text(
             "UPDATE heal_incidents SET state = 'resolved', resolved_at = now(), "
+            "waiting_for = NULL, closed_reason = 'by_person', "
             "last_outcome = 'restored_by_person', updated_at = now() WHERE id = :id "
             "AND resolved_at IS NULL"
         ),
@@ -373,13 +555,18 @@ async def open_outages(session: AsyncSession) -> dict[str, Incident]:
 
 __all__ = [
     "CLAIM_LEASE_S",
+    "CLOSED_PREFIX",
     "OUTAGE_PLAYBOOK",
+    "WAITING_WORDS",
+    "ClosedReason",
     "Component",
     "Incident",
     "Scope",
     "State",
+    "WaitingFor",
     "advance",
     "claim_due",
+    "close",
     "close_by_person",
     "dedupe_key",
     "find",
@@ -390,9 +577,12 @@ __all__ = [
     "outage_engine",
     "outage_key",
     "read_incident",
+    "read_incidents",
     "resolved_since",
     "retry_now",
+    "seen_again",
     "selected_engine_at",
     "set_public",
     "short_ref",
+    "wait_for",
 ]

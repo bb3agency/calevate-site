@@ -2,8 +2,8 @@
 
 /**
  * The operator's view of the auto-healer (`/v1/ops/healer`, `ops:manage`): its playbooks
- * and kill switches, every incident, the ledger, and the three things a person may do to
- * an incident — run its next step now, resolve it, or show it on the public status page.
+ * and kill switches, the open incidents, what came of its work, one incident's ledger, and
+ * the three things a person may do to an incident — run its next step now, resolve it, or show it on the public status page.
  *
  * The kill switches themselves are console settings (`healer_enabled`,
  * `healer_paused_playbooks`) and are changed on the configuration screen, not here, so
@@ -22,6 +22,10 @@ export type HealerOverview = Schemas["HealerOverviewOut"];
 export type HealerPlaybook = Schemas["PlaybookOut"];
 export type HealerIncident = Schemas["IncidentOut"];
 export type HealerAction = Schemas["ActionOut"];
+export type HealerActionTarget = Schemas["HealerActionOut"];
+export type HealerResults = Schemas["HealerResultsOut"];
+export type HealerResult = Schemas["HealerResultOut"];
+export type HealerCheck = Schemas["HealerCheckOut"];
 export type StatusComponentKey = NonNullable<HealerIncident["component"]>;
 
 export const OPS_HEALER_PATH = "/v1/ops/healer";
@@ -29,7 +33,8 @@ export const OPS_HEALER_PATH = "/v1/ops/healer";
 export const opsHealerKeys = {
   overview: ["admin", "healer"] as const,
   incidents: ["admin", "healer", "incidents"] as const,
-  actions: (incidentId: string | null) => ["admin", "healer", "actions", incidentId] as const,
+  results: ["admin", "healer", "results"] as const,
+  actions: (incidentId: string) => ["admin", "healer", "actions", incidentId] as const,
 };
 
 /** The step-up words the API requires (`apps/api/healer/routes.py`). */
@@ -70,14 +75,24 @@ export function useHealerIncidents(): UseQueryResult<HealerPage<HealerIncident>>
         (
           await apiRequest<Schemas["IncidentsOut"]>(
             adminSession(),
-            `${OPS_HEALER_PATH}/incidents?days=7&limit=${HEALER_LIST_LIMIT + 1}`,
+            `${OPS_HEALER_PATH}/incidents?open_only=true&limit=${HEALER_LIST_LIMIT + 1}`,
           )
         ).items,
       ),
   });
 }
 
-export function useHealerActions(incidentId: string | null): UseQueryResult<HealerPage<HealerAction>> {
+/** What came of the healer's work over its week, and its scheduled checks in a line each. */
+export function useHealerResults(): UseQueryResult<HealerResults> {
+  return useQuery({
+    queryKey: opsHealerKeys.results,
+    queryFn: () =>
+      apiRequest<HealerResults>(adminSession(), `${OPS_HEALER_PATH}/results?limit=${HEALER_LIST_LIMIT}`),
+  });
+}
+
+/** One incident's ledger, newest first. */
+export function useHealerActions(incidentId: string): UseQueryResult<HealerPage<HealerAction>> {
   const limit = HEALER_LIST_LIMIT + 1;
   return useQuery({
     queryKey: opsHealerKeys.actions(incidentId),
@@ -86,9 +101,7 @@ export function useHealerActions(incidentId: string | null): UseQueryResult<Heal
         (
           await apiRequest<Schemas["ActionsOut"]>(
             adminSession(),
-            incidentId === null
-              ? `${OPS_HEALER_PATH}/actions?limit=${limit}`
-              : `${OPS_HEALER_PATH}/actions?limit=${limit}&incident_id=${encodeURIComponent(incidentId)}`,
+            `${OPS_HEALER_PATH}/actions?limit=${limit}&incident_id=${encodeURIComponent(incidentId)}`,
           )
         ).items,
       ),

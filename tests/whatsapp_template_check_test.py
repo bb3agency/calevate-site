@@ -106,7 +106,8 @@ async def test_a_lost_verdict_is_read_from_meta_and_recorded(wired: dict[str, An
     result = await whatsapp_meta.check_whatsapp_template({}, _payload(tenant_id, template_id))
     assert result == "approved"
     assert await _status_of(tenant_id, template_id) == "approved"
-    assert wired["alarms"] == []
+    # Meta had decided and its webhook never said so, which an operator is told.
+    assert wired["alarms"] == ["webhook_silent"]
 
 
 async def test_still_pending_after_the_last_check_alarms(wired: dict[str, Any]) -> None:

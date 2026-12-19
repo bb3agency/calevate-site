@@ -460,3 +460,20 @@ describe("HoverCard and PageHeader", () => {
     expect(screen.getByText("3 min 12 s")).toBeTruthy();
   });
 });
+
+describe("ConfirmDialog's confirm button says whether something is taken away", () => {
+  const ask = (tone?: "primary" | "danger") =>
+    render(
+      <ConfirmDialog title="Sure?" confirmLabel="Do it" pendingLabel="Doing…" tone={tone} error={null} onCancel={() => {}} onConfirm={() => {}}>
+        What happens.
+      </ConfirmDialog>,
+    );
+
+  it("is red unless the caller says it is a step forward", () => {
+    const first = ask();
+    expect(screen.getByRole("button", { name: "Do it" }).className).toContain("bg-danger");
+    first.unmount();
+    ask("primary");
+    expect(screen.getByRole("button", { name: "Do it" }).className).not.toContain("bg-danger");
+  });
+});

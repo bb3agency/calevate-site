@@ -1,7 +1,7 @@
 """The few sentences our own call loop says on its own account (D-1097, D-1119).
 
 `voice_lines.json` beside this module is the shipped default. The founder writes over a line,
-one language at a time, on Ops > Call lines; each API process installs what he
+one language at a time, on Ops > How agents speak; each API process installs what he
 wrote (`spoken_lines.install`), and the API sends a call the lines of its language when it opens
 (`VoiceSession.own_lines`), so a change is said on the next call without a deploy. The loop holds
 the same file for a line it was not sent.
@@ -127,10 +127,10 @@ def lines_for(language: str) -> dict[str, str]:
     return {key: said(key, language).text for key in LINE_KEYS}
 
 
-def stand_in_voice() -> tuple[str, str]:
-    """(model, speaker) that can say a last line when the agent's own voice cannot."""
+def stand_in_voice(gender: str | None = None) -> tuple[str, str]:
+    """(model, speaker) that can speak when the agent's own voice, of `gender`, cannot."""
     voice = _raw()["stand_in_voice"]
-    return str(voice["model"]), str(voice["speaker"])
+    return str(voice["model"]), str(voice["male_speaker" if gender == "male" else "speaker"])
 
 
 def problem(language: str, text: str) -> str | None:

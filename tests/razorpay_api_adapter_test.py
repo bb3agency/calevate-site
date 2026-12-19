@@ -336,6 +336,19 @@ async def test_refund_rows_skip_what_they_cannot_read() -> None:
     assert wire.requests[0].url.path == "/v1/refunds"
 
 
+async def test_disputes_are_read_and_a_listing_with_none_omits_its_items() -> None:
+    rows = [{"id": "disp_1", "payment_id": "pay_1", "status": "open"}, "junk"]
+    listed = Wire(lambda _: httpx.Response(200, json={"entity": "collection", "items": rows}))
+    assert await listed.api().list_disputes(since=0, until=1) == rows[:1]
+    assert listed.requests[0].url.path == "/v1/disputes"
+    none = Wire(lambda _: httpx.Response(200, json={"entity": "collection", "has_more": False}))
+    assert await none.api().list_disputes(since=0, until=1) == []
+    broken = Wire(lambda _: httpx.Response(200, json={}))
+    with pytest.raises(ProblemError) as refused:
+        await broken.api().list_disputes(since=0, until=1)
+    assert refused.value.code == "payment_provider_unreadable"
+
+
 async def test_settlements_are_read_and_rows_without_an_id_skipped() -> None:
     items = [
         {"id": "setl_1", "amount": 9900, "status": "processed", "created_at": 5},

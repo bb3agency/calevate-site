@@ -26,7 +26,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any, Final, Literal, Protocol, get_args
 from urllib.parse import quote
 
@@ -43,15 +43,22 @@ from whyb_shared.engine_scope import ENGINE_SEPARATOR, named_handle
 from whyb_shared.events import CallDirection, CallStatus
 from whyb_shared.voice_session import CarrierName
 
+from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
-from apps.api.engine.carrier_refusals import plivo_dial_refusal, plivo_papers_refusal
+from apps.api.core.vendor_money import Currency, VendorAmount, stated_currency, vendor_amount
+from apps.api.engine.carrier_refusals import (
+    number_not_active,
+    plivo_dial_refusal,
+    plivo_papers_refusal,
+)
 from apps.api.engine.dial_pace import take_dial_slot
 from apps.api.engine.number_papers import PLIVO_NUMBER_TYPE, application_not_accepted
 from apps.api.engine.number_shapes import renting_carrier
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts, subaccount_of
+from apps.api.engine.plivo_units import DOCUMENTED, confirmed_currency, plivo_inr_per_usd
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
     EngineRateLimitedError,
@@ -82,12 +89,12 @@ class CarrierCharge:
     """What the phone company says it charged for one call, as it states it.
 
     A vendor fact kept beside our own attested cost, never in place of it: nothing here reaches
-    `unit_cost_paid` (hard rule 7). Plivo names no currency for `TotalCost` (voice/xml/overview)
-    or `total_amount` (voice/api/calls), read 11 Dec 2026, so none is assumed."""
+    `unit_cost_paid` (hard rule 7). The call's amount is in the currency an operator confirmed, or
+    none (`plivo_units`); its streams' is documented, so the two are never added as stated."""
 
-    amount: Decimal
+    amount: VendorAmount
     #: Plivo's per-minute rate for the destination, where the record states one.
-    rate: Decimal | None = None
+    rate: VendorAmount | None = None
     #: The seconds Plivo billed, after its own billing step.
     billed_s: int | None = None
     #: `callback` is the hangup notice; `record` is the call record alone; `whole` is the record
@@ -97,12 +104,7 @@ class CarrierCharge:
     #: call ("List All Audio Streams", `billed_amount` "Cost in USD",
     #: https://www.plivo.com/docs/voice-agents/audio-streaming/api/audio-streams.md, read
     #: 11 Dec 2026). None until they were read.
-    streams: Decimal | None = None
-
-    @property
-    def total(self) -> Decimal:
-        """The call and its streams, each as Plivo stated it."""
-        return self.amount + (self.streams or Decimal(0))
+    streams: VendorAmount | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,35 +147,31 @@ def _seconds(value: object) -> int | None:
     return int(text) if text.isdigit() else None
 
 
-def _usd(value: object) -> Decimal | None:
-    """Plivo's `monthly_rental_rate` as it states it, "Monthly rental fee in USD"
-    (`plivo/numbers_phone-numbers.md`); None when the row states none. An India account's is in
-    rupees whatever the field is called (`campaigns/number_accounts.rent_currency`), so it is
-    shown and never metered."""
-    try:
-        return None if value is None else Decimal(str(value))
-    except InvalidOperation:
-        return None
+def _rent_usd(row: Mapping[str, Any]) -> Decimal | None:
+    """A number's monthly rent as Plivo states it; None when the row states none. Its unit is
+    `rent_currency`'s to say, beside it: the field is named for what Plivo documents. Shown to
+    operators and never metered: the cost of a number is the rent an operator attests."""
+    rent = vendor_amount(row.get("monthly_rental_rate"), currency=rent_currency("pipecat"))
+    return None if rent is None else rent.figure
 
 
-def _amount(value: object) -> Decimal | None:
-    """A non-negative figure the vendor states as text; None for anything else."""
-    try:
-        found = None if value is None or str(value).strip() == "" else Decimal(str(value).strip())
-    except InvalidOperation:
-        return None
-    return found if found is not None and found.is_finite() and found >= 0 else None
+def rent_currency(engine: str | None) -> Currency | None:
+    """What the rents of the account behind `engine` are in; None while nobody has confirmed it.
+    Plivo documents dollars ("Monthly rental fee in USD", `numbers/phone-numbers.md`) and says an
+    India account pays in rupees, so its figure is in what an operator confirmed for its price
+    list, which holds the same rents. Every other account we rent through states dollars."""
+    return confirmed_currency("price_list") if engine == "pipecat" else "USD"
 
 
 def _plivo_charge(
-    amount: object, rate: object, billed: object, source: Literal["callback", "record"]
+    amount: VendorAmount | None,
+    rate: VendorAmount | None,
+    billed: object,
+    source: Literal["callback", "record"],
 ) -> CarrierCharge | None:
-    stated = _amount(amount)
-    if stated is None:
+    if amount is None:
         return None
-    return CarrierCharge(
-        amount=stated, rate=_amount(rate), billed_s=_seconds(billed), source=source
-    )
+    return CarrierCharge(amount=amount, rate=rate, billed_s=_seconds(billed), source=source)
 
 
 def _digits(e164: str) -> str:
@@ -337,9 +335,12 @@ def read_event(carrier: CarrierName, fields: Mapping[str, Any]) -> CarrierEvent 
             status = _plivo_unanswered(cause, status)
         ended = None
         # "Completed Call Parameters" (https://www.plivo.com/docs/voice/xml/overview.md, read
-        # 11 Dec 2026): `BillDuration` seconds and `TotalCost`, currency not stated.
+        # 19 Dec 2026): `BillDuration` seconds and `TotalCost`, currency not stated.
         charged = _plivo_charge(
-            fields.get("TotalCost"), None, fields.get("BillDuration"), "callback"
+            vendor_amount(fields.get("TotalCost"), currency=confirmed_currency("charge")),
+            None,
+            fields.get("BillDuration"),
+            "callback",
         )
     else:
         call_id = str(fields.get("CallSid") or "")
@@ -486,16 +487,16 @@ class _Http:
 @dataclass(frozen=True, slots=True)
 class CarrierAccount:
     """Our Plivo account as its "Get account details" answer states it
-    (https://www.plivo.com/docs/account/api/account.md, read 11 Dec 2026).
+    (https://www.plivo.com/docs/account/api/account.md, read 19 Dec 2026).
 
     `cash_credits` is documented as "Account credits in USD", while India accounts pay in INR
-    only (`faq/billing-and-invoices/payments`). Which one an India account reports is UNKNOWN,
-    so the figure is kept exactly as stated and never converted. The documented answer names
-    neither a currency nor a data region; each is read only if the answer carries a field of
-    that name, and is None otherwise."""
+    only (`faq/billing-and-invoices/payments`), so its currency is the answer's own, else the one
+    an operator confirmed (`plivo_units`). The documented answer names neither a currency nor a
+    data region; each is read only if the answer carries a field of that name."""
 
-    balance: Decimal | None
-    currency: str | None
+    balance: VendorAmount | None
+    #: Only where the answer itself named one.
+    currency: Currency | None
     #: `standard` for paid accounts, `developer` for a free trial.
     account_type: str | None
     #: `prepaid` or `postpaid`.
@@ -511,9 +512,12 @@ def _word(value: object) -> str | None:
 
 def read_account(body: Mapping[str, Any]) -> CarrierAccount:
     recharge = body.get("auto_recharge")
+    stated = stated_currency(body.get("currency"))
     return CarrierAccount(
-        balance=_amount(body.get("cash_credits")),
-        currency=_word(body.get("currency")),
+        balance=vendor_amount(
+            body.get("cash_credits"), currency=stated or confirmed_currency("balance")
+        ),
+        currency=stated,
         account_type=_word(body.get("account_type")),
         billing_mode=_word(body.get("billing_mode")),
         auto_recharge=recharge if isinstance(recharge, bool) else None,
@@ -531,8 +535,15 @@ def account_note(body: Mapping[str, Any]) -> str:
         + f", billing {held.billing_mode or 'not stated'}."
     ]
     if held.balance is not None:
-        unit = held.currency or "currency not stated; Plivo's documents say USD"
-        said.append(f"Balance {held.balance} ({unit}), shown as Plivo states it.")
+        rupees = held.balance.in_rupees(plivo_inr_per_usd())
+        said.append(
+            f"Balance {held.balance.figure} credits"
+            + (
+                " (unit not confirmed: compare it with Plivo's console, then record what it is in)."
+                if rupees is None
+                else f", {rupees.normalize():f} rupees."
+            )
+        )
     said.append(
         f"Data region: {held.region}."
         if held.region
@@ -582,6 +593,16 @@ async def line_of_number(line: Carrier, ours: str | None, *, strict: bool = Fals
             raise
         log.warning("carrier_number_account_unread", extra={"code": exc.code})
         return line
+
+
+def _not_usable_yet(answered: Mapping[str, Any]) -> bool:
+    """Does Plivo's answer to a purchase say the number is anything but `Success`? An answer
+    naming no status is the documented 201, which is success."""
+    return any(
+        str(row.get("status") or "success").lower() != "success"
+        for row in answered.get("numbers") or ()
+        if isinstance(row, dict)
+    )
 
 
 class PlivoCarrier:
@@ -760,7 +781,7 @@ class PlivoCarrier:
         stated = await self.call(carrier_call_id)
         return stated is not None and not stated.terminal
 
-    async def stream_charges(self, carrier_call_id: str) -> Decimal | None:
+    async def stream_charges(self, carrier_call_id: str) -> VendorAmount | None:
         """The summed `billed_amount` of a call's audio streams; None when no stream states one.
         A call of ours has one stream, and one more per caller taken back, far under a page."""
         safe = quote(carrier_call_id, safe="")
@@ -772,11 +793,12 @@ class PlivoCarrier:
             absent_is_success=True,
         )
         billed = [
-            found
+            found.figure
             for row in listed.get("objects") or ()
-            if isinstance(row, dict) and (found := _amount(row.get("billed_amount"))) is not None
+            if isinstance(row, dict)
+            and (found := vendor_amount(row.get("billed_amount"), currency=DOCUMENTED)) is not None
         ]
-        return sum(billed, Decimal(0)) if billed else None
+        return VendorAmount(sum(billed, Decimal(0)), DOCUMENTED) if billed else None
 
     async def charge(self, carrier_call_id: str) -> CarrierCharge | None:
         """Plivo's charge for a call that is over: its record's amount and its streams'. None
@@ -817,12 +839,14 @@ class PlivoCarrier:
                 ended_at=_instant(record.get("end_time")),
                 duration_s=duration,
                 cause=cause[:64],
-                # The Call object (https://www.plivo.com/docs/voice/api/calls.md, read 11 Dec
+                # The Call object (https://www.plivo.com/docs/voice/api/calls.md, read 19 Dec
                 # 2026): `total_amount` "charged for the call" and `total_rate` per minute, no
                 # currency named; `billed_duration` after the billing step.
                 charged=_plivo_charge(
-                    record.get("total_amount"),
-                    record.get("total_rate"),
+                    vendor_amount(
+                        record.get("total_amount"), currency=confirmed_currency("charge")
+                    ),
+                    vendor_amount(record.get("total_rate"), currency=confirmed_currency("charge")),
                     record.get("billed_duration") or record.get("bill_duration"),
                     "record",
                 ),
@@ -854,6 +878,10 @@ class PlivoCarrier:
         return read_account(await self.request("GET", "/", route="/"))
 
     async def search(self, query: NumberSearch) -> Sequence[AvailableNumber]:
+        """Numbers for sale, a page at a time up to `query.most`: "limit: Results per page.
+        Maximum 20", `offset`, and `pattern` as a prefix after the country code
+        (`https://www.plivo.com/docs/numbers/phone-numbers.md`, Search, read 19 Dec 2026). One
+        under a `restriction` is left out: it could not be used once bought."""
         params: dict[str, Any] = {"country_iso": query.country, "services": "voice", "limit": 20}
         if query.country == "IN":
             # A business application covers one number type, and ours are filed for this one
@@ -861,16 +889,27 @@ class PlivoCarrier:
             params["type"] = PLIVO_NUMBER_TYPE
         if query.pattern:
             params["pattern"] = query.pattern
-        found = await self.request("GET", "/PhoneNumber/", route="/PhoneNumber/", params=params)
+        rows: list[dict[str, Any]] = []
+        read = 0
+        while read < query.most:
+            page = await self.request(
+                "GET", "/PhoneNumber/", route="/PhoneNumber/", params={**params, "offset": read}
+            )
+            found = [row for row in page.get("objects") or () if isinstance(row, dict)]
+            rows += found
+            read += len(found)
+            total = (page.get("meta") or {}).get("total_count")
+            if not found or not isinstance(total, int) or read >= total:
+                break
         return [
             AvailableNumber(
                 e164=plus(row.get("number")),
                 provider="plivo",
                 region=str(row.get("city") or row.get("region") or "") or None,
-                monthly_price_usd=_usd(row.get("monthly_rental_rate")),
+                monthly_price_usd=_rent_usd(row),
             )
-            for row in found.get("objects") or ()
-            if isinstance(row, dict) and row.get("voice_enabled") and not row.get("restriction")
+            for row in rows[: query.most]
+            if row.get("voice_enabled") and not row.get("restriction")
         ]
 
     async def buy(self, spec: NumberSpec) -> ProvisionedNumber:
@@ -881,12 +920,16 @@ class PlivoCarrier:
         It is bought into the sub-account the application was filed for, answering through that
         sub-account's own application: "If the application was filed for a subaccount, buy the
         number for that subaccount" (`https://www.plivo.com/docs/numbers/phone-numbers.md`, Buy,
-        read 11 Dec 2026), with the main credentials this request is always made with."""
+        read 11 Dec 2026), with the main credentials this request is always made with.
+
+        Only a number the answer calls `Success` is ours to use. The same page: one that still
+        needs documents is `pending`, and neither answers nor calls, so it is given back and
+        refused rather than recorded as a working number."""
         assert spec.e164 is not None
         if spec.country == "IN" and spec.application_ref is None:
             raise application_not_accepted()
         number = _digits(spec.e164)
-        await self.request(
+        answered = await self.request(
             "POST",
             f"/PhoneNumber/{number}/",
             route="/PhoneNumber/{number}/",
@@ -901,12 +944,38 @@ class PlivoCarrier:
                 **({"subaccount": spec.account_ref} if spec.account_ref else {}),
             },
         )
+        if _not_usable_yet(answered):
+            await self._give_back_unusable(spec.e164, number)
+            raise number_not_active()
         return ProvisionedNumber(
             e164=spec.e164,
             provider="plivo",
             engine_number_ref=number,
             engine_owned=True,
             account_ref=spec.account_ref,
+        )
+
+    async def _give_back_unusable(self, e164: E164, ref: str) -> None:
+        given_back = True
+        try:
+            await self.release(e164, ref)
+        except ProblemError:
+            given_back = False
+        alert(
+            "CORE_LOGIC",
+            "number_rented_not_usable",
+            detail=(
+                "Plivo rented a number but says it cannot be used until documents are approved, "
+                "so it was not given to the client. "
+                + (
+                    "It was given back; Plivo may still charge its first month."
+                    if given_back
+                    else "Giving it back failed too: unrent it in Plivo's console, or it is "
+                    "charged every month with nobody using it."
+                )
+                + " Check the client's application there (runbook: carriers, Plivo)."
+            ),
+            given_back=str(given_back),
         )
 
     async def release(self, e164: E164, ref: str) -> None:
@@ -932,7 +1001,7 @@ class PlivoCarrier:
                     e164=plus(row.get("number")),
                     provider="plivo",
                     engine_number_ref=ref,
-                    monthly_rental_usd=_usd(row.get("monthly_rental_rate")),
+                    monthly_rental_usd=_rent_usd(row),
                     engine_owned=True,
                     account_ref=subaccount_of(row) or owner,
                 )

@@ -650,8 +650,9 @@ async def test_a_maintenance_window_holds_automatic_repairs(
             {"id": window_id, "st": state},
         )
         await session.execute(
+            # First in the batch one tick takes, however many other tests left due.
             text(
-                "UPDATE heal_incidents SET next_attempt_at = now() - interval '1 minute' "
+                "UPDATE heal_incidents SET next_attempt_at = now() - interval '1 year' "
                 "WHERE id = :i"
             ),
             {"i": incident.id},

@@ -1,4 +1,4 @@
-"""Ops > Spoken style: the founder reviews how agents speak each language (D-744).
+"""Ops > How agents speak: how agents speak each language, entry by entry (D-744).
 
     GET  /v1/ops/spoken-style                       every language: review state and counts
     GET  /v1/ops/spoken-style/{language}            one language: every entry, its working
@@ -11,6 +11,9 @@ An entry change touches the working copy only, so it takes no step-up (it is the
 primary action, repeated entry by entry) and is audited. Publishing is what reaches callers:
 it is step-up confirmed, audited, and queues a platform live-apply (D-720) in the same
 transaction, so every live agent is republished with the reviewed words.
+
+One publish covers the whole language review (`ops/speak_review_routes`): the entries here and
+the lines callers hear that were decided there (`ops/line_review`).
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ from whyb_shared.spoken_style import (
     style_for,
 )
 
+from apps.api.agents.languages import every_client_language_tags
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
@@ -43,6 +47,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
+from apps.api.ops import call_words_store, line_review
 from apps.api.ops import spoken_style_store as store
 
 router = APIRouter(prefix="/v1/ops/spoken-style", tags=["ops"])
@@ -108,6 +113,8 @@ class EntryOut(BaseModel):
     published_value: EntryValue | None
     #: True when the working copy differs from what is published.
     unpublished: bool
+    #: The newest change of this entry, which an undo names; null when nobody changed it.
+    revision: int | None
 
 
 class PublicationOut(BaseModel):
@@ -134,8 +141,14 @@ class LanguageSummaryOut(BaseModel):
     reviewed_on: str | None
     total: int
     approved: int
-    #: Entry changes made since the last publication.
+    #: Entries and lines that differ from what is published.
     unpublished_changes: int
+    #: Clients may have an agent in this language.
+    in_use: bool
+    #: Everything the review asks about, the lines callers hear included, and how much of it
+    #: nobody has decided yet.
+    review_total: int
+    review_left: int
 
 
 class LanguageOut(LanguageSummaryOut):
@@ -181,13 +194,13 @@ def _language_name(tag: str) -> str:
     return language.english_name if language is not None else tag
 
 
-def _known(tag: str) -> str:
+def known_language(tag: str) -> str:
     if tag not in languages():
         raise ProblemError.not_found("Spoken style language")
     return tag
 
 
-async def _view(session: AsyncSession, tag: str) -> LanguageOut:
+async def language_view(session: AsyncSession, tag: str) -> LanguageOut:
     """The working copy beside what is published, entry by entry."""
     file_entries: dict[tuple[str, str], StyleEntry] = {
         (e.kind, e.key): e for e in default_entries(tag)
@@ -227,7 +240,9 @@ async def _view(session: AsyncSession, tag: str) -> LanguageOut:
                 origin="file" if file_entry is not None else "added",
                 value=_value_out(value),
                 published_value=_value_out(published_value),
-                unpublished=state is not None and (pub_state is None or pub_state.seq != state.seq),
+                unpublished=state is not None
+                and (value, approved) != (published_value, published_ok),
+                revision=state.seq if state is not None else None,
             )
         )
     # Reviewed when a publication exists and every entry it puts in force carries the
@@ -236,6 +251,7 @@ async def _view(session: AsyncSession, tag: str) -> LanguageOut:
     live = [e for e in entries if e.status != "retired"]
     history = await store.publication_history(session, language=tag)
     style = style_for(tag)
+    lines = line_review.line_items(await call_words_store.latest(session), tag)
     return LanguageOut(
         language=tag,
         name=_language_name(tag),
@@ -245,7 +261,12 @@ async def _view(session: AsyncSession, tag: str) -> LanguageOut:
         reviewed_on=publication.reviewed_on if publication is not None else None,
         total=len(live),
         approved=sum(1 for e in live if e.status == "approved"),
-        unpublished_changes=sum(1 for e in entries if e.unpublished),
+        unpublished_changes=sum(1 for e in entries if e.unpublished)
+        + sum(1 for line in lines if line.unpublished),
+        in_use=tag in every_client_language_tags(),
+        review_total=len(entries) + len(lines),
+        review_left=sum(1 for e in entries if e.status == "needs_review")
+        + sum(1 for line in lines if not line.approved),
         entries=entries,
         history=[
             PublicationOut(
@@ -278,7 +299,7 @@ async def list_spoken_styles(session: GlobalSession, _operator: StyleOperator) -
     # speak (`default_agent_language`); the rest in the file's order.
     start = get_settings().default_agent_language
     tags = sorted(languages(), key=lambda tag: tag != start)
-    return SpokenStyleOut(languages=[_summary(await _view(session, tag)) for tag in tags])
+    return SpokenStyleOut(languages=[_summary(await language_view(session, tag)) for tag in tags])
 
 
 @router.get(
@@ -290,7 +311,7 @@ async def list_spoken_styles(session: GlobalSession, _operator: StyleOperator) -
 async def read_spoken_style(
     session: GlobalSession, _operator: StyleOperator, language: LanguageTag
 ) -> LanguageOut:
-    return await _view(session, _known(language))
+    return await language_view(session, known_language(language))
 
 
 def _refuse(code: str, title: str, detail: str) -> ProblemError:
@@ -305,7 +326,7 @@ def _new_key(kind: str, change: EntryChangeIn) -> str:
     return f"{kind.replace('_', '-')}-{secrets.token_hex(3)}"
 
 
-async def _lock_language(session: AsyncSession, tag: str) -> None:
+async def lock_language(session: AsyncSession, tag: str) -> None:
     """Serialise entry changes and publications of one language, held to commit.
 
     A publication covers every revision up to the highest `seq` it reads. Unlocked, an
@@ -318,7 +339,7 @@ async def _lock_language(session: AsyncSession, tag: str) -> None:
     )
 
 
-def _no_actor() -> ProblemError:
+def no_actor() -> ProblemError:
     return ProblemError(
         kind="auth",
         code="spoken_style_actor_unknown",
@@ -344,10 +365,23 @@ async def change_entry(
     principal: StyleOperator,
     language: LanguageTag,
 ) -> LanguageOut:
-    tag = _known(language)
+    tag = known_language(language)
+    await record_change(session, tag=tag, change=change, principal=principal, request=request)
+    return await language_view(session, tag)
+
+
+async def record_change(
+    session: AsyncSession,
+    *,
+    tag: str,
+    change: EntryChangeIn,
+    principal: Principal,
+    request: Request,
+) -> str:
+    """Write one change to the working copy, audited. Returns the entry's key."""
     if principal.user_id is None:
-        raise _no_actor()
-    await _lock_language(session, tag)
+        raise no_actor()
+    await lock_language(session, tag)
     kind = change.kind
     file_entries = {(e.kind, e.key): e for e in default_entries(tag)}
     working = await store.entry_states(session, language=tag)
@@ -434,16 +468,83 @@ async def change_entry(
         actor_id=principal.user_id,
         follows_file=follows_file,
     )
+    await _audit_change(
+        session, principal, request, action=change.action, seq=seq, tag=tag, kind=kind, key=key
+    )
+    return key
+
+
+async def undo_change(
+    session: AsyncSession,
+    *,
+    tag: str,
+    kind: EntryKind,
+    key: str,
+    revision: int | None,
+    principal: Principal,
+    request: Request,
+) -> None:
+    """Put an entry back to what it was before its newest change, which must still be
+    `revision`. The table is append-only, so an undo is one more revision holding the earlier
+    state; an entry nobody had changed before goes back to the file's words, not approved."""
+    if principal.user_id is None:
+        raise no_actor()
+    await lock_language(session, tag)
+    newest = await store.newest_revisions(session, language=tag, kind=kind, key=key)
+    if not newest or newest[0].seq != revision:
+        raise changed_since()
+    if len(newest) > 1:
+        back = newest[1]
+        value, approved, follows_file = back.value, back.approved, back.follows_file
+    else:
+        shipped = next((e for e in default_entries(tag) if (e.kind, e.key) == (kind, key)), None)
+        value = dict(shipped.value) if shipped is not None else None
+        approved, follows_file = False, shipped is not None
+    seq = await store.add_revision(
+        session,
+        language=tag,
+        kind=kind,
+        key=key,
+        value=value,
+        approved=approved,
+        actor_id=principal.user_id,
+        follows_file=follows_file,
+    )
+    await _audit_change(
+        session, principal, request, action="undo", seq=seq, tag=tag, kind=kind, key=key
+    )
+
+
+def changed_since() -> ProblemError:
+    return ProblemError(
+        kind="conflict",
+        code="spoken_style_changed_since",
+        title="This was changed again",
+        detail="Somebody changed this after you did, so there is nothing of yours to undo.",
+        remediation="Open the review again to see what it says now.",
+    )
+
+
+async def _audit_change(
+    session: AsyncSession,
+    principal: Principal,
+    request: Request,
+    *,
+    action: str,
+    seq: int,
+    tag: str,
+    kind: str,
+    key: str,
+) -> None:
     await write_audit(
         session,
-        action=f"platform.spoken_style_{change.action}",
+        action=f"platform.spoken_style_{action}",
         actor=principal,
         object_type="spoken_style_revisions",
         object_id=str(seq),
         ip=client_request_ip(request),
         summary={"language": tag, "kind": kind, "key": key},
     )
-    return await _view(session, tag)
 
 
 @router.post(
@@ -452,7 +553,8 @@ async def change_entry(
     summary="Publish a language's reviewed spoken style to every live agent (step-up, audited)",
     description=(
         "Every entry change of this language so far becomes what prompts, starters and the "
-        "script writer read, stamped with the reviewer's name, and every live agent is "
+        "script writer read, every line decided in the review becomes what callers hear, "
+        "stamped with the reviewer's name, and every live agent is "
         "republished with it (live apply, scope platform). Requires `X-Confirm-Action: "
         "publish_spoken_style:<language>`."
     ),
@@ -468,14 +570,15 @@ async def publish_spoken_style(
     tasks: BackgroundTasks,
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> LanguageOut:
-    tag = _known(language)
+    tag = known_language(language)
     step_up.require(x_confirm_action, publish_confirmation(tag))
     if principal.user_id is None:
-        raise _no_actor()
-    await _lock_language(session, tag)
+        raise no_actor()
+    await lock_language(session, tag)
     through = await store.last_revision(session, language=tag)
     previous = (await store.latest_publications(session)).get(tag)
-    if through == 0 or (previous is not None and previous.through_revision == through):
+    lines = await line_review.publish_lines(session, tag=tag, actor_id=principal.user_id)
+    if not lines and through == (previous.through_revision if previous is not None else 0):
         raise ProblemError(
             kind="conflict",
             code="spoken_style_nothing_to_publish",
@@ -508,12 +611,29 @@ async def publish_spoken_style(
             "through_revision": through,
             "reviewer_name": publication.reviewer_name,
             "live_apply_run": str(run_id),
+            "lines": lines,
         },
     )
     # This process reads the new words at once; every other within its poll, and the
     # live-apply walk refreshes before it publishes.
     tasks.add_task(store.refresh_spoken_style)
-    return await _view(session, tag)
+    if lines:
+        tasks.add_task(call_words_store.refresh_call_words)
+    return await language_view(session, tag)
 
 
-__all__ = ["publish_confirmation", "router"]
+__all__ = [
+    "EntryChangeIn",
+    "EntryOut",
+    "EntryValue",
+    "LanguageOut",
+    "changed_since",
+    "known_language",
+    "language_view",
+    "lock_language",
+    "no_actor",
+    "publish_confirmation",
+    "record_change",
+    "router",
+    "undo_change",
+]

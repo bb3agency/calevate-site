@@ -31,13 +31,13 @@ from whyb_shared.extraction import GoalVerdict
 from apps.api.agents.service import outbound_number_provider
 from apps.api.campaigns import archive as campaign_archive
 from apps.api.campaigns import (
-    bolna_own_numbers,
     brief,
     controls,
     engine_numbers,
     estimate,
     line_types,
     number_holds,
+    own_numbers,
     results,
     scheduling,
     service,
@@ -939,11 +939,7 @@ async def list_numbers(
     ).all()
     holding = outbound_number_provider()
     held = await number_holds.held_numbers(session)
-    bought_on_bolna = (
-        await bolna_own_numbers.bought_by_client(session)
-        if any(r[9] == bolna_own_numbers.BOLNA for r in rows)
-        else frozenset()
-    )
+    bought_itself = await own_numbers.bought_by_client(session) if rows else {}
     out: list[NumberOut] = []
     for r in rows:
         on_hold = r[0] in held
@@ -978,7 +974,7 @@ async def list_numbers(
                 places_calls=not on_hold and service.number_dial_refusal(r[9], r[6]) is None,
                 held=on_hold,
                 release_at=held.get(r[0]),
-                releasable=r[0] in bought_on_bolna,
+                releasable=r[0] in bought_itself,
             )
         )
     return out

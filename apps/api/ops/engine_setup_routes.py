@@ -155,8 +155,8 @@ class CarrierBalanceOut(_Out):
     configured: bool
     #: The last figure read, exactly as Plivo stated it; null until one was.
     balance: str | None
-    #: Only where Plivo's answer named one. Its documents say USD; India accounts pay in INR.
-    currency: str | None
+    #: "₹1,000 (12.5 credits)", or the bare figure saying its unit is not confirmed.
+    shown: str | None
     account_type: str | None
     billing_mode: str | None
     read_at: datetime | None
@@ -507,6 +507,7 @@ _OWN_ACCOUNTS: Final[tuple[tuple[str, str], ...]] = (
     ("sarvam_voice_api_key", "Sarvam, hearing and Clear voices"),
     ("gemini_api_key", "Google, the answers"),
     ("cartesia_api_key", "Cartesia, Studio voices"),
+    ("gnani_api_key", "Gnani, Clear voices"),
 )
 _KEY_ANSWERS: Final[dict[ProbeOutcome, str]] = {
     "accepted": "It answered.",
@@ -526,7 +527,13 @@ async def _own_accounts(cfg: Settings) -> list[SetupProbeOut]:
             said=_KEY_ANSWERS.get(found.outcome, "It did not answer, so the key was not checked."),
         )
 
-    return list(await asyncio.gather(*(ask(key, label) for key, label in _OWN_ACCOUNTS)))
+    # Gnani is an extra: a call service with no key for it has nothing missing.
+    asked = [
+        (key, label)
+        for key, label in _OWN_ACCOUNTS
+        if key != "gnani_api_key" or cfg.gnani_voices_enabled or cfg.gnani_api_key
+    ]
+    return list(await asyncio.gather(*(ask(key, label) for key, label in asked)))
 
 
 #: Bolna's provider names for our three keys, as an operator knows the companies.
@@ -640,7 +647,7 @@ async def carrier_balance(_: Operator, engine: EngineId) -> CarrierBalanceOut:
     return CarrierBalanceOut(
         configured=carrier("plivo").ready(),
         balance=held.balance,
-        currency=held.currency,
+        shown=held.shown(),
         account_type=held.account_type,
         billing_mode=held.billing_mode,
         read_at=_instant(held.read_at),

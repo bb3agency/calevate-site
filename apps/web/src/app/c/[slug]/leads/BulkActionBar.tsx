@@ -307,6 +307,7 @@ export function BulkActionBar({
         <ConfirmDialog
           title={`${verb} for ${formatCount(count)} ${count === 1 ? "lead" : "leads"}?`}
           confirmLabel={`Apply to ${formatCount(count)}`}
+          tone="primary"
           pendingLabel="Applying…"
           status={runStatus}
           confirmDisabled={!armed}

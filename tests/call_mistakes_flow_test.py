@@ -1,6 +1,6 @@
 """Mistakes on real calls, end to end (D-949): the pipeline records them, the owner sees
-them on the call and the agent, the operator marks a kind fixed, and a later call that
-shows it again is the mistake coming back."""
+them on the call and the agent, and the operator notes what was changed. The states are in
+`tests/mistake_board_2026_12_19_test.py`."""
 
 from __future__ import annotations
 
@@ -157,8 +157,6 @@ async def test_a_real_call_is_checked_and_the_owner_sees_what_went_wrong(
     assert listed.status_code == 200, listed.text
     body = listed.json()
     assert body["window_days"] == call_mistakes.WINDOW_DAYS
-    # `platform_mistake_fixes` is platform state another test may already have written, so
-    # the state is whichever the fixes on record make it; the next test drives each one.
     assert {(m["kind"], m["calls"]) for m in body["items"]} == {
         ("false_history", 1),
         ("said_again", 1),
@@ -202,92 +200,25 @@ async def test_an_earlier_enquiry_is_no_mistake_when_the_number_was_on_file(
     assert {"said_again", "asked_again"} <= set(kinds)
 
 
-async def test_a_fixed_mistake_that_comes_back_is_raised(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    raised: list[tuple[str, dict[str, Any]]] = []
-    monkeypatch.setattr(call_mistakes, "alert", lambda stage, code, **kw: raised.append((code, kw)))
-    tenant_id, agent_id = await _tenant()
-    admin_id, admin = await _operator()
-    # Fixed ten minutes ago, so a call placed now started after the fix. Written as the
-    # route writes it, back-dated; the route itself is driven on another kind below.
-    fixed_at = datetime.now(UTC) - timedelta(minutes=10)
-    before_fix = fixed_at - timedelta(minutes=10)
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO platform_mistake_fixes (id, kind, note, fixed_by, fixed_at) "
-                "VALUES (:id, 'said_again', 'HOW TO SPEAK reworded', :by, :at)"
-            ),
-            {"id": uuid7(), "by": admin_id, "at": fixed_at},
-        )
+async def test_a_note_is_kept_and_decides_nothing() -> None:
+    _admin_id, admin = await _operator()
     async with _client() as http:
-        fixed = await http.post(
+        before = (await http.get(BOARD, headers=admin)).json()
+        noted = await http.post(
             f"{BOARD}/opened_again/fixed", headers=admin, json={"note": "START rule reworded"}
         )
-        assert fixed.status_code == 200, fixed.text
-        assert fixed.json()["kind"] == "opened_again"
         unknown = await http.post(f"{BOARD}/no_such_kind/fixed", headers=admin, json={"note": "x"})
         blank = await http.post(f"{BOARD}/opened_again/fixed", headers=admin, json={"note": "   "})
+        after = (await http.get(BOARD, headers=admin)).json()
+    assert noted.status_code == 200, noted.text
+    assert noted.json()["kind"] == "opened_again"
     assert unknown.status_code == 404
     assert blank.status_code in (400, 422)
-
-    # A call placed before the fix and read after it is not the mistake coming back.
-    old_call = uuid7()
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, "
-                "started_at, created_at, updated_at) VALUES (:id, :t, :a, :e, 'outbound', "
-                "'completed', :s, now(), now())"
-            ),
-            {
-                "id": old_call,
-                "t": tenant_id,
-                "a": agent_id,
-                "e": f"exec_{uuid.uuid4().hex}",
-                "s": before_fix,
-            },
-        )
-    back = await call_mistakes.record_call_mistakes(
-        tenant_id=tenant_id,
-        agent_id=agent_id,
-        call_id=old_call,
-        call_started_at=before_fix,
-        found={"said_again": 3},
+    [was], [now] = (
+        [m for m in board["items"] if m["kind"] == "opened_again"] for board in (before, after)
     )
-    assert back == []
-    # Only the healer's fix opening (D-985) is raised for a call placed before the fix.
-    assert [code for code, _kw in raised if code != "call_mistake_seen"] == []
-
-    await _real_call(tenant_id, agent_id, monkeypatch)
-    assert {kw["reason"] for code, kw in raised if code == "call_mistake_back"} == {"said_again"}
-    # A kind with no fix on record is raised as new, once for the account.
-    assert {code for code, _kw in raised} <= {
-        "call_mistake_back",
-        "call_mistake_new",
-        "call_mistake_seen",
-    }
-    assert "said_again" not in {kw["reason"] for code, kw in raised if code == "call_mistake_new"}
-
-    headers = await _org_headers(tenant_id)
-    async with _client() as http:
-        items = (await http.get(f"/v1/agents/{agent_id}/call-mistakes", headers=headers)).json()[
-            "items"
-        ]
-        board = (await http.get(BOARD, headers=admin)).json()
-    said = next(m for m in items if m["kind"] == "said_again")
-    # The agent's own script fix (D-985) is what the owner reads; the platform board below
-    # still says the platform rule did not hold.
-    assert (said["state"], said["calls"]) == ("script_fixing", 2)
-    # Still happening comes first.
-    assert items[0]["kind"] == "said_again"
-    row = next(m for m in board["items"] if m["kind"] == "said_again")
-    assert row["state"] == "back"
-    assert row["fix_note"] == "HOW TO SPEAK reworded"
-    assert row["fixed_by"] == "Ops Mistakes"
-    assert row["calls_since_fix"] >= 1 and row["accounts_30d"] >= 1
-    assert {m["kind"] for m in board["items"]} == set(call_mistakes.LESSONS)
+    assert now["note"] == "START rule reworded" and now["noted_by"] == "Ops Mistakes"
+    assert now["state"] == was["state"]
 
 
 async def test_the_board_and_the_fix_are_the_operators_only() -> None:
@@ -377,12 +308,10 @@ async def test_a_kind_never_fixed_is_raised_once_per_account(
     ]
 
 
-async def test_the_board_names_the_rule_and_the_latest_call() -> None:
+async def test_the_board_names_the_rule() -> None:
     _admin_id, admin = await _operator()
     async with _client() as http:
         board = (await http.get(BOARD, headers=admin)).json()
     rows = {row["kind"]: row for row in board["items"]}
     assert rows["goodbye_while_asking"]["rule"].startswith("HOW TO SPEAK")
     assert rows["third_person"]["rule"] == ""
-    seen = [row for row in board["items"] if row["last_call_id"]]
-    assert all(row["last_client_slug"] for row in seen)

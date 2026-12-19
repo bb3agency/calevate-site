@@ -19,6 +19,7 @@ from apps.api.campaigns import line_types
 from apps.api.compliance.audit import write_audit
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.core.vendor_money import VendorAmount
 from apps.api.db.session import untenanted_session
 from apps.api.engine import carriers, plivo_reads
 from apps.api.engine.carriers import PlivoCarrier
@@ -190,7 +191,10 @@ async def test_a_recording_is_deleted_once_and_a_refusal_is_raised() -> None:
     assert sent[0].url.path == "/v1/Account/MATEST/Recording/rec-1/"
 
 
-async def test_the_india_price_list_is_read_as_plivo_states_it() -> None:
+async def test_the_india_price_list_is_read_as_plivo_states_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "plivo_price_list_currency", None)
     sent: list[httpx.Request] = []
     body = {
         "country_iso": "IN",
@@ -203,10 +207,10 @@ async def test_the_india_price_list_is_read_as_plivo_states_it() -> None:
     client = _carrier(lambda _request: httpx.Response(200, json=body), sent)
     listed = await plivo_reads.india_price_list(client=client)
     assert sent[0].url.params["country_iso"] == "IN"
-    assert listed.inbound_per_min == Decimal("0.00850")
-    assert listed.outbound_per_min == Decimal("0.0075")
-    assert listed.number_month == Decimal("2.50000")
-    assert listed.currency is None
+    assert listed.inbound_per_min == VendorAmount(Decimal("0.00850"), None)
+    assert listed.outbound_per_min == VendorAmount(Decimal("0.0075"), None)
+    assert listed.number_month == VendorAmount(Decimal("2.50000"), None)
+    assert (listed.currency, listed.currency_from) == (None, None)
 
 
 async def test_a_price_list_naming_its_currency_or_missing_figures_says_so() -> None:
@@ -388,9 +392,38 @@ async def test_prices_stated_in_dollars_are_not_compared_with_rupees(
     monkeypatch.setattr(get_settings(), "plivo_price_list_currency", "INR")
     _held(monkeypatch, _prices("0.0085", "0.0075", "1.00", currency="USD"))
     assert await jobs.check_carrier_prices({}) == "not_compared"
-    assert "in USD" in raised[0][1]
+    assert "Plivo's rupees for one dollar are not recorded" in raised[0][1]
     kept = await carrier_list_price.last_reading()
     assert kept is not None and (kept.currency, kept.currency_from) == ("USD", "answer")
+
+
+async def test_dollar_prices_are_compared_in_rupees_at_plivos_own_rate(
+    monkeypatch: pytest.MonkeyPatch, raised: list[Any], attested: Any
+) -> None:
+    await attested("0.376", "200")
+    monkeypatch.setattr(get_settings(), "plivo_price_list_currency", "USD")
+    monkeypatch.setattr(get_settings(), "plivo_inr_per_usd", Decimal("80"))
+    _held(monkeypatch, _prices("0.0047", "0.0047", "2.5"))
+    assert await jobs.check_carrier_prices({}) == "same"
+    _held(monkeypatch, _prices("0.0047", "0.0047", "3.1"))
+    assert await jobs.check_carrier_prices({}) == "drift"
+    assert [code for code, _, _ in raised] == ["plivo_price_drift"]
+    assert "number rent ₹248.0 against ₹200" in raised[0][1]
+    kept = await carrier_list_price.last_reading()
+    assert kept is not None and kept.number_month == "3.1", "kept as Plivo stated it"
+
+
+async def test_prices_recorded_as_rupees_that_look_like_dollars_ask_first(
+    monkeypatch: pytest.MonkeyPatch, raised: list[Any], attested: Any
+) -> None:
+    await attested("0.376", "200")
+    monkeypatch.setattr(get_settings(), "plivo_price_list_currency", "INR")
+    monkeypatch.setattr(get_settings(), "plivo_inr_per_usd", Decimal("80"))
+    _held(monkeypatch, _prices("0.0047", "0.0047", "2.5"))
+    assert await jobs.check_carrier_prices({}) == "not_compared"
+    [(code, detail, _)] = raised
+    assert code == "plivo_price_not_compared"
+    assert "recorded as rupees" in detail and "look like dollars" in detail
 
 
 async def test_rupee_prices_within_the_tolerance_raise_nothing(

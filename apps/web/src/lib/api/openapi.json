@@ -3739,6 +3739,7 @@
               "fixing",
               "fixed",
               "back",
+              "earlier",
               "script_fixing",
               "script_proposed",
               "no_job",
@@ -16348,17 +16349,6 @@
             "title": "Critical",
             "type": "integer"
           },
-          "currency": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency"
-          },
           "failures": {
             "title": "Failures",
             "type": "integer"
@@ -16375,9 +16365,21 @@
             ],
             "title": "Read At"
           },
+          "shown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shown"
+          },
           "standing": {
             "enum": [
               "unread",
+              "unconfirmed",
               "ok",
               "low",
               "critical"
@@ -16405,7 +16407,7 @@
         "required": [
           "configured",
           "balance",
-          "currency",
+          "shown",
           "account_type",
           "billing_mode",
           "read_at",
@@ -20397,6 +20399,49 @@
         "title": "ConnectOut",
         "type": "object"
       },
+      "ConnectResendIn": {
+        "additionalProperties": false,
+        "properties": {
+          "full_access_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Access Key"
+          }
+        },
+        "title": "ConnectResendIn",
+        "type": "object"
+      },
+      "ConnectResendOut": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "created",
+              "repaired"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "address"
+        ],
+        "title": "ConnectResendOut",
+        "type": "object"
+      },
       "ConnectionsStatusOut": {
         "additionalProperties": false,
         "description": "Which connections this deployment can offer, for the Connections screen.",
@@ -23463,6 +23508,39 @@
             "title": "Label",
             "type": "string"
           },
+          "published": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published"
+          },
+          "published_read_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Read On"
+          },
+          "published_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Source"
+          },
           "source_note": {
             "anyOf": [
               {
@@ -25992,6 +26070,93 @@
           "summary"
         ],
         "title": "DecideStepOut",
+        "type": "object"
+      },
+      "DecisionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "keep",
+              "change",
+              "remove",
+              "undo"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "register",
+                  "swap",
+                  "filler",
+                  "number_rule",
+                  "punctuation",
+                  "example",
+                  "opening"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "line",
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "action"
+        ],
+        "title": "DecisionIn",
+        "type": "object"
+      },
+      "DecisionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ReviewItemOut"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ReviewProgressOut"
+          }
+        },
+        "required": [
+          "item",
+          "progress"
+        ],
+        "title": "DecisionOut",
         "type": "object"
       },
       "DeclarationBlockerOut": {
@@ -29070,6 +29235,17 @@
               }
             ]
           },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
           "status": {
             "enum": [
               "approved",
@@ -29101,7 +29277,8 @@
           "origin",
           "value",
           "published_value",
-          "unpublished"
+          "unpublished",
+          "revision"
         ],
         "title": "EntryOut",
         "type": "object"
@@ -31495,6 +31672,11 @@
             ],
             "title": "Ended Because"
           },
+          "first_opened_at": {
+            "format": "date-time",
+            "title": "First Opened At",
+            "type": "string"
+          },
           "found_by": {
             "enum": [
               "call",
@@ -31552,6 +31734,14 @@
             "title": "State",
             "type": "string"
           },
+          "still_heard": {
+            "title": "Still Heard",
+            "type": "boolean"
+          },
+          "times": {
+            "title": "Times",
+            "type": "integer"
+          },
           "version_after": {
             "anyOf": [
               {
@@ -31573,6 +31763,10 @@
               }
             ],
             "title": "Version Before"
+          },
+          "with_team": {
+            "title": "With Team",
+            "type": "boolean"
           }
         },
         "required": [
@@ -31590,7 +31784,11 @@
           "live_at",
           "settled_at",
           "created_at",
-          "found_by"
+          "found_by",
+          "times",
+          "first_opened_at",
+          "still_heard",
+          "with_team"
         ],
         "title": "FleetFixOut",
         "type": "object"
@@ -31753,6 +31951,10 @@
             "title": "Block Chars",
             "type": "integer"
           },
+          "calls_needed": {
+            "title": "Calls Needed",
+            "type": "integer"
+          },
           "calls_watched": {
             "title": "Calls Watched",
             "type": "integer"
@@ -31828,6 +32030,7 @@
           "ended_because",
           "block_chars",
           "calls_watched",
+          "calls_needed",
           "applied_at",
           "settled_at"
         ],
@@ -33833,6 +34036,98 @@
         "title": "GlobalSuppressOut",
         "type": "object"
       },
+      "GnaniVoicesOut": {
+        "additionalProperties": false,
+        "description": "Gnani's voices on the Clear level: the switch and what stands before it.",
+        "properties": {
+          "disclosed": {
+            "title": "Disclosed",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "key_saved": {
+            "title": "Key Saved",
+            "type": "boolean"
+          },
+          "live_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Calls"
+          },
+          "minutes_attested": {
+            "title": "Minutes Attested",
+            "type": "boolean"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "places": {
+            "title": "Places",
+            "type": "integer"
+          },
+          "price_inr_per_kchar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Inr Per Kchar"
+          },
+          "published_inr_per_kchar": {
+            "title": "Published Inr Per Kchar",
+            "type": "string"
+          },
+          "published_read_on": {
+            "title": "Published Read On",
+            "type": "string"
+          },
+          "published_source": {
+            "title": "Published Source",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "voices_on": {
+            "title": "Voices On",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "ready",
+          "key_saved",
+          "price_inr_per_kchar",
+          "published_inr_per_kchar",
+          "published_read_on",
+          "published_source",
+          "minutes_attested",
+          "voices_on",
+          "disclosed",
+          "missing",
+          "live_calls",
+          "places"
+        ],
+        "title": "GnaniVoicesOut",
+        "type": "object"
+      },
       "GoLiveOut": {
         "additionalProperties": false,
         "properties": {
@@ -33897,6 +34192,7 @@
               "ask",
               "send_certificate",
               "being_got",
+              "choose",
               "done"
             ],
             "title": "Number",
@@ -34594,6 +34890,154 @@
         "title": "HandoffOut",
         "type": "object"
       },
+      "HealerActionOut": {
+        "additionalProperties": false,
+        "description": "The one main button: what it opens, which the screen turns into an address.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "open_script",
+              "open_agent",
+              "open_client_ai",
+              "open_mistakes",
+              "open_jobs",
+              "open_engine",
+              "open_voices",
+              "open_credential",
+              "open_setting",
+              "close"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "target"
+        ],
+        "title": "HealerActionOut",
+        "type": "object"
+      },
+      "HealerCheckOut": {
+        "additionalProperties": false,
+        "description": "A scheduled check's runs over the window, as one line.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "playbook": {
+            "title": "Playbook",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "failed",
+              "off"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "playbook",
+          "title",
+          "state",
+          "runs",
+          "failed",
+          "line",
+          "last_at",
+          "reason",
+          "action",
+          "what"
+        ],
+        "title": "HealerCheckOut",
+        "type": "object"
+      },
+      "HealerClientOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ],
+        "title": "HealerClientOut",
+        "type": "object"
+      },
       "HealerMetricsOut": {
         "additionalProperties": false,
         "description": "What the healer itself did over `days` (D-987): its own track record.",
@@ -34691,6 +35135,10 @@
             },
             "title": "Unknown Paused",
             "type": "array"
+          },
+          "waiting_incidents": {
+            "title": "Waiting Incidents",
+            "type": "integer"
           }
         },
         "required": [
@@ -34703,9 +35151,236 @@
           "paging",
           "open_incidents",
           "escalated_incidents",
+          "waiting_incidents",
           "metrics"
         ],
         "title": "HealerOverviewOut",
+        "type": "object"
+      },
+      "HealerPlaceOut": {
+        "additionalProperties": false,
+        "description": "The Inbound line or campaign a mistake was spoken from.",
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "inbound_line",
+              "campaign"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "more_lines": {
+            "title": "More Lines",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "script_lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Script Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "archived",
+          "script_lines",
+          "more_lines"
+        ],
+        "title": "HealerPlaceOut",
+        "type": "object"
+      },
+      "HealerResultCountsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "came_back": {
+            "title": "Came Back",
+            "type": "integer"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "repaired": {
+            "title": "Repaired",
+            "type": "integer"
+          },
+          "undone": {
+            "title": "Undone",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "repaired",
+          "undone",
+          "came_back",
+          "closed"
+        ],
+        "title": "HealerResultCountsOut",
+        "type": "object"
+      },
+      "HealerResultOut": {
+        "additionalProperties": false,
+        "description": "One thing that came of the healer's work, and for whom.",
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerClientOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
+          "kind": {
+            "enum": [
+              "repaired",
+              "undone",
+              "came_back",
+              "closed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerPlaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "postmortem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postmortem"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "at",
+          "problem",
+          "outcome",
+          "client",
+          "agent_id",
+          "agent_name",
+          "place",
+          "incident_id",
+          "postmortem"
+        ],
+        "title": "HealerResultOut",
+        "type": "object"
+      },
+      "HealerResultsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/HealerCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/HealerResultCountsOut"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HealerResultOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "counts",
+          "items",
+          "checks"
+        ],
+        "title": "HealerResultsOut",
         "type": "object"
       },
       "HealthSignalOut": {
@@ -34758,6 +35433,62 @@
           "severity"
         ],
         "title": "HealthSignalOut",
+        "type": "object"
+      },
+      "HearHelpOut": {
+        "additionalProperties": false,
+        "properties": {
+          "inr_per_character": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Inr Per Character",
+            "type": "string"
+          },
+          "voice": {
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice",
+          "inr_per_character"
+        ],
+        "title": "HearHelpOut",
+        "type": "object"
+      },
+      "HearIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "HearIn",
+        "type": "object"
+      },
+      "HeardOut": {
+        "additionalProperties": false,
+        "description": "On how many of the calls read agents used the words. For a swap, `calls` is the formal\nword and `instead` the spoken one that should replace it.",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "instead": {
+            "title": "Instead",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calls",
+          "instead"
+        ],
+        "title": "HeardOut",
         "type": "object"
       },
       "HeatmapCellOut": {
@@ -35583,6 +36314,10 @@
               }
             ]
           },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
           "curated_at": {
             "anyOf": [
               {
@@ -35802,6 +36537,7 @@
           "preview_available",
           "preview_source",
           "used_by",
+          "company",
           "vendor_id",
           "vendor_label",
           "display_label",
@@ -36746,6 +37482,16 @@
       "IncidentOut": {
         "additionalProperties": false,
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agent_id": {
             "anyOf": [
               {
@@ -36758,6 +37504,17 @@
             ],
             "title": "Agent Id"
           },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
           "attempts": {
             "title": "Attempts",
             "type": "integer"
@@ -36765,6 +37522,48 @@
           "automatic": {
             "title": "Automatic",
             "type": "boolean"
+          },
+          "bucket": {
+            "enum": [
+              "needs_person",
+              "waiting",
+              "working",
+              "closed"
+            ],
+            "title": "Bucket",
+            "type": "string"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerClientOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Reason"
           },
           "component": {
             "anyOf": [
@@ -36829,6 +37628,18 @@
           "kind": {
             "$ref": "#/components/schemas/IncidentKindOut"
           },
+          "last_call_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Call At"
+          },
           "last_outcome": {
             "anyOf": [
               {
@@ -36839,6 +37650,18 @@
               }
             ],
             "title": "Last Outcome"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
           },
           "mitigated_at": {
             "anyOf": [
@@ -36869,6 +37692,16 @@
             "title": "Opened At",
             "type": "string"
           },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerPlaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "playbook": {
             "title": "Playbook",
             "type": "string"
@@ -36883,6 +37716,10 @@
               }
             ],
             "title": "Postmortem"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
           },
           "progress": {
             "title": "Progress",
@@ -36928,6 +37765,10 @@
             "title": "Scope",
             "type": "string"
           },
+          "seen_count": {
+            "title": "Seen Count",
+            "type": "integer"
+          },
           "state": {
             "enum": [
               "open",
@@ -36953,6 +37794,21 @@
           "trigger_code": {
             "title": "Trigger Code",
             "type": "string"
+          },
+          "waiting_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting For"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
           }
         },
         "required": [
@@ -36977,7 +37833,20 @@
           "kind",
           "group",
           "automatic",
-          "progress"
+          "progress",
+          "bucket",
+          "problem",
+          "why",
+          "waiting_for",
+          "closed_reason",
+          "client",
+          "agent_name",
+          "place",
+          "calls",
+          "last_call_at",
+          "seen_count",
+          "last_seen_at",
+          "action"
         ],
         "title": "IncidentOut",
         "type": "object"
@@ -38263,6 +39132,11 @@
             "title": "By Hand",
             "type": "boolean"
           },
+          "by_itself": {
+            "default": false,
+            "title": "By Itself",
+            "type": "boolean"
+          },
           "checked_at": {
             "anyOf": [
               {
@@ -39386,6 +40260,10 @@
             "title": "History",
             "type": "array"
           },
+          "in_use": {
+            "title": "In Use",
+            "type": "boolean"
+          },
           "language": {
             "title": "Language",
             "type": "string"
@@ -39409,6 +40287,14 @@
             ],
             "title": "Review",
             "type": "string"
+          },
+          "review_left": {
+            "title": "Review Left",
+            "type": "integer"
+          },
+          "review_total": {
+            "title": "Review Total",
+            "type": "integer"
           },
           "reviewed_by": {
             "anyOf": [
@@ -39451,6 +40337,9 @@
           "total",
           "approved",
           "unpublished_changes",
+          "in_use",
+          "review_total",
+          "review_left",
           "entries",
           "history",
           "publish_confirmation"
@@ -39464,6 +40353,10 @@
           "approved": {
             "title": "Approved",
             "type": "integer"
+          },
+          "in_use": {
+            "title": "In Use",
+            "type": "boolean"
           },
           "language": {
             "title": "Language",
@@ -39484,6 +40377,14 @@
             ],
             "title": "Review",
             "type": "string"
+          },
+          "review_left": {
+            "title": "Review Left",
+            "type": "integer"
+          },
+          "review_total": {
+            "title": "Review Total",
+            "type": "integer"
           },
           "reviewed_by": {
             "anyOf": [
@@ -39525,7 +40426,10 @@
           "reviewed_on",
           "total",
           "approved",
-          "unpublished_changes"
+          "unpublished_changes",
+          "in_use",
+          "review_total",
+          "review_left"
         ],
         "title": "LanguageSummaryOut",
         "type": "object"
@@ -45516,6 +46420,45 @@
         "title": "MinutePartOut",
         "type": "object"
       },
+      "MistakeExampleOut": {
+        "additionalProperties": false,
+        "description": "A call that showed the mistake, to open as its client.",
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "client_slug": {
+            "title": "Client Slug",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "turn_idx": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Idx"
+          }
+        },
+        "required": [
+          "call_id",
+          "client_slug",
+          "started_at",
+          "turn_idx"
+        ],
+        "title": "MistakeExampleOut",
+        "type": "object"
+      },
       "MistakeFixIn": {
         "additionalProperties": false,
         "properties": {
@@ -46228,6 +47171,7 @@
               "business",
               "certificate",
               "waiting",
+              "choose",
               "confirm",
               "line",
               "callers",
@@ -48852,6 +49796,21 @@
               }
             ],
             "title": "Business Review Note"
+          },
+          "business_review_takes": {
+            "anyOf": [
+              {
+                "enum": [
+                  "minutes",
+                  "a_day"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Review Takes"
           },
           "business_status": {
             "anyOf": [
@@ -52020,34 +52979,72 @@
       "PlatformMistakeOut": {
         "additionalProperties": false,
         "properties": {
-          "accounts_30d": {
-            "title": "Accounts 30D",
+          "accounts": {
+            "title": "Accounts",
             "type": "integer"
           },
-          "calls_30d": {
-            "title": "Calls 30D",
+          "agent_rules": {
+            "title": "Agent Rules",
             "type": "integer"
           },
-          "calls_7d": {
-            "title": "Calls 7D",
+          "agent_rules_out": {
+            "title": "Agent Rules Out",
             "type": "integer"
           },
-          "calls_since_fix": {
-            "title": "Calls Since Fix",
+          "calls": {
+            "title": "Calls",
             "type": "integer"
           },
-          "fix_note": {
+          "clean_calls": {
+            "title": "Clean Calls",
+            "type": "integer"
+          },
+          "drafts": {
+            "title": "Drafts",
+            "type": "integer"
+          },
+          "drafts_waiting": {
+            "title": "Drafts Waiting",
+            "type": "integer"
+          },
+          "earlier_calls": {
+            "title": "Earlier Calls",
+            "type": "integer"
+          },
+          "earlier_example": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/MistakeExampleOut"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Fix Note"
+            ]
           },
-          "fixed_at": {
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MistakeExampleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fixed_in": {
+            "enum": [
+              "script",
+              "agent",
+              "platform"
+            ],
+            "title": "Fixed In",
+            "type": "string"
+          },
+          "instead": {
+            "title": "Instead",
+            "type": "string"
+          },
+          "item_opened_at": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -52057,18 +53054,7 @@
                 "type": "null"
               }
             ],
-            "title": "Fixed At"
-          },
-          "fixed_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fixed By"
+            "title": "Item Opened At"
           },
           "kind": {
             "title": "Kind",
@@ -52077,29 +53063,6 @@
           "label": {
             "title": "Label",
             "type": "string"
-          },
-          "last_call_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Call Id"
-          },
-          "last_client_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Client Slug"
           },
           "last_seen_at": {
             "anyOf": [
@@ -52113,35 +53076,96 @@
             ],
             "title": "Last Seen At"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "noted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noted At"
+          },
+          "noted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noted By"
+          },
+          "per_100_calls": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per 100 Calls"
+          },
           "rule": {
             "title": "Rule",
             "type": "string"
           },
           "state": {
             "enum": [
-              "fixing",
-              "fixed",
-              "back"
+              "reaching",
+              "back",
+              "stopped",
+              "quiet",
+              "no_calls",
+              "never_seen"
             ],
             "title": "State",
             "type": "string"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "integer"
           }
         },
         "required": [
           "kind",
           "label",
-          "calls_7d",
-          "calls_30d",
-          "accounts_30d",
-          "calls_since_fix",
-          "last_seen_at",
-          "fixed_at",
-          "fix_note",
-          "fixed_by",
+          "instead",
           "state",
+          "calls",
+          "per_100_calls",
+          "accounts",
+          "stopped",
+          "clean_calls",
+          "last_seen_at",
+          "example",
+          "earlier_calls",
+          "earlier_example",
+          "fixed_in",
+          "drafts",
+          "drafts_waiting",
+          "agent_rules",
+          "agent_rules_out",
+          "item_opened_at",
           "rule",
-          "last_call_id",
-          "last_client_slug"
+          "note",
+          "noted_at",
+          "noted_by"
         ],
         "title": "PlatformMistakeOut",
         "type": "object"
@@ -52149,12 +53173,57 @@
       "PlatformMistakesOut": {
         "additionalProperties": false,
         "properties": {
+          "checked_calls": {
+            "title": "Checked Calls",
+            "type": "integer"
+          },
+          "engine": {
+            "enum": [
+              "fake",
+              "bolna",
+              "pipecat"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "engine_label": {
+            "title": "Engine Label",
+            "type": "string"
+          },
+          "enough_calls": {
+            "title": "Enough Calls",
+            "type": "integer"
+          },
+          "first_call_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Call At"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/PlatformMistakeOut"
             },
             "title": "Items",
             "type": "array"
+          },
+          "last_call_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Call At"
           },
           "window_days": {
             "title": "Window Days",
@@ -52163,7 +53232,13 @@
         },
         "required": [
           "items",
-          "window_days"
+          "window_days",
+          "engine",
+          "engine_label",
+          "checked_calls",
+          "first_call_at",
+          "last_call_at",
+          "enough_calls"
         ],
         "title": "PlatformMistakesOut",
         "type": "object"
@@ -58343,6 +59418,13 @@
             "title": "Credited Late",
             "type": "array"
           },
+          "disputes_recorded_late": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Disputes Recorded Late",
+            "type": "array"
+          },
           "payments_seen": {
             "title": "Payments Seen",
             "type": "integer"
@@ -58385,6 +59467,7 @@
           "refunds_seen",
           "credited_late",
           "refunds_recorded_late",
+          "disputes_recorded_late",
           "unexplained",
           "settlements",
           "settled_inr"
@@ -60569,6 +61652,266 @@
           "gaps_minutes"
         ],
         "title": "RetryPolicyOut",
+        "type": "object"
+      },
+      "ReviewItemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_remove": {
+            "title": "Can Remove",
+            "type": "boolean"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example"
+          },
+          "heard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeardOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "register",
+                  "swap",
+                  "filler",
+                  "number_rule",
+                  "punctuation",
+                  "example",
+                  "opening"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "line",
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "said_when": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said When"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "written",
+                  "shipped",
+                  "draft",
+                  "missing",
+                  "platform"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "needs_review",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "status",
+          "value",
+          "before",
+          "said_when",
+          "source",
+          "draft",
+          "example",
+          "heard",
+          "revision",
+          "can_remove"
+        ],
+        "title": "ReviewItemOut",
+        "type": "object"
+      },
+      "ReviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "calls_days": {
+            "title": "Calls Days",
+            "type": "integer"
+          },
+          "calls_read": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls Read"
+          },
+          "hear": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HearHelpOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "max_line_chars": {
+            "title": "Max Line Chars",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ReviewProgressOut"
+          },
+          "suggest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuggestHelpOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "language",
+          "name",
+          "items",
+          "progress",
+          "calls_read",
+          "calls_days",
+          "hear",
+          "suggest",
+          "max_line_chars"
+        ],
+        "title": "ReviewOut",
+        "type": "object"
+      },
+      "ReviewProgressOut": {
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "kept": {
+            "title": "Kept",
+            "type": "integer"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "left",
+          "kept",
+          "changed",
+          "removed"
+        ],
+        "title": "ReviewProgressOut",
         "type": "object"
       },
       "RevisionOut": {
@@ -67575,6 +68918,82 @@
           "status"
         ],
         "title": "SubmitOut",
+        "type": "object"
+      },
+      "SuggestHelpOut": {
+        "additionalProperties": false,
+        "properties": {
+          "about_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "About Inr",
+            "type": "string"
+          }
+        },
+        "required": [
+          "about_inr"
+        ],
+        "title": "SuggestHelpOut",
+        "type": "object"
+      },
+      "SuggestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "register",
+                  "swap",
+                  "filler",
+                  "number_rule",
+                  "punctuation",
+                  "example",
+                  "opening"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "line",
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "title": "SuggestIn",
+        "type": "object"
+      },
+      "SuggestionsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cost_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cost Inr",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestions",
+          "cost_inr"
+        ],
+        "title": "SuggestionsOut",
         "type": "object"
       },
       "SummaryOut": {
@@ -76705,7 +78124,8 @@
           "provider": {
             "enum": [
               "cartesia",
-              "sarvam"
+              "sarvam",
+              "gnani"
             ],
             "title": "Provider",
             "type": "string"
@@ -76768,8 +78188,15 @@
               "type": "string"
             },
             "maxItems": 3,
-            "minItems": 1,
             "title": "Cartesia Voice Ids",
+            "type": "array"
+          },
+          "gnani_voice_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Gnani Voice Ids",
             "type": "array"
           },
           "language": {
@@ -76789,7 +78216,6 @@
               "type": "string"
             },
             "maxItems": 3,
-            "minItems": 1,
             "title": "Sarvam Voice Ids",
             "type": "array"
           },
@@ -76810,8 +78236,6 @@
           }
         },
         "required": [
-          "cartesia_voice_ids",
-          "sarvam_voice_ids",
           "sentences"
         ],
         "title": "VoiceComparisonRoundIn",
@@ -76890,6 +78314,10 @@
             ],
             "title": "Finished At"
           },
+          "gnani_voices": {
+            "title": "Gnani Voices",
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -76933,6 +78361,7 @@
           "rated",
           "cartesia_voices",
           "sarvam_voices",
+          "gnani_voices",
           "trials"
         ],
         "title": "VoiceComparisonRoundOut",
@@ -76994,6 +78423,10 @@
             "title": "Cartesia Ready",
             "type": "boolean"
           },
+          "gnani_ready": {
+            "title": "Gnani Ready",
+            "type": "boolean"
+          },
           "sarvam_ready": {
             "title": "Sarvam Ready",
             "type": "boolean"
@@ -77009,6 +78442,7 @@
         "required": [
           "sarvam_ready",
           "cartesia_ready",
+          "gnani_ready",
           "steps"
         ],
         "title": "VoiceComparisonSetupOut",
@@ -77077,6 +78511,17 @@
             "title": "Label",
             "type": "string"
           },
+          "made_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made Ms"
+          },
           "mean_naturalness": {
             "anyOf": [
               {
@@ -77103,7 +78548,8 @@
           "provider": {
             "enum": [
               "cartesia",
-              "sarvam"
+              "sarvam",
+              "gnani"
             ],
             "title": "Provider",
             "type": "string"
@@ -77121,7 +78567,8 @@
           "mean_naturalness",
           "preferred",
           "not_preferred",
-          "no_preference"
+          "no_preference",
+          "made_ms"
         ],
         "title": "VoiceComparisonVoiceResultOut",
         "type": "object"
@@ -77136,6 +78583,13 @@
             "title": "Cartesia",
             "type": "array"
           },
+          "gnani": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceComparisonCandidateOut"
+            },
+            "title": "Gnani",
+            "type": "array"
+          },
           "sarvam": {
             "items": {
               "$ref": "#/components/schemas/VoiceComparisonCandidateOut"
@@ -77146,7 +78600,8 @@
         },
         "required": [
           "cartesia",
-          "sarvam"
+          "sarvam",
+          "gnani"
         ],
         "title": "VoiceComparisonVoicesOut",
         "type": "object"
@@ -77248,6 +78703,17 @@
             "title": "Confirmation",
             "type": "string"
           },
+          "decided": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided"
+          },
           "draft": {
             "anyOf": [
               {
@@ -77300,6 +78766,7 @@
           "offered",
           "waiting",
           "changed_at",
+          "decided",
           "confirmation"
         ],
         "title": "VoiceLineOut",
@@ -78892,7 +80359,8 @@
               "unattributed",
               "mandate",
               "dispute",
-              "fee_paid"
+              "fee_paid",
+              "reconciling"
             ],
             "title": "Status",
             "type": "string"
@@ -78903,6 +80371,229 @@
           "event"
         ],
         "title": "WebhookAck",
+        "type": "object"
+      },
+      "WebhookOut": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "heard_known": {
+            "title": "Heard Known",
+            "type": "boolean"
+          },
+          "key": {
+            "enum": [
+              "razorpay",
+              "resend",
+              "whatsapp",
+              "kyc",
+              "plivo",
+              "plivo_ucc",
+              "bolna",
+              "lead_sources"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "last_received_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Received At"
+          },
+          "last_refused_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Refused At"
+          },
+          "last_refused_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Refused Why"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "quiet_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet Since"
+          },
+          "refused_in_a_row": {
+            "title": "Refused In A Row",
+            "type": "integer"
+          },
+          "secret_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Key"
+          },
+          "set_by": {
+            "enum": [
+              "automatic",
+              "press",
+              "vendor"
+            ],
+            "title": "Set By",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "not_set_up",
+              "waiting",
+              "receiving",
+              "refusing",
+              "silent"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "testable": {
+            "title": "Testable",
+            "type": "boolean"
+          },
+          "where": {
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "purpose",
+          "state",
+          "base",
+          "path",
+          "set_by",
+          "where",
+          "missing",
+          "events",
+          "secret_key",
+          "heard_known",
+          "last_received_at",
+          "last_refused_at",
+          "last_refused_why",
+          "refused_in_a_row",
+          "quiet_since",
+          "testable"
+        ],
+        "title": "WebhookOut",
+        "type": "object"
+      },
+      "WebhookTestOut": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "ok",
+              "blocked",
+              "refused",
+              "unreachable"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "outcome",
+          "status",
+          "detail"
+        ],
+        "title": "WebhookTestOut",
+        "type": "object"
+      },
+      "WebhooksOut": {
+        "additionalProperties": false,
+        "properties": {
+          "webhooks": {
+            "items": {
+              "$ref": "#/components/schemas/WebhookOut"
+            },
+            "title": "Webhooks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "webhooks"
+        ],
+        "title": "WebhooksOut",
         "type": "object"
       },
       "WeekFiguresOut": {
@@ -120381,7 +122072,7 @@
     },
     "/v1/ops/call-mistakes/fixes": {
       "get": {
-        "description": "A read, so no step-up: ids, kinds, versions and times only.",
+        "description": "A read, so no step-up: ids, kinds, versions and times only. One row per agent and kind:\na fix opened again is the same work, so its newest try speaks for it.",
         "operationId": "list_fleet_fixes_v1_ops_call_mistakes_fixes_get",
         "parameters": [
           {
@@ -120471,7 +122162,7 @@
     },
     "/v1/ops/call-mistakes/{kind}/fixed": {
       "post": {
-        "description": "No step-up: it changes no client's agent and no money, only when a recurrence counts\nas one. Audited, with the note.",
+        "description": "No step-up: it changes no client's agent, no money and no state. Audited.",
         "operationId": "mark_mistake_fixed_v1_ops_call_mistakes__kind__fixed_post",
         "parameters": [
           {
@@ -120512,7 +122203,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Say the platform rule behind a mistake is fixed, from now",
+        "summary": "Note what was changed for a mistake; calls alone decide its state",
         "tags": [
           "ops"
         ],
@@ -122611,6 +124302,18 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "description": "Only the problems not closed yet.",
+            "in": "query",
+            "name": "open_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only the problems not closed yet.",
+              "title": "Open Only",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -122794,6 +124497,64 @@
           }
         },
         "summary": "Show an incident on the public status page, or take it off",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/healer/results": {
+      "get": {
+        "operationId": "list_results_v1_ops_healer_results_get",
+        "parameters": [
+          {
+            "description": "How many days to look back.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "How many days to look back.",
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many results to return.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "How many results to return.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealerResultsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What came of the healer's work, and its scheduled checks in one line each",
         "tags": [
           "ops"
         ],
@@ -124747,6 +126508,209 @@
         "x-whyb-permission": "platform:secrets"
       }
     },
+    "/v1/ops/speaking/{language}/hear": {
+      "post": {
+        "description": "Spoken on our own voice key, which the provider charges per character, and kept: the same words in the same voice are never paid for twice. `{business}` and `{name}` are said as sample names.",
+        "operationId": "hear_line_v1_ops_speaking__language__hear_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "maxLength": 16,
+              "pattern": "^[a-z]{2,3}-[A-Z]{2}$",
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HearIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "audio/mpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The preview audio."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Hear one line in a voice agents use in this language",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/speaking/{language}/review": {
+      "get": {
+        "description": "The spoken-style entries and the fixed lines callers hear, as one queue. The call counts are numbers only, over agents' own words on the newest real calls.",
+        "operationId": "read_review_v1_ops_speaking__language__review_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "maxLength": 16,
+              "pattern": "^[a-z]{2,3}-[A-Z]{2}$",
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One language's review: every item, the ones real calls used most first",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      },
+      "post": {
+        "description": "Writes the working copy only. Nothing reaches a caller until the language is published with `POST /v1/ops/spoken-style/{language}/publish`.",
+        "operationId": "decide_item_v1_ops_speaking__language__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "maxLength": 16,
+              "pattern": "^[a-z]{2,3}-[A-Z]{2}$",
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Keep, change, remove or undo one item of a language's review (audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/speaking/{language}/suggest": {
+      "post": {
+        "description": "Our Gemini, asked with the line and nothing about any client or caller. The answer is an offer: nothing is saved.",
+        "operationId": "suggest_item_v1_ops_speaking__language__suggest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "maxLength": 16,
+              "pattern": "^[a-z]{2,3}-[A-Z]{2}$",
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Up to three other natural ways to say one item (our own AI spend)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
     "/v1/ops/spoken-style": {
       "get": {
         "operationId": "list_spoken_styles_v1_ops_spoken_style_get",
@@ -124870,7 +126834,7 @@
     },
     "/v1/ops/spoken-style/{language}/publish": {
       "post": {
-        "description": "Every entry change of this language so far becomes what prompts, starters and the script writer read, stamped with the reviewer's name, and every live agent is republished with it (live apply, scope platform). Requires `X-Confirm-Action: publish_spoken_style:<language>`.",
+        "description": "Every entry change of this language so far becomes what prompts, starters and the script writer read, every line decided in the review becomes what callers hear, stamped with the reviewer's name, and every live agent is republished with it (live apply, scope platform). Requires `X-Confirm-Action: publish_spoken_style:<language>`.",
         "operationId": "publish_spoken_style_v1_ops_spoken_style__language__publish_post",
         "parameters": [
           {
@@ -125434,7 +127398,7 @@
         "x-whyb-permission": "ops:manage"
       },
       "post": {
-        "description": "Every Cartesia voice against every Sarvam voice on every sentence, at most 120 pairs, which provider is Voice A drawn at random for each pair and the order shuffled. The answer names no voice or provider.",
+        "description": "Every voice of one provider against every voice of another on every sentence, at most 120 pairs, which provider is Voice A drawn at random for each pair and the order shuffled. The answer names no voice or provider.",
         "operationId": "post_round_v1_ops_voice_comparison_rounds_post",
         "requestBody": {
           "content": {
@@ -125699,7 +127663,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Whether Sarvam and Cartesia voices can be compared yet (admin realm)",
+        "summary": "Whether voices of two providers can be compared yet (admin realm)",
         "tags": [
           "ops"
         ],
@@ -125819,7 +127783,7 @@
     },
     "/v1/ops/voice-comparison/voices": {
       "get": {
-        "description": "Cartesia: the Studio voices added under Voices. Sarvam: every Clear voice the last voice sync listed, added or not.",
+        "description": "Cartesia: the Studio voices added under Voices. Sarvam and Gnani: every Clear voice of theirs the last voice sync listed, added or not.",
         "operationId": "get_voices_v1_ops_voice_comparison_voices_get",
         "responses": {
           "200": {
@@ -125839,7 +127803,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "The Cartesia and Sarvam voices a round may use (admin realm)",
+        "summary": "The Cartesia, Sarvam and Gnani voices a round may use (admin realm)",
         "tags": [
           "ops"
         ],
@@ -125964,6 +127928,34 @@
           }
         },
         "summary": "Save one line callers hear, or put the shipped one back (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/voices/gnani-voices": {
+      "get": {
+        "operationId": "gnani_voices_v1_ops_voices_gnani_voices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GnaniVoicesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What is left to do before Gnani's voices can be offered",
         "tags": [
           "ops"
         ],
@@ -126620,6 +128612,141 @@
           }
         },
         "summary": "Whether Studio voices can be sold",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/webhooks": {
+      "get": {
+        "operationId": "list_webhooks_v1_ops_webhooks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhooksOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Every vendor webhook: address, set up or not, last heard, last refused",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/webhooks/resend/connect": {
+      "post": {
+        "description": "Finds the webhook at our address in the Resend account, or makes it, with exactly the events we act on and switched on, then saves the signing secret Resend answers with. `full_access_key` is used for this request and never stored, logged or returned. Requires `X-Confirm-Action: connect_webhook:resend`.",
+        "operationId": "connect_resend_v1_ops_webhooks_resend_connect_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectResendIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectResendOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Make or repair our webhook at Resend and save its secret (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "platform:secrets"
+      }
+    },
+    "/v1/ops/webhooks/{key}/test": {
+      "post": {
+        "description": "No step-up: nothing changes, and the receiver answers a self-test without queueing it.",
+        "operationId": "test_webhook_v1_ops_webhooks__key__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "razorpay",
+                "resend",
+                "whatsapp",
+                "kyc",
+                "plivo",
+                "plivo_ucc",
+                "bolna",
+                "lead_sources"
+              ],
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookTestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send one signed, empty report to our own public address (audited)",
         "tags": [
           "ops"
         ],

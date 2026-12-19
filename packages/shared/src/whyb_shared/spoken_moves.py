@@ -4,7 +4,7 @@ is done, opens or ends like the lines before it, promises or names something.
 The script checks (`apps/api/agents/script_lint`) read a written line with these, the turn checks
 (`whyb_shared.turn_checks`) a spoken one, and our call loop a sentence about to be spoken, so the
 three never disagree about what a line does. Here because the loop may not import the API. The word
-lists keep the `script_lint.` keys they are saved under on Ops > Call words."""
+lists keep the `script_lint.` keys they were first saved under."""
 
 from __future__ import annotations
 

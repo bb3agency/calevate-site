@@ -58,8 +58,9 @@ NOT mounted here — the integrator wires both routers into `main.py`.
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
@@ -163,11 +164,19 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.ops.secret_service import replaced_values
+from apps.api.reliability.hook_health import (
+    SELF_TEST_EVENT,
+    note_received,
+    note_refused,
+    refuse_unsigned,
+)
 from apps.api.reliability.service import (
     body_hash,
     claim_idempotency,
@@ -244,6 +253,19 @@ _REFUSED_FOR_GOOD: Final = frozenset(
 _ACKNOWLEDGED_REFUSALS: Final = (
     frozenset({UNATTRIBUTED_PAYMENT_CODE, UNKNOWN_TENANT_CODE}) | _REFUSED_FOR_GOOD
 )
+
+#: How long a replaced webhook secret still explains a signature. Razorpay retries an event
+#: for 24 hours and signs each retry with the secret the event was created under
+#: (razorpay.com/docs/webhooks/validate-test and /best-practices, read 19 Dec 2026).
+REPLACED_SECRET_WINDOW: Final = timedelta(hours=25)
+#: `workers/razorpay_jobs.reconcile_razorpay`.
+RECONCILE_JOB: Final = "reconcile_razorpay"
+#: One reconciliation answers every old-secret retry that arrives within this long.
+_RECONCILE_BUCKET_S: Final = 300
+#: How long the replaced secrets read for one bad signature serve the next: a stranger's
+#: forged deliveries must not each cost a database read and a decryption.
+_REPLACED_CACHE_S: Final = 60.0
+_replaced_cache: tuple[float, tuple[str, ...]] | None = None
 
 # The route this intent claims its idempotency key under. A literal, matching the
 # `crm/routes.py` convention of naming the templated path rather than the resolved one.
@@ -525,7 +547,8 @@ class WebhookAck(Strict):
     # state that moves no money; `refund_failed` = a refund Razorpay could not process;
     # `unattributed` = a payment or refund naming no account of ours, alarmed and left to
     # the daily reconciliation; `mandate` = a token state; `dispute` = a dispute event;
-    # `ignored` = no handler.
+    # `ignored` = no handler; `reconciling` = a retry signed with the secret we replaced, so the
+    # payments were asked for from Razorpay instead of read from it.
     status: EventStatus
     event: str
     payment_id: str | None = None
@@ -1258,6 +1281,40 @@ async def confirm_topup_callback(
     )
 
 
+async def _signed_before_rotation(raw: bytes, signature: str) -> bool:
+    """Whether a secret we replaced in the last day signed this."""
+    global _replaced_cache
+    now = time.monotonic()
+    if _replaced_cache is None or _replaced_cache[0] <= now:
+        async with untenanted_session() as session:
+            held = await replaced_values(
+                session, key="razorpay_webhook_secret", within=REPLACED_SECRET_WINDOW
+            )
+        _replaced_cache = (now + _REPLACED_CACHE_S, held)
+    return any(
+        verify_signature(secret=secret, body=raw, signature=signature)
+        for secret in _replaced_cache[1]
+    )
+
+
+async def _refuse_unverifiable(reason: str | None) -> ProblemError:
+    """Razorpay's signature header on a delivery this deployment cannot check."""
+    secret_missing = not get_settings().razorpay_webhook_secret
+    await note_refused(PROVIDER, "no_secret" if secret_missing else "payments_off")
+    alert(
+        "ROUTE_HANDLER",
+        "razorpay_webhook_unconfigured",
+        detail=(
+            "Razorpay is sending us payment reports and its webhook secret is not saved. Save "
+            "it as razorpay_webhook_secret in Platform configuration, Credentials and keys."
+            if secret_missing
+            else "Razorpay is sending us payment reports and payments are not fully set up: "
+            f"{reason}. See Payments in the admin console."
+        ),
+    )
+    return payments_not_configured(reason)
+
+
 @webhook_router.post(
     f"/{PROVIDER}",
     response_model=WebhookAck,
@@ -1292,15 +1349,40 @@ async def razorpay_webhook(request: Request) -> WebhookAck:
     # anyone's say-so. A deployment that has a key id but no webhook secret is refused
     # here AND at the intent, which is the point of one selector — the alternative is a
     # deployment that can take money and can never credit it.
+    signature = request.headers.get(SIGNATURE_HEADER)
+    if not signature:
+        if request.headers.get(EVENT_ID_HEADER):
+            # Razorpay signs only when its webhook was saved with a secret, so its event-id
+            # header on an unsigned delivery is a webhook set up without one.
+            await note_refused(PROVIDER, "unsigned")
+            alert(
+                "ROUTE_HANDLER",
+                "razorpay_webhook_no_secret_at_vendor",
+                detail="Razorpay is calling us without a signature. Edit the webhook in "
+                "Razorpay and give it the secret saved here as razorpay_webhook_secret.",
+            )
+        raise refuse_unsigned(PROVIDER)
     capability = payment_capability()
     if not capability.available:
-        alert("ROUTE_HANDLER", "razorpay_webhook_unconfigured")
-        raise payments_not_configured(capability.reason)
+        raise await _refuse_unverifiable(capability.reason)
     secret = get_settings().razorpay_webhook_secret
     assert secret is not None, "the capability check proved this is set"
-    if not verify_signature(
-        secret=secret, body=raw, signature=request.headers.get(SIGNATURE_HEADER)
-    ):
+    if not verify_signature(secret=secret, body=raw, signature=signature):
+        if capability.creates_orders and await _signed_before_rotation(raw, signature):
+            # The old secret may have been replaced because it leaked, so nothing in this body
+            # is believed: Razorpay is asked what it holds, which credits whatever this was.
+            # A queue that cannot take the job raises, and Razorpay sends the event again.
+            await enqueue(
+                RECONCILE_JOB,
+                {},
+                job_id=job_id_for(
+                    RECONCILE_JOB, "replaced-secret", str(int(time.time()) // _RECONCILE_BUCKET_S)
+                ),
+            )
+            await note_received(PROVIDER)
+            log.info("razorpay_webhook_replaced_secret")
+            return WebhookAck(status="reconciling", event="unknown")
+        await note_refused(PROVIDER, "bad_signature")
         alert("ROUTE_HANDLER", "razorpay_webhook_bad_signature")
         raise ProblemError.unauthorized("Signature verification failed.")
 
@@ -1310,6 +1392,8 @@ async def razorpay_webhook(request: Request) -> WebhookAck:
         envelope = {}
 
     event = event_name(envelope)
+    if event != SELF_TEST_EVENT:
+        await note_received(PROVIDER)
     ip = client_request_ip(request)
     event_id = (request.headers.get(EVENT_ID_HEADER) or "").strip()[:64] or None
 

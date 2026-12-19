@@ -32,6 +32,7 @@ from whyb_shared.config import OWN_KEY_ENGINES
 from apps.api.billing.cost_attestations import (
     COST_SUBJECTS,
     FRACTION_SUBJECTS,
+    GNANI_VOICE_SUBJECT,
     INR_PER_KCHAR_SUBJECTS,
     SUBJECT_LABELS,
     USD_PER_MINUTE_SUBJECTS,
@@ -40,6 +41,7 @@ from apps.api.billing.cost_attestations import (
     attested_costs,
     parse_cost_value,
 )
+from apps.api.billing.display import fixed_point, typed_figure
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
     CARRIER_RATE_KEY,
@@ -54,6 +56,9 @@ from apps.api.billing.engine_minutes import (
 )
 from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.own_stack_costs import (
+    GNANI_PAGE,
+    GNANI_READ_ON,
+    GNANI_SPEECH_INR_PER_KCHAR,
     READ_ON,
     MinutePart,
     carrier_parts,
@@ -156,6 +161,11 @@ class CostAttestationOut(BaseModel):
     effective_from: str | None
     attested_at: str | None
     source_note: str | None
+    #: What the vendor publishes, in `unit` and before GST, with the day it was read and where;
+    #: null where none is on a page we read. Shown beside the box, never metered.
+    published: str | None = None
+    published_read_on: str | None = None
+    published_source: str | None = None
 
 
 class CarrierListPriceOut(BaseModel):
@@ -257,7 +267,7 @@ def _row(
     return EngineMinutePriceOut(
         engine=engine,
         rate_key=rate_key,
-        inr_per_min=str(price.inr_per_min) if price else None,
+        inr_per_min=fixed_point(price.inr_per_min) if price else None,
         effective_from=price.effective_from.isoformat() if price else None,
         attested_at=price.attested_at.isoformat() if price else None,
         source_note=price.source_note if price else None,
@@ -284,7 +294,7 @@ def _cost_row(subject: str, attested: AttestedCost | None) -> CostAttestationOut
     fraction = subject in FRACTION_SUBJECTS
     value: str | None = None
     if attested is not None:
-        value = _percent(attested.value) if fraction else str(attested.value.normalize())
+        value = _percent(attested.value) if fraction else typed_figure(attested.value)
     unit: Literal["percent", "inr_per_month", "usd_per_min", "inr_per_kchar"] = (
         "percent"
         if fraction
@@ -302,6 +312,15 @@ def _cost_row(subject: str, attested: AttestedCost | None) -> CostAttestationOut
         effective_from=attested.effective_from.isoformat() if attested else None,
         attested_at=attested.attested_at.isoformat() if attested else None,
         source_note=attested.source_note if attested else None,
+        **(
+            {
+                "published": str(GNANI_SPEECH_INR_PER_KCHAR),
+                "published_read_on": GNANI_READ_ON.isoformat(),
+                "published_source": GNANI_PAGE,
+            }
+            if subject == GNANI_VOICE_SUBJECT
+            else {}
+        ),
     )
 
 
@@ -416,7 +435,7 @@ async def attest_engine_minute(
         summary={
             "engine": engine,
             "rate_key": rate_key,
-            "inr_per_min": str(attested.inr_per_min),
+            "inr_per_min": fixed_point(attested.inr_per_min),
             "effective_from": attested.effective_from.isoformat(),
             "source_note": attested.source_note,
         },
@@ -466,7 +485,7 @@ async def attest_cost_input(
         ip=client_request_ip(request),
         summary={
             "subject": subject,
-            "value": str(attested.value),
+            "value": fixed_point(attested.value),
             "effective_from": attested.effective_from.isoformat(),
             "source_note": attested.source_note,
         },

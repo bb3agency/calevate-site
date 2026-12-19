@@ -148,6 +148,7 @@ export const ACCOUNT_ALERTS: Record<string, string> = {
   ACCOUNT_DELETED: "This WhatsApp account was deleted in Meta.",
   ACCOUNT_OFFBOARDED: "Your number was moved off this account in Meta.",
   BUSINESS_VERIFICATION_REJECTED: "Meta did not verify your business.",
+  ACCOUNT_REVIEW_REJECTED: "Meta did not approve your WhatsApp account.",
 };
 
 export function accountAlertWords(code: string | null): string | null {

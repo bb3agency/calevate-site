@@ -1,5 +1,5 @@
 {
-  "about": "What our own call loop says when something behind it fails, and the voice it says it in when the agent's own voice is the thing that failed. Each line is keyed by a language's BCP-47 tag; a language with no line here hears the English one. The founder writes over any of them on Ops > Call lines (whyb_shared/voice_lines.py), and the loop falls back to this file for a line our API did not send. `drafted` names the languages whose lines a machine drafted: they are said until the founder writes his own, and the screen asks for them.",
+  "about": "What our own call loop says when something behind it fails, and the voice it says it in when the agent's own voice is the thing that failed. Each line is keyed by a language's BCP-47 tag; a language with no line here hears the English one. The founder writes over any of them on Ops > How agents speak (whyb_shared/voice_lines.py), and the loop falls back to this file for a line our API did not send. `drafted` names the languages whose lines a machine drafted: they are said until the founder writes his own, and the screen asks for them.",
   "drafted": [
     "te-IN",
     "hi-IN"
@@ -39,8 +39,9 @@
     }
   },
   "stand_in_voice": {
-    "use": "The Sarvam voice that says the last line of a call whose own voice failed. A bulbul:v3 voice speaks every language the platform offers (own-loop-findings/2026-12-02/sarvam/api-reference_text-to-speech_convert.md).",
+    "use": "The Sarvam voice that speaks for an agent's own when that fails, by the gender of the agent's voice; the one for a woman's voice also where the gender is not known. A bulbul:v3 voice speaks every language the platform offers (own-loop-findings/2026-12-02/sarvam/api-reference_text-to-speech_convert.md).",
     "model": "bulbul:v3",
-    "speaker": "priya"
+    "speaker": "priya",
+    "male_speaker": "shubh"
   }
 }

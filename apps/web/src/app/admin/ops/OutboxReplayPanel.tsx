@@ -438,7 +438,6 @@ export function OutboxReplayPanel({
 
           <ActionButton
             type="submit"
-            variant="danger"
             title={deadReason ?? undefined}
             disabled={!ready}
             status={replayFeedback.status}

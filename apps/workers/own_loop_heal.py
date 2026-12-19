@@ -16,7 +16,8 @@ also restarts it. Nothing is lost by the restart, because a loop with the wrong 
 call. Everything else needs money, a key or a release, which are a person's.
 
 Runs as the playbook's own job (`healer_sweep`, so the kill switches and the ledger apply).
-`run_healer` is kept off its incidents by a far `next_attempt_at`: they have no step there.
+`run_healer` is kept off its incidents by a far `next_attempt_at`; the one it does bring
+forward is a wait for keys once a key or a setting was saved, and it looks here (`look_again`).
 Nothing here pages: the alarm a problem came from already did.
 """
 
@@ -25,7 +26,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final, Literal
+from typing import Any, Final
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,13 +53,20 @@ WATCH_MINUTES: Final = set(range(4, 60, 5))
 #: Longer than any gap between two of this job's ticks, so `run_healer` never claims one.
 _NOT_FOR_THE_TICK_S: Final = 7 * 24 * 60 * 60
 
-WaitingFor = Literal["engine_keys", "carrier_keys"]
-
 #: The keys a phone company gave us; every other needed key is the call service's own.
 _CARRIER_PREFIXES: Final = ("plivo_", "exotel_")
-#: Our keys a failing call can be checked against, without charge (`secret_probes.PROBES`).
-_PROVIDER_KEYS: Final = ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key")
+#: Our keys a failing call can be checked against, for nothing or under a paisa
+#: (`secret_probes.PROBES`).
+_GNANI_KEY: Final = "gnani_api_key"
+_PROVIDER_KEYS: Final = (
+    "sarvam_voice_api_key",
+    "gemini_api_key",
+    "cartesia_api_key",
+    _GNANI_KEY,
+)
 _CARRIER_KEY: Final = "plivo_auth_token"
+#: A Gnani voice gave way to its Sarvam stand-in (`worker/gnani_places`).
+_STOOD_IN: Final = "gnani_voice_stood_in"
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,7 +75,7 @@ class Trouble:
 
     code: str
     detail: str
-    waiting_for: WaitingFor | None = None
+    waiting_for: incidents.WaitingFor | None = None
     #: False for one that clears by itself and needs nobody.
     handed: bool = True
 
@@ -138,6 +146,9 @@ async def _keys_refused(alarms: set[str]) -> list[Trouble]:
                 "engine_keys" if refused else None,
             )
         )
+    if _STOOD_IN in alarms and await _refused((_GNANI_KEY,)):
+        # Callers hear the stand-in, so only a key that stays refused needs anybody.
+        found.append(Trouble(_STOOD_IN, f"refused: {_named((_GNANI_KEY,))}", "engine_keys"))
     if "carrier_balance_unread" in alarms:
         refused = await _refused((_CARRIER_KEY,))
         found.append(
@@ -196,6 +207,7 @@ _FOLLOWED: Final[dict[str, str]] = {
 }
 _WATCHED: Final = (
     "voice_provider_failed",
+    _STOOD_IN,
     "carrier_balance_unread",
     "voice_loop_down",
     "voice_loop_secret_refused",
@@ -248,16 +260,26 @@ async def _record(session: AsyncSession, incident: Incident, **kwargs: Any) -> N
     )
 
 
-async def _wait_for(
-    session: AsyncSession, incident: Incident, *, waiting_for: WaitingFor | None
+async def _hand_over(
+    session: AsyncSession, incident: Incident, *, waiting_for: incidents.WaitingFor | None
 ) -> None:
-    """Hand it to a person, saying what it waits for."""
-    await incidents.advance(
+    """Give it to a person, who must act: with what it waits for where that is a key."""
+    if waiting_for is None:
+        await incidents.advance(
+            session,
+            incident,
+            state="escalated",
+            next_in_s=_NOT_FOR_THE_TICK_S,
+            outcome="escalated",
+        )
+        return
+    await incidents.wait_for(
         session,
-        incident,
+        incident.id,
+        waiting_for=waiting_for,
+        outcome="escalated",
         state="escalated",
         next_in_s=_NOT_FOR_THE_TICK_S,
-        outcome=f"waiting:{waiting_for}" if waiting_for else "escalated",
     )
 
 
@@ -277,7 +299,7 @@ async def _send_the_secret(session: AsyncSession, incident: Incident) -> None:
     """Ask for the sync the console's own button asks for, once per attempt."""
     if in_shadow(PLAYBOOK):
         await _record(session, incident, step="act", outcome="shadow", detail="would send secret")
-        await _wait_for(session, incident, waiting_for=None)
+        await _hand_over(session, incident, waiting_for=None)
         return
     message = await enqueue_outbox_once(
         session,
@@ -326,11 +348,12 @@ async def _take(session: AsyncSession, found: Trouble, held: Incident | None) ->
             session, held, state="mitigated", next_in_s=_NOT_FOR_THE_TICK_S, outcome="passing"
         )
         return "passing"
-    wanted = f"waiting:{found.waiting_for}" if found.waiting_for else "escalated"
-    if held.state != "escalated" or held.last_outcome != wanted:
-        # One row when it is handed over and one when what it waits for changes.
+    changed = held.state != "escalated" or held.waiting_for != found.waiting_for
+    await _hand_over(session, held, waiting_for=found.waiting_for)
+    if changed:
+        # Once when it is handed over and once when what it waits for changes: the newest such
+        # row is the reason the healer's page shows (`healer/board`).
         await _record(session, held, step="escalate", outcome="ok", detail=found.detail)
-    await _wait_for(session, held, waiting_for=found.waiting_for)
     return "waiting"
 
 
@@ -358,4 +381,30 @@ async def watch_own_call_service(ctx: dict[str, Any]) -> str:
     )
 
 
-__all__ = ["PLAYBOOK", "WATCH_MINUTES", "Trouble", "find_trouble", "watch_own_call_service"]
+async def look_again(incident: Incident) -> None:
+    """The healer's tick, for a problem whose missing key may just have been saved."""
+    del incident
+    await watch_own_call_service({})
+
+
+#: Every code one of these problems is opened with.
+CODES: Final = frozenset(
+    {
+        "carrier_not_configured",
+        _NOT_SET_UP,
+        "carrier_balance_low",
+        "carrier_balance_critical",
+        *_WATCHED,
+    }
+)
+
+
+__all__ = [
+    "CODES",
+    "PLAYBOOK",
+    "WATCH_MINUTES",
+    "Trouble",
+    "find_trouble",
+    "look_again",
+    "watch_own_call_service",
+]

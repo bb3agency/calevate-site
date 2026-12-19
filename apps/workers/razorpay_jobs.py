@@ -143,7 +143,11 @@ async def sweep_auto_recharge(ctx: dict[str, Any]) -> dict[str, int]:
     }
 
 
-async def reconcile_razorpay(ctx: dict[str, Any]) -> dict[str, int]:
+async def reconcile_razorpay(
+    ctx: dict[str, Any], payload: dict[str, Any] | None = None
+) -> dict[str, int]:
+    """Daily, and at once when a delivery arrives signed with a secret we replaced
+    (`billing/payment_routes.razorpay_webhook`)."""
     if not payment_capability().creates_orders:
         return {"skipped": 1}
     try:
@@ -155,6 +159,7 @@ async def reconcile_razorpay(ctx: dict[str, Any]) -> dict[str, int]:
         "payments": report.payments_seen,
         "refunds": report.refunds_seen,
         "credited_late": len(report.credited_late),
+        "disputes_late": len(report.disputes_recorded_late),
         "unexplained": len(report.unexplained),
     }
 

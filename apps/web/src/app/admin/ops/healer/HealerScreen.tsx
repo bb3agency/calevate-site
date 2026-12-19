@@ -1,123 +1,67 @@
 "use client";
 
-import { RowLink } from "@/components/console/checklist";
-import { Section, TEXT_ACTION } from "@/components/console/section";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { configHref } from "@/app/admin/ops/config/configSections";
-import { lookup } from "@/lib/lookup";
 import { StatusPill } from "@/components/admin/kit";
-import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { PipMark } from "@/components/illustration/pip";
-import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { ConfirmDialog } from "@/components/confirmDialog";
-import { EmptyState } from "@/components/console/emptyState";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FoldPanel } from "@/components/console/foldPanel";
-import { InfoTip } from "@/components/console/infoTip";
-import { Metric } from "@/components/console/metric";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import {
   FIELD,
   FIELD_LABEL,
   MonoValue,
-  NOTICE_BAR,
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
-  Skeleton,
-  formatIST,
-  type NoticeTone,
+  formatCount,
 } from "@/components/ui";
+import { Why } from "@/components/why";
 import {
-  HEALER_LIST_LIMIT,
-  useHealerActions,
-  useHealerIncidents,
   useHealerOverview,
+  useHealerResults,
   usePostStatus,
-  useResolveIncident,
-  useRetryIncident,
-  type HealerAction,
-  type HealerIncident,
   type HealerOverview,
   type StatusComponentKey,
 } from "@/lib/api/opsHealer";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
-import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
-const COMPONENTS: { value: StatusComponentKey; label: string }[] = [
-  { value: "calls", label: "Phone calls" },
-  { value: "numbers", label: "Phone numbers" },
-  { value: "dashboard", label: "Dashboard" },
-  { value: "assistant", label: "Pip" },
-];
+import { Checks, Results } from "./Results";
+import { Problems } from "./Problems";
+import { STATUS_COMPONENTS } from "./StatusNotice";
 
 /**
- * The pill on an incident. The sentence beside it (`progress`) and the problem's own words
- * (`kind`) come from the API's catalogue (`apps/api/healer/wording.py`), so this screen
- * never turns a code into words itself.
- */
-const STATE_PILL: Record<HealerIncident["state"], { text: string; tone: NoticeTone }> = {
-  open: { text: "Just found", tone: "neutral" },
-  mitigated: { text: "Being fixed", tone: "info" },
-  escalated: { text: "Needs you", tone: "warn" },
-  resolved: { text: "Closed", tone: "ok" },
-};
-
-/** The ledger's steps (`healer/ledger.Step`); a step not listed shows as itself. */
-const STEP_WORDS: Record<string, string> = {
-  schedule: "Ran its scheduled check",
-  act: "Tried a repair",
-  verify: "Checked the repair",
-  undo: "Undid a change",
-  escalate: "Handed it to you",
-  protect: "Held the line",
-  restore: "Gave the line back",
-  notify: "Sent a notice",
-  propose: "Suggested a fix to the client",
-  decide: "Recorded a decision",
-};
-
-const OUTCOME_WORDS: Record<HealerAction["outcome"], string> = {
-  ok: "done",
-  failed: "failed",
-  skipped: "skipped",
-  refused: "refused",
-  shadow: "dry run, not done",
-};
-
-/**
- * The auto-healer, for the operator, as Pip's own repair work (D-776): whether it is on,
- * where pages go, what it is working on, what each playbook may do, and everything it did.
- * Each open problem hands Pip its ref, so the operator can ask Pip to investigate and fix it
- * through Pip's confirmed actions. The kill switches are console
- * settings (`healer_enabled`, `healer_paused_playbooks`); this screen shows them and links
- * to where they are changed rather than being a second writer.
+ * The auto-healer, for the operator, as Pip's own repair work (D-776): the problems that need
+ * a person now and the one button each takes, what came of its work over the last week, its
+ * scheduled checks in a line each, and what each playbook may do. The kill switches are
+ * console settings (`healer_enabled`, `healer_paused_playbooks`); this screen shows them and
+ * links to where they are changed rather than being a second writer.
  */
 export function HealerScreen() {
   const access = useAdminAccess("ops:manage", "read and steer the auto-healer");
   const overview = useHealerOverview();
+  const results = useHealerResults();
   return (
     <PageStack>
       <PageTop
-        summaryPending={!access.refused && overview.isLoading}
+        summaryPending={!access.refused && (overview.isLoading || results.isLoading)}
         summary={
           <>
             <PipMark size={18} className="mr-1.5 inline-block align-[-3px]" />
-            {overview.data ? (
+            {overview.data && <Needs data={overview.data} />}
+            {results.data && (
               <>
-                <b>
-                  {overview.data.escalated_incidents}{" "}
-                  {overview.data.escalated_incidents === 1 ? "problem is" : "problems are"}
-                </b>{" "}
-                waiting for you. {ASSISTANT_NAME} made <b>{overview.data.metrics.actions} repairs</b> in the last{" "}
-                {overview.data.metrics.days} days.{" "}
+                In the last {results.data.days} days {ASSISTANT_NAME} repaired{" "}
+                <b>{formatCount(results.data.counts.repaired)}</b> and closed{" "}
+                <b>{formatCount(results.data.counts.closed)}</b> more.
               </>
-            ) : null}
-            {ASSISTANT_NAME} watches the platform: the problems it found, what it fixed on its own, and what
-            needs you.
+            )}
+            {!overview.data && !results.data && `What ${ASSISTANT_NAME} repairs on its own, and what it needs you for.`}
           </>
         }
       />
@@ -125,7 +69,7 @@ export function HealerScreen() {
         <RestrictionNote reason={access.reason} />
       ) : (
         <>
-          {/* The problems are the work; the figures, set-up notices and the status page stand beside them. */}
+          {/* The problems are the work; what limits the healer and its week stand beside them. */}
           <PageColumns
             side={
               <>
@@ -134,20 +78,15 @@ export function HealerScreen() {
                     <ProblemNotice error={overview.error} onRetry={() => overview.refetch()} />
                   </Panel>
                 )}
-                {overview.isLoading ? (
-                  <Panel>
-                    <Skeleton rows={4} label="Loading the auto-healer" />
-                  </Panel>
-                ) : overview.data ? (
-                  <Overview data={overview.data} />
-                ) : null}
+                {overview.data && <SetUpNotices data={overview.data} />}
+                <Checks query={results} />
                 <StatusPost />
               </>
             }
           >
-            <Incidents />
+            <Problems />
+            <Results query={results} />
           </PageColumns>
-          <Ledger titles={playbookTitles(overview.data)} />
           {overview.data && <Playbooks data={overview.data} />}
         </>
       )}
@@ -155,26 +94,83 @@ export function HealerScreen() {
   );
 }
 
-function playbookTitles(data: HealerOverview | undefined): Record<string, string> {
-  return Object.fromEntries((data?.playbooks ?? []).map((p) => [p.key, p.title]));
+/** How many problems are the reader's to act on now, and how many only wait. */
+function Needs({ data }: { data: HealerOverview }) {
+  const yours = data.escalated_incidents;
+  const waiting = data.waiting_incidents;
+  return (
+    <>
+      {yours === 0 ? (
+        <b>Nothing needs you now</b>
+      ) : (
+        <>
+          <b>{formatCount(yours)}</b> {yours === 1 ? "problem needs" : "problems need"} you now
+        </>
+      )}
+      {waiting > 0 && <>, {formatCount(waiting)} {waiting === 1 ? "waits" : "wait"} for something else</>}.{" "}
+    </>
+  );
 }
 
-function Overview({ data }: { data: HealerOverview }) {
+type Paging = HealerOverview["paging"];
+
+/** What keeps alarm pages off WhatsApp, in words, with the one setting that is missing. */
+function whatsappMissing(paging: Paging): { says: string; label: string; href: string } {
+  if (!paging.whatsapp_available) {
+    switch (paging.whatsapp_reason) {
+      case "cloud_api_access_token_missing":
+        return {
+          says: "WhatsApp's access token is not saved.",
+          label: "Save the token",
+          href: configHref("credentials", { credential: "whatsapp_cloud_access_token" }),
+        };
+      case "cloud_api_phone_number_id_missing":
+        return {
+          says: "The WhatsApp number we send from is not set.",
+          label: "Set the number",
+          href: configHref("notifications", { setting: "whatsapp_cloud_phone_number_id" }),
+        };
+      default:
+        return {
+          says: "WhatsApp is not set up yet.",
+          label: "Set up WhatsApp",
+          href: configHref("notifications", { setting: "whatsapp_provider" }),
+        };
+    }
+  }
+  if (!paging.whatsapp_enabled) {
+    return {
+      says: "WhatsApp sending is switched off.",
+      label: "Turn it on",
+      href: configHref("notifications", { setting: "whatsapp_enabled" }),
+    };
+  }
+  return {
+    says: paging.founder_number_set
+      ? "Your WhatsApp number is set only on the server. Save it here too."
+      : "Your WhatsApp number is not set.",
+    label: "Set your number",
+    href: configHref("healer", { setting: "healer_founder_whatsapp" }),
+  };
+}
+
+/** What stops or limits the healer right now; draws nothing when nothing does. */
+function SetUpNotices({ data }: { data: HealerOverview }) {
   const paging = data.paging;
   const whatsappReady =
     paging.whatsapp_available &&
     paging.whatsapp_enabled &&
     paging.founder_number_set &&
     paging.founder_number_from_console;
-  const pausedRepairs = data.playbooks.filter((p) => p.paused).length;
+  const missing = whatsappMissing(paging);
+  const titleOf = (key: string) => data.playbooks.find((p) => p.key === key)?.title ?? key;
   return (
-    <>
     <div className="flex flex-col gap-3 empty:hidden">
       {!data.enabled && (
         <NoticeBox
           tone="stop"
           title="The auto-healer is switched off"
-          action={<RowLink href={configHref("healer", { setting: "healer_enabled" })}>Turn on in configuration</RowLink>}
+          action={<Link href={configHref("healer", { setting: "healer_enabled" })} className={SECONDARY_BUTTON_SM}>Turn it on</Link>}
           info="Only the agent settings check runs, because it also enforces the AI disclosure. Detection and notices carry on."
           infoLabel="a switched-off healer"
         >
@@ -184,18 +180,20 @@ function Overview({ data }: { data: HealerOverview }) {
       {!whatsappReady && (
         <NoticeBox
           tone="warn"
-          title="Pages go by email only"
+          title={paging.email_set ? "Alarm pages reach you by email only" : "Alarm pages reach nobody"}
+          action={<Link href={missing.href} className={SECONDARY_BUTTON_SM}>{missing.label}</Link>}
         >
           <p>
-            {!paging.whatsapp_available
-              ? `WhatsApp is not set up on this deployment (${paging.whatsapp_reason ?? "no reason given"}).`
-              : !paging.whatsapp_enabled
-                ? "WhatsApp sending is switched off in configuration."
-                : !paging.founder_number_set
-                  ? "No founder WhatsApp number is set."
-                  : "The WhatsApp number is set only in the server environment. Set it in configuration."}
-            {!paging.email_set && " No alert email is set either: pages reach nobody."}
+            {missing.says}
+            {!paging.email_set && " No alert email is set either."}
           </p>
+          {paging.whatsapp_reason && (
+            <Why className="mt-1">
+              <p>
+                The server says <MonoValue>{paging.whatsapp_reason}</MonoValue>.
+              </p>
+            </Why>
+          )}
         </NoticeBox>
       )}
       {data.line_forwarding === "best_effort" && (
@@ -217,335 +215,9 @@ function Overview({ data }: { data: HealerOverview }) {
       {data.shadow.length > 0 && (
         <NoticeBox tone="warn" title="Some repairs only record">
           <p>
-            {data.shadow.join(", ")} write what they would do and change nothing.
+            {data.shadow.map(titleOf).join(", ")}: they write what they would do and change nothing.
           </p>
         </NoticeBox>
-      )}
-    </div>
-    <Panel>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5">
-        <Metric
-          label={`Repairs, last ${data.metrics.days} days`}
-          value={data.metrics.actions}
-          hint={`${data.metrics.failed} failed, ${data.metrics.undone} undone, ${data.metrics.shadow} dry run.`}
-        />
-        <Metric
-          label="Problems that came back"
-          value={data.metrics.recurrences}
-          tone={data.metrics.recurrences > 0 ? "warn" : "default"}
-          hint="Opened again soon after one like it closed."
-        />
-        <Metric
-          label="Open problems"
-          value={data.open_incidents}
-          hint="Not closed yet, including any waiting for you."
-        />
-        <Metric
-          label="Waiting for you"
-          value={data.escalated_incidents}
-          tone={data.escalated_incidents > 0 ? "warn" : "default"}
-          hint={`${ASSISTANT_NAME} could not fix these on its own.`}
-        />
-        <Metric
-          label="Repairs switched off"
-          value={pausedRepairs}
-          className="col-span-2"
-          hint={
-            data.enabled
-              ? "Paused in configuration, so they do not run."
-              : "The whole auto-healer is off."
-          }
-        />
-      </div>
-    </Panel>
-    </>
-  );
-}
-
-function Incidents() {
-  const incidents = useHealerIncidents();
-  const retry = useRetryIncident();
-  const retryFeedback = useActionFeedback(retry, {
-    errorTitle: "Could not ask for a fresh check",
-    successToast: "Checking again on the next minute's run",
-  });
-  const resolve = useResolveIncident();
-  const resolveFeedback = useActionFeedback(resolve, {
-    errorDisplay: "inline",
-    successToast: "Marked as handled",
-  });
-  const [resolving, setResolving] = useState<HealerIncident | null>(null);
-  // A success closes the dialog; the toast above says what happened.
-  useEffect(() => {
-    if (resolveFeedback.status === "success") setResolving(null);
-  }, [resolveFeedback.status]);
-  return (
-    <Section panel title="Problems">
-      {incidents.error != null && (
-        <ProblemNotice error={incidents.error} onRetry={() => incidents.refetch()} />
-      )}
-      {incidents.isLoading ? (
-        <Skeleton rows={3} label="Loading problems" />
-      ) : !incidents.data ? null : incidents.data.items.length === 0 ? (
-        <EmptyState message="Nothing in the last 7 days." />
-      ) : (
-        <ul className="divide-y divide-line">
-          {incidents.data.items.map((incident) => (
-            <IncidentRow
-              key={incident.id}
-              incident={incident}
-              // One mutation serves every row, so only the row it was pressed on shows it.
-              retryStatus={retry.variables === incident.id ? retryFeedback.status : "idle"}
-              retryWaitingFor={
-                retry.isPending && retry.variables !== incident.id ? "Waiting for the other check to start." : null
-              }
-              onRetry={() => retryFeedback.run(incident.id)}
-              onResolve={() => setResolving(incident)}
-            />
-          ))}
-        </ul>
-      )}
-      {incidents.data?.more && (
-        <p className="mt-2 text-meta text-ink-muted">
-          Showing the {HEALER_LIST_LIMIT} most recent problems of the last 7 days; there are more.
-        </p>
-      )}
-      {resolving && (
-        <ConfirmDialog
-          title="Mark this as handled?"
-          confirmLabel="Mark as handled"
-          pendingLabel="Marking…"
-          status={resolveFeedback.status}
-          error={resolve.error}
-          onCancel={() => {
-            resetIfSettled(resolve);
-            setResolving(null);
-          }}
-          onConfirm={() => resolveFeedback.run(resolving.id)}
-        >
-          Any line it is holding is given back and any campaign it paused is resumed. Do this
-          only once the cause is fixed.
-        </ConfirmDialog>
-      )}
-    </Section>
-  );
-}
-
-function IncidentRow({
-  incident,
-  retryStatus,
-  retryWaitingFor,
-  onRetry,
-  onResolve,
-}: {
-  incident: HealerIncident;
-  retryStatus: FeedbackStatus;
-  /** Set while another row's check is out: the rows share one write. */
-  retryWaitingFor: string | null;
-  onRetry: () => void;
-  onResolve: () => void;
-}) {
-  const pill = STATE_PILL[incident.state];
-  const { kind } = incident;
-  return (
-    <li className="space-y-1.5 py-3 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        <div className="min-w-0 flex-1 basis-56">
-          <p className="text-meta text-ink-muted">
-            {incident.group}
-            {incident.engine_label && <> · {incident.engine_label}</>}
-          </p>
-          <div className="flex items-center gap-1">
-            <p className="min-w-0 text-body font-semibold text-ink">{kind.title}</p>
-            <InfoTip label={kind.title}>
-              <p>{kind.meaning}</p>
-              <p>
-                <span className="font-medium text-ink">What to do: </span>
-                {kind.next_step}
-              </p>
-              <p>
-                Code for logs: <MonoValue>{incident.trigger_code}</MonoValue>
-              </p>
-            </InfoTip>
-          </div>
-        </div>
-        <StatusPill tone={pill.tone}>{pill.text}</StatusPill>
-      </div>
-      <p className="text-meta text-ink-muted">
-        {incident.progress} · Found {formatIST(incident.opened_at)}
-        {incident.resolved_at && <> · Closed {formatIST(incident.resolved_at)}</>}
-        {incident.public && <> · On the status page</>}
-      </p>
-      {incident.postmortem && (
-        <details className="text-meta text-ink">
-          <summary className="cursor-pointer text-ink-muted">What happened</summary>
-          <p className="mt-1 whitespace-pre-line">{incident.postmortem}</p>
-        </details>
-      )}
-      {incident.finding && incident.resolved_at === null && (
-        <p
-          data-notice="neutral"
-          className={`border-l-2 py-1 pl-3 text-meta text-ink ${NOTICE_BAR.neutral}`}
-        >
-          <span className="font-medium">{ASSISTANT_NAME} found: </span>
-          {incident.finding}
-        </p>
-      )}
-      {incident.state === "escalated" && (
-        <p className="text-meta text-ink">
-          <span className="font-medium">What to do: </span>
-          {kind.next_step}
-        </p>
-      )}
-      {incident.resolved_at === null && <StatusNotice incident={incident} />}
-      {incident.resolved_at === null && (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <AskAssistant label={`Ask ${ASSISTANT_NAME} to fix this`} prompt={fixPrompt(incident)} />
-          {incident.automatic && (
-            <ActionButton
-              variant="secondary-sm"
-              status={retryStatus}
-              waitingFor={retryWaitingFor}
-              successLabel="Asked"
-              onClick={onRetry}
-            >
-              Check again now
-            </ActionButton>
-          )}
-          <button type="button" className={SECONDARY_BUTTON_SM} onClick={onResolve}>
-            Mark as handled
-          </button>
-          <InfoTip label={`the buttons for ${kind.title}`}>
-            {incident.automatic && (
-              <p>
-                <span className="font-medium text-ink">Check again now</span> runs this
-                problem&apos;s next step on the healer&apos;s next minute&apos;s check instead
-                of waiting. If the problem has cleared it closes; if a repair try is left, it
-                repairs again.
-              </p>
-            )}
-            <p>
-              <span className="font-medium text-ink">Ask {ASSISTANT_NAME} to fix this</span>{" "}
-              opens {ASSISTANT_NAME} with this problem. It reads the trail and the evidence,
-              explains it, and suggests the fix; nothing changes until you confirm.
-            </p>
-            <p>
-              <span className="font-medium text-ink">Mark as handled</span> closes it. Any
-              line it is holding is given back and any campaign it paused is resumed, so do
-              this only once the cause is fixed. You confirm first.
-            </p>
-          </InfoTip>
-        </div>
-      )}
-    </li>
-  );
-}
-
-/** What the "Ask Pip to fix this" button writes in Pip's ask box; the ref is what Pip's healer
- *  tools look the problem up by. */
-export function fixPrompt(incident: HealerIncident): string {
-  return `Look into the healer problem “${incident.kind.title}” (ref ${incident.ref}) and fix what you can.`;
-}
-
-/**
- * An open problem's notice on the public status page: post it, change what it says, or take
- * it off while the problem is still open. Closing the problem ("Mark as handled") is what
- * ends a notice for good; this is for a notice that is wrong now, such as the outage
- * playbook's automatic one once the scope is known (runbooks/auto-healer.md §3).
- */
-function StatusNotice({ incident }: { incident: HealerIncident }) {
-  const post = usePostStatus();
-  const feedback = useActionFeedback(post, {
-    errorDisplay: "inline",
-    successToast: "Status page updated",
-  });
-  const [editing, setEditing] = useState<"post" | "remove" | null>(null);
-  const [title, setTitle] = useState("");
-  const [component, setComponent] = useState<StatusComponentKey>(incident.component ?? "calls");
-  useEffect(() => {
-    if (feedback.status === "success") setEditing(null);
-  }, [feedback.status]);
-  const open = (next: "post" | "remove") => {
-    resetIfSettled(post);
-    setTitle(incident.public_title ?? "");
-    setComponent(incident.component ?? "calls");
-    setEditing(next);
-  };
-  const close = () => {
-    resetIfSettled(post);
-    setEditing(null);
-  };
-  const trimmed = title.trim();
-  return (
-    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-meta">
-      {incident.public ? (
-        <>
-          <p className="text-ink">
-            On the status page: <span className="font-medium">“{incident.public_title}”</span>
-          </p>
-          <button type="button" className={TEXT_ACTION} onClick={() => open("post")}>
-            Change what the public reads
-          </button>
-          <button type="button" className={TEXT_ACTION} onClick={() => open("remove")}>
-            Take it off the status page
-          </button>
-        </>
-      ) : (
-        <button type="button" className={TEXT_ACTION} onClick={() => open("post")}>
-          Show on the status page
-        </button>
-      )}
-      {editing === "post" && (
-        <ConfirmDialog
-          title={incident.public ? "Change the status page notice" : "Show this on the status page"}
-          confirmLabel={incident.public ? "Change it" : "Post it"}
-          pendingLabel="Posting…"
-          status={feedback.status}
-          confirmDisabled={trimmed.length < 3}
-          error={post.error}
-          onCancel={close}
-          onConfirm={() =>
-            feedback.run({ incidentId: incident.id, title: trimmed, component })
-          }
-        >
-          <p>The public reads this at whybvoice.com/status. Name no client and no supplier.</p>
-          <label className="mt-3 block">
-            <span className={FIELD_LABEL}>What the public reads</span>
-            <input
-              className={FIELD}
-              value={title}
-              maxLength={120}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </label>
-          <label className="mt-3 block">
-            <span className={FIELD_LABEL}>Which part</span>
-            <select
-              className={FIELD}
-              value={component}
-              onChange={(event) => setComponent(event.target.value as StatusComponentKey)}
-            >
-              {COMPONENTS.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </ConfirmDialog>
-      )}
-      {editing === "remove" && (
-        <ConfirmDialog
-          title="Take this off the status page?"
-          confirmLabel="Take it off"
-          pendingLabel="Taking it off…"
-          status={feedback.status}
-          error={post.error}
-          onCancel={close}
-          onConfirm={() => feedback.run({ incidentId: incident.id, title: null, component })}
-        >
-          The public stops seeing this notice. The problem itself stays open here.
-        </ConfirmDialog>
       )}
     </div>
   );
@@ -591,7 +263,7 @@ function StatusPost() {
             value={component}
             onChange={(event) => setComponent(event.target.value as StatusComponentKey)}
           >
-            {COMPONENTS.map((c) => (
+            {STATUS_COMPONENTS.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
               </option>
@@ -666,62 +338,6 @@ function Playbooks({ data }: { data: HealerOverview }) {
           </li>
         ))}
       </ul>
-    </FoldPanel>
-  );
-}
-
-function Ledger({ titles }: { titles: Record<string, string> }) {
-  const actions = useHealerActions(null);
-  return (
-    <FoldPanel
-      // Keyed on the outcome, so a read that fails opens the fold: an error is never hidden.
-      key={actions.error == null ? "log" : "failed"}
-      title={`What ${ASSISTANT_NAME} did`}
-      aside={
-        actions.error != null ? (
-          <StatusPill tone="stop">Could not be read</StatusPill>
-        ) : actions.data && actions.data.items.length > 0 ? (
-          `${actions.data.items.length}${actions.data.more ? "+" : ""}`
-        ) : undefined
-      }
-      defaultOpen={actions.error != null}
-    >
-      {actions.error != null && (
-        <ProblemNotice error={actions.error} onRetry={() => actions.refetch()} />
-      )}
-      {actions.isLoading ? (
-        <Skeleton rows={3} label="Loading what it did" />
-      ) : !actions.data ? null : actions.data.items.length === 0 ? (
-        <EmptyState message="Nothing recorded yet." />
-      ) : (
-        <ul className="divide-y divide-line text-body">
-          {actions.data.items.map((a) => (
-            <li key={a.id} className="py-2 first:pt-0 last:pb-0">
-              <p className="text-ink">
-                {lookup(titles, a.playbook) ?? a.playbook}: {lookup(STEP_WORDS, a.step) ?? a.step},{" "}
-                <span className={a.outcome === "failed" ? "font-semibold text-danger" : ""}>
-                  {lookup(OUTCOME_WORDS, a.outcome) ?? a.outcome}
-                </span>
-                {a.actor_type !== "healer" && <> (by a person)</>}
-              </p>
-              <p className="break-words text-meta text-ink-muted">
-                {formatIST(a.at)}
-                {a.detail && (
-                  <>
-                    {" "}
-                    · <MonoValue className="text-meta">{a.detail}</MonoValue>
-                  </>
-                )}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
-      {actions.data?.more && (
-        <p className="mt-2 text-meta text-ink-muted">
-          Showing the {HEALER_LIST_LIMIT} most recent; older ones are not listed.
-        </p>
-      )}
     </FoldPanel>
   );
 }

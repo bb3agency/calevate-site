@@ -536,8 +536,40 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "carrier",
         "Currency of Plivo's price list for our account",
-        "Read it off Plivo's console. Until set, Plivo's prices are shown, not compared.",
+        "Until set, Plivo's prices and number rents are shown with no currency and not compared.",
         _OWN_LOOP,
+        details="This is what Plivo's API counts in, which can differ from its console. Compare "
+        "the figures on our price screen with the rupee prices in Plivo's console: the same "
+        "means rupees, about eighty times smaller means dollars.",
+    ),
+    "plivo_balance_currency": _m(
+        "voice-engine",
+        "carrier",
+        "What Plivo's balance is counted in",
+        "Until set, the balance is shown as stated and raises no alarm.",
+        _OWN_LOOP,
+        details="Plivo's API names no currency, and its console can show the same balance in "
+        "another. Compare the two: the same figure means rupees, a much smaller one in our "
+        "console means dollars. Give what you compared, and the day, as the reason.",
+    ),
+    "plivo_charge_currency": _m(
+        "voice-engine",
+        "carrier",
+        "What Plivo's call charges are counted in",
+        "Until set, Plivo's charges are kept but not compared.",
+        _OWN_LOOP,
+        details="Plivo's documents do not say. Compare one real call's charge with the same "
+        "call in Plivo's console or on its invoice. Give that call, and the day, as the reason.",
+    ),
+    "plivo_inr_per_usd": _m(
+        "voice-engine",
+        "carrier",
+        "Plivo's rupees for one dollar",
+        "Turns Plivo's dollar figures into the rupees its console shows.",
+        _OWN_LOOP,
+        details="Divide a rupee figure in Plivo's console by the same figure from its API: "
+        "₹1,000 against 12.5 is 80. It is Plivo's own rate and not the market's, and our costs "
+        "and prices never use it.",
     ),
     "plivo_price_drift_pct": _m(
         "voice-engine",
@@ -634,6 +666,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "After its one sentence, the call closes when nobody speaks for this long.",
         _OWN_LOOP,
     ),
+    "number_papers_auto_send": _m(
+        "voice-engine",
+        "carrier",
+        "Send clients' certificates by itself",
+        "On: sent once a client has paid and is verified. Off: you send each one.",
+        _OWN_LOOP,
+        details="Each client's documents go to the phone company once, for its own number. Ones it "
+        "turned down are never sent again by themselves; a new certificate from the client is. "
+        "Sending by hand works either way (runbook: carriers).",
+    ),
     "plivo_orphan_hang_up": _m(
         "voice-engine",
         "carrier",
@@ -678,7 +720,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Wait for an unfinished sentence",
         "Extra listening when the caller stops mid-sentence.",
         _OWN_LOOP,
-        details="The words a sentence cannot end on are under Ops, Call words.",
+        details="The words a sentence cannot end on are under Ops, How agents speak.",
     ),
     "own_loop_number_wait_ms": _m(
         "voice-engine",
@@ -774,11 +816,56 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     "own_loop_voice_failover": _m(
         "voice-engine",
         "own-loop",
-        "Stand in for a failed Studio voice",
-        "Swap a failed Studio voice for a standard one.",
+        "Stand in for a failed Studio or Gnani voice",
+        "Swap a failed Studio or Gnani voice for a Sarvam one.",
         _OWN_LOOP,
-        details="On, a Studio voice that stops working is replaced by a standard voice for the "
-        "rest of the call. Off, the call ends with a short apology when the Studio voice fails.",
+        details="On, a Studio or Gnani voice that stops working is replaced by a Sarvam voice for "
+        "the rest of the call. Off, the call ends with a short apology when that voice fails.",
+    ),
+    "own_loop_first_sound_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Wait for a Gnani voice to start",
+        "With no sound by then, the Sarvam stand-in says the sentence.",
+        _OWN_LOOP,
+        details="Shorter hides a slow moment sooner and changes the voice more often. Once a call "
+        "has changed voice it stays with the stand-in.",
+    ),
+    "gnani_voices_enabled": _m(
+        "voice-engine",
+        "own-loop",
+        "Gnani voices for Clear",
+        "Offer Gnani's voices on the Clear level and speak calls with them.",
+        _OWN_LOOP,
+        details="Needs the Gnani key, its price, at least one voice switched on, and the privacy "
+        "pages updated. The Gnani card on the Voices page lists what is missing. Off, agents on a "
+        "Gnani voice speak in a Sarvam voice of the same gender.",
+    ),
+    "gnani_disclosed": _m(
+        "voice-engine",
+        "own-loop",
+        "Clients have been told about Gnani",
+        "Set it once the privacy pages name the change and clients have had their notice.",
+        _OWN_LOOP,
+        details="Gnani is sent the words a Clear agent on its voices says, names and all. Our data "
+        "agreement promises notice before a new company is used.",
+    ),
+    "gnani_connection_limit": _m(
+        "voice-engine",
+        "own-loop",
+        "Gnani connections at once",
+        "Your Gnani plan's limit on open connections. Each call holds one.",
+        _OWN_LOOP,
+        details="20 on Gnani's Free and Pay as you go plans. Calls past it speak in the Sarvam "
+        "stand-in from the first word.",
+    ),
+    "gnani_connections_spare": _m(
+        "voice-engine",
+        "own-loop",
+        "Gnani connections kept free",
+        "Kept out of use for callers who cut in and for the delay measure.",
+        _OWN_LOOP,
+        details="A caller who talks over the agent needs a second connection for a moment.",
     ),
     "own_loop_stop_repeats": _m(
         "voice-engine",
@@ -804,7 +891,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Keep to spoken words",
         "Take out brackets, and remind the agent to be short and in the caller's language.",
         _OWN_LOOP,
-        details="The everyday words on Spoken style are always used, on or off.",
+        details="The everyday words on How agents speak are always used, on or off.",
     ),
     "own_loop_stop_guesses": _m(
         "voice-engine",
@@ -858,21 +945,19 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "carrier",
         "Tell us when the Plivo balance is low",
-        "The balance that raises an alarm, read every five minutes. 0 turns it off.",
+        "The rupees left that raise an alarm, read every five minutes. 0 turns it off.",
         _OWN_LOOP,
         details="Plivo cannot top up an Indian account by itself, so every call stops when the "
-        "balance runs out. The figure is compared as Plivo's API states it, which names no "
-        "currency; Plivo's console shows our India account's balance in rupees (read 11 Dec "
-        "2026). Plivo's own balance emails are a second line: set them in its console too.",
+        "balance runs out. No alarm is raised until What Plivo's balance is counted in is set. "
+        "Plivo's own balance emails are a second line: set them in its console too.",
     ),
     "plivo_balance_critical": _m(
         "voice-engine",
         "carrier",
         "Page us when the Plivo balance is nearly gone",
-        "Below this the alarm is mailed, not only shown. 0 turns it off.",
+        "Below these rupees the alarm is mailed, not only shown. 0 turns it off.",
         _OWN_LOOP,
-        details="Set it to the calls of a few hours, so there is time to add money in Plivo's "
-        "console. Same units as the low-balance figure.",
+        details="Set it to a few hours of calls, so there is time to add money in Plivo's console.",
     ),
     "carrier_charge_tolerance_pct": _m(
         "voice-engine",
@@ -2036,6 +2121,19 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Operator alert email",
         "Where operator alerts are delivered. Unset means alerts are only logged.",
     ),
+    "webhook_refusals_alarm_count": _m(
+        "notifications",
+        "alerts",
+        "Refused webhook reports before an alarm",
+        "How many reports from one vendor may be refused in a row before an alarm.",
+    ),
+    "webhook_silence_alarm_hours": _m(
+        "notifications",
+        "alerts",
+        "Quiet webhook before an alarm",
+        "How long a vendor that owes us a report may stay silent before an alarm.",
+        details="Counted from the first email we sent that Resend has not reported on.",
+    ),
     "maintenance_notice_lead_hours": _m(
         "notifications",
         "alerts",
@@ -2152,22 +2250,23 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "script-fixes",
         "Fixes per mistake before a person is asked",
-        "Drafts Pip may write for one mistake before it goes to our team.",
-        details="A draft that could not be written, or changed nothing, is tried again.",
+        "Times Pip may rewrite the lines behind one mistake before it goes to our team.",
+        details="Tried again when the check still finds the mistake.",
     ),
     "call_mistake_fix_wait_minutes": _m(
         "healer",
         "script-fixes",
         "Minutes between looks while a fix waits",
         "Minutes between checks while a fix waits.",
-        details="A fix waits while its line or campaign has a Pip draft open, or no AI allowance "
-        "left.",
+        details="Also how long a problem handed to you waits between checks. A fix waiting for "
+        "the owner's draft or the AI allowance is checked again when that changes.",
     ),
     "call_mistake_fix_max_waits": _m(
         "healer",
         "script-fixes",
         "Looks a fix may wait before a person is asked",
         "After this many looks the fix is handed to our team.",
+        details="Only for a hand-written script, which the healer never changes.",
     ),
     "speech_heal_min_calls": _m(
         "healer",
@@ -2211,6 +2310,22 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "speech-habits",
         "Calls read for an agent's habits",
         "The agent's newest calls read for the words it keeps using.",
+    ),
+    "call_mistake_enough_calls": _m(
+        "healer",
+        "script-fixes",
+        "Calls without a mistake before it counts as gone",
+        "Calls in a row that must not show a mistake before it counts as gone.",
+        details="Checked calls on the voice engine in use, for each client that had it. Fewer "
+        "than this and the Call mistakes page says it cannot judge yet.",
+    ),
+    "call_mistake_item_min_calls": _m(
+        "healer",
+        "script-fixes",
+        "Calls that open a healer item",
+        "Calls that still show a mistake before our team gets a healer item.",
+        details="One item per kind of mistake, across every client. It closes by itself once "
+        "enough calls do not show it.",
     ),
     "call_mistakes_shown": _m(
         "healer",
@@ -2438,6 +2553,21 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Hours to write an incident summary",
         "A resolved incident gets its draft summary within this many hours.",
     ),
+    "healer_overdue_hours": _m(
+        "healer",
+        "paging",
+        "Hours without progress before an email",
+        "An open problem that has not moved for this long is emailed once.",
+        details="The email says what each problem waits for. It is sent once per problem.",
+    ),
+    "healer_waiting_recheck_minutes": _m(
+        "healer",
+        "switches",
+        "Minutes between looks at a waiting problem",
+        "Minutes between checks of a problem that waits for something else.",
+        details="It is checked sooner when the agent, its script, the client's AI allowance or "
+        "a setting it waits for changes.",
+    ),
     # ---- security --------------------------------------------------------------------
     "first_party_auth_enabled": _m(
         "security",
@@ -2572,6 +2702,10 @@ ENTITY_SOURCES: Final[dict[str, str]] = {
 }
 
 _PROVIDER_ONLY_LOCAL = "For development only; refused outside a local machine."
+
+_RUPEES_OR_DOLLARS: Final = ControlHint(
+    options=(OptionLabel("INR", "Rupees"), OptionLabel("USD", "US dollars"))
+)
 
 CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     # ---- choices among things that exist elsewhere ----------------------------------
@@ -2734,6 +2868,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     ),
     "razorpay_reconciliation_days": ControlHint(unit="days"),
     "invoice_issue_delay_days": ControlHint(unit="days"),
+    "webhook_refusals_alarm_count": ControlHint(unit="reports"),
+    "webhook_silence_alarm_hours": ControlHint(unit="hours"),
     "trial_daily_call_cap": ControlHint(unit="calls a day"),
     "person_daily_call_cap": ControlHint(unit="calls in 24 hours"),
     "api_daily_calls_trial": ControlHint(unit="calls a day"),
@@ -2750,6 +2886,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "speech_heal_block_max_chars": ControlHint(unit="characters", help="200 to 1,500."),
     "caller_memory_calls_recalled": ControlHint(unit="calls", help="1 to 10."),
     "speech_heal_calls_read": ControlHint(unit="calls", help="2 to 100."),
+    "call_mistake_enough_calls": ControlHint(unit="calls", help="1 to 1,000."),
+    "call_mistake_item_min_calls": ControlHint(unit="calls", help="1 to 100."),
     "call_mistakes_shown": ControlHint(unit="mistakes", help="1 to 10."),
     "campaign_script_repair_rounds": ControlHint(unit="rounds"),
     "script_outline_repair_rounds": ControlHint(unit="rounds", help="1 to 5."),
@@ -2793,6 +2931,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "healer_publish_watch_hours": ControlHint(unit="hours"),
     "healer_publish_watch_drop_points": ControlHint(unit="points"),
     "healer_summary_hours": ControlHint(unit="hours"),
+    "healer_overdue_hours": ControlHint(unit="hours", help="1 to 720."),
+    "healer_waiting_recheck_minutes": ControlHint(unit="minutes", help="15 to 10,080."),
     "paid_test_daily_call_cap": ControlHint(unit="calls a day"),
     "own_number_test_max_seconds": ControlHint(kind="duration", unit="seconds"),
     "forwarding_test_daily_cap": ControlHint(unit="tests a day"),
@@ -2800,8 +2940,11 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "bolna_max_concurrent_calls": ControlHint(unit="calls at once"),
     "bolna_low_wallet_usd": ControlHint(unit="dollars"),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),
-    "plivo_balance_warning": ControlHint(help="In the units Plivo states its balance in."),
-    "plivo_balance_critical": ControlHint(help="In the units Plivo states its balance in."),
+    "plivo_balance_currency": _RUPEES_OR_DOLLARS,
+    "plivo_charge_currency": _RUPEES_OR_DOLLARS,
+    "plivo_inr_per_usd": ControlHint(unit="rupees per dollar"),
+    "plivo_balance_warning": ControlHint(unit="rupees"),
+    "plivo_balance_critical": ControlHint(unit="rupees"),
     "carrier_charge_tolerance_pct": ControlHint(unit="percent"),
     "provider_count_tolerance_pct": ControlHint(unit="percent"),
     "own_loop_places_per_business_pct": ControlHint(unit="percent"),
@@ -2811,9 +2954,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "own_loop_ring_seconds": ControlHint(kind="duration", unit="seconds", help="15 to 60."),
     "plivo_calls_per_second": ControlHint(unit="calls a second", help="1 to 100."),
     "plivo_lookup_keep_days": ControlHint(unit="days", help="7 to 730."),
-    "plivo_price_list_currency": ControlHint(
-        options=(OptionLabel("INR", "Rupees"), OptionLabel("USD", "US dollars"))
-    ),
+    "plivo_price_list_currency": _RUPEES_OR_DOLLARS,
     "plivo_price_drift_pct": ControlHint(unit="percent", help="1 to 100."),
     "hand_over_ring_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 60."),
     "warm_hand_over_accept_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 90."),
@@ -2966,6 +3107,8 @@ HIGH_RISK: Final[dict[str, str]] = {
     "hears. On, every such call is answered and paid for by us.",
     "own_stack_stt_model": "Every agent on our own keys hears callers with the model you name, "
     "from its next call. A wrong name leaves them deaf.",
+    "gnani_voices_enabled": "On, clients are offered Gnani's voices. Off, agents on one speak in a "
+    "Sarvam voice of the same gender from their next call.",
     "own_stack_studio_tts_model": "Every Studio agent on our own keys speaks with the model you "
     "name, from its next call. A wrong name leaves them silent.",
     "bolna_backup_stt_model": "Every live agent on Bolna is republished. A wrong name is refused "

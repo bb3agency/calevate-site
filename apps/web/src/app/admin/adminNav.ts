@@ -15,12 +15,10 @@ import {
   Headphones,
   HeartPulse,
   CirclePause,
-  Ear,
   KeyRound,
   Languages,
   Megaphone,
   MessageCircle,
-  MessageSquareText,
   MessageSquareWarning,
   PhoneCall,
   PhoneIncoming,
@@ -286,7 +284,7 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   {
-    heading: "How agents speak",
+    heading: "Voices and words",
     startsFolded: true,
     items: [
       {
@@ -318,34 +316,14 @@ export const ADMIN_NAV: NavGroup[] = [
         hideUnlessAllowed: true,
       },
       {
-        // How agents speak each language (D-744): the founder reviews the spoken-style table
-        // here and publishes it to live agents. `ops:manage` is what every route the screen
-        // calls carries (`apps/api/ops/spoken_style_routes.py`).
-        href: "/admin/ops/spoken-style",
-        label: "Spoken style",
+        // The words and lines agents say, their review, and what the call checks listen for, on
+        // one page (D-1137). `ops:manage` is what every route it calls carries
+        // (`apps/api/ops/{spoken_style,speak_review,voice_lines,call_words}_routes.py`).
+        href: "/admin/ops/how-agents-speak",
+        label: "How agents speak",
         icon: Languages,
         permission: "ops:manage",
-        action: "review how agents speak each language",
-      },
-      {
-        // The words the call checks listen for (G-C2): the founder writes and corrects them
-        // here, and every check uses a save within a minute. `ops:manage` is what every route
-        // the screen calls carries (`apps/api/ops/call_words_routes.py`).
-        href: "/admin/ops/call-words",
-        label: "Call words",
-        icon: Ear,
-        permission: "ops:manage",
-        action: "change the words the call checks listen for",
-      },
-      {
-        // The fixed lines agents say and what our own call loop says when a call fails (D-1119),
-        // written by the founder in each language. `ops:manage` is what every route the screen
-        // calls carries (`apps/api/ops/voice_lines_routes.py`).
-        href: "/admin/ops/call-lines",
-        label: "Call lines",
-        icon: MessageSquareText,
-        permission: "ops:manage",
-        action: "change the fixed lines callers hear",
+        action: "change how agents speak",
       },
     ],
   },

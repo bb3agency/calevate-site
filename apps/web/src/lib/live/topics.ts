@@ -533,6 +533,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "admin/ops/rate-card",
     "admin/ops/secrets",
     "admin/ops/spoken-style",
+    "admin/ops/speaking",
     "admin/ops/call-words",
     "admin/ops/voice-lines",
     "admin/ops/voices",
@@ -570,6 +571,8 @@ export const STATIC_FAMILIES: Record<string, string> = {
     "complaints the phone company forwards, written by a worker that announces nothing; re-read after a proof upload",
   "call-complaints": "complaints about the business's calls, written by a worker that announces nothing",
   "admin/ops/engine-health": "the voice platform's health, polled by the operations screen",
+  "admin/ops/webhooks":
+    "read when the fold is on screen; a vendor's report changes a note in Redis that nothing announces",
   "admin/ops/carrier-recordings":
     "recordings read live from the phone company, which announces nothing; re-read after each delete",
   public: "the public status page, read by people with no session to stream to",

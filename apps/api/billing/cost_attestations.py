@@ -27,6 +27,9 @@ the cost was incurred, never as a code constant:
   It prices the stand-in voice that speaks for a Studio voice that failed (and a Bolna voice
   backup on Sarvam), a leg no minute rate covers. It is not a voice price
   (`ops/model_pricing.TTS_PROVIDERS`): Sarvam's voice is no rung a client picks (D-629).
+* `gnani_voice_inr_kchar` — what a Gnani voice costs us per thousand characters, in RUPEES: a
+  Clear voice our own loop pays for by the character, apart from the minute (`own_stack.ran_on`).
+  The figure Gnani publishes is listed beside it (`own_stack_costs.GNANI_SPEECH_INR_PER_KCHAR`).
 
 No engine has a wallet top-up fee subject: only Bolna's part of a minute passes through a
 wallet, so what loading it costs belongs in the attested rate. Rows of the subjects a
@@ -61,6 +64,7 @@ CostSubject = Literal[
     "pipecat_cloud_warm_usd_min",
     "sarvam_voice_inr_kchar",
     "own_server_month",
+    "gnani_voice_inr_kchar",
 ]
 COST_SUBJECTS: Final[tuple[str, ...]] = get_args(CostSubject)
 
@@ -71,9 +75,11 @@ USD_PER_MINUTE_SUBJECTS: Final = frozenset(
     {"pipecat_cloud_session_usd_min", "pipecat_cloud_warm_usd_min"}
 )
 #: Subjects in rupees per thousand characters. Every other subject is rupees a month.
-INR_PER_KCHAR_SUBJECTS: Final = frozenset({"sarvam_voice_inr_kchar"})
+INR_PER_KCHAR_SUBJECTS: Final = frozenset({"sarvam_voice_inr_kchar", "gnani_voice_inr_kchar"})
 #: Sarvam's voice, per thousand characters: the stand-in's price (`workers/pipeline`).
 SARVAM_VOICE_SUBJECT: Final[CostSubject] = "sarvam_voice_inr_kchar"
+#: A Gnani voice's, which a call on one is costed at and no such voice is offered without.
+GNANI_VOICE_SUBJECT: Final[CostSubject] = "gnani_voice_inr_kchar"
 #: Pipecat Cloud's minute with a call on it, and its minute held warm with none.
 LOOP_SESSION_SUBJECT: Final[CostSubject] = "pipecat_cloud_session_usd_min"
 LOOP_WARM_SUBJECT: Final[CostSubject] = "pipecat_cloud_warm_usd_min"
@@ -113,6 +119,7 @@ SUBJECT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
         "pipecat_cloud_warm_usd_min": "Pipecat Cloud, a minute held warm",
         "sarvam_voice_inr_kchar": "Sarvam voice (the stand-in), per 1,000 characters",
         "own_server_month": "Our call loop's own server, per month",
+        "gnani_voice_inr_kchar": "Gnani voice, per 1,000 characters",
     }
 )
 
@@ -278,6 +285,7 @@ __all__ = [
     "ENGINE_NUMBER_RENT_SUBJECTS",
     "FRACTION_SUBJECTS",
     "GATEWAY_FEE_SUBJECT",
+    "GNANI_VOICE_SUBJECT",
     "INR_PER_KCHAR_SUBJECTS",
     "LOOP_SERVER_SUBJECT",
     "LOOP_SESSION_SUBJECT",

@@ -137,14 +137,14 @@ RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
         "BOLNA_TTS_CREDENTIAL_NAME": "D-639",
         # D-642 deleted the during-call action address nothing served after D-639.
         "ACTIONS_CALLBACK_BASE_URL": "D-642",
-        # D-763 deleted these settings with the code that read them.
+        # D-763 deleted these settings with the code that read them (`GNANI_API_KEY` is a setting
+        # again since D-1141).
         "AZURE_OPENAI_DEPLOYMENTS": "D-763",
         "CARRIER_CLAIM_SECRET": "D-763",
         "CARRIER_CPS": "D-763",
         "CARRIER_RECORDING_ENABLED": "D-763",
         "CARRIER_TRANSFER_ENABLED": "D-763",
         "CARTESIA_FROM_NUMBER_ID": "D-763",
-        "GNANI_API_KEY": "D-763",
         "PIPECAT_STREAM_BASE_URL": "D-763",
         "PIPECAT_WORKER_API_BASE_URL": "D-763",
         "PIPECAT_WORKER_API_TOKEN": "D-763",
@@ -502,6 +502,22 @@ class Settings(BaseSettings):
     #: (D-1097). Not `sarvam_api_key`: that key reads raw transcripts for extraction, and this
     #: one is handed to Bolna to hold.
     sarvam_voice_api_key: str | None = None
+    #: A Gnani key (app.gnani.ai), for the Clear voices our own call loop speaks on it. Used only
+    #: while `gnani_voices_enabled`.
+    gnani_api_key: str | None = None
+    #: Clients may be offered Gnani's voices and calls may speak on them. Off until an operator has
+    #: the key, the price, a voice and the founder's word on the disclosure. Turned off with agents
+    #: on them, their calls speak in a Sarvam voice of the same gender.
+    gnani_voices_enabled: bool = False
+    #: Clients have been told that Gnani will be sent what their agents say (DPA clause 5), as an
+    #: operator records it. `gnani_voices_enabled` cannot be switched on before.
+    gnani_disclosed: bool = False
+    #: How many Gnani sockets our account may hold at once (20 on their Free and Pay as you go
+    #: plans: docs.gnani.ai `resources/limits-and-billing`, read 19 Dec 2026; an Enterprise contract
+    #: states its own), and how many of them are left free: a caller who cuts in is given a new
+    #: socket while the old one is being closed, and the two count together for a moment.
+    gnani_connection_limit: int = Field(default=20, ge=1, le=10_000)
+    gnani_connections_spare: int = Field(default=2, ge=0, le=100)
     #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
     #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
     #: switched to.
@@ -544,17 +560,23 @@ class Settings(BaseSettings):
     plivo_lookup_on: bool = False
     #: Days a looked-up line type is kept, so a number on several lists is paid for once.
     plivo_lookup_keep_days: int = Field(default=180, ge=7, le=730)
-    #: The currency Plivo's published price list is in for our account, read off its console,
-    #: or None while nobody has read it. The answer itself names none.
+    #: What Plivo's API counts our balance, a call's charge and its price list in, each confirmed
+    #: by an operator against Plivo's console or an invoice; None while nobody has, and then the
+    #: figure is shown as stated and never judged (`apps/api/engine/plivo_units`). Three, because
+    #: one being dollars proves nothing about the others.
+    plivo_balance_currency: Literal["INR", "USD"] | None = None
+    plivo_charge_currency: Literal["INR", "USD"] | None = None
     plivo_price_list_currency: Literal["INR", "USD"] | None = None
+    #: The rupees Plivo itself counts for one dollar, for its dollar figures only: our own costs
+    #: never convert at it. None until an operator has worked it out from Plivo's console.
+    plivo_inr_per_usd: Decimal | None = Field(default=None, gt=1, le=1000)
     #: How far Plivo's published India rate or rent may sit from what an operator attested, in
     #: percent of the attested figure, before the daily check alarms.
     plivo_price_drift_pct: int = Field(default=10, ge=1, le=100)
-    #: Plivo's balance (`cash_credits`) under which an operator is told, and paged, read every
-    #: five minutes (`workers/carrier_balance`); 0 never tells. An India account cannot top
-    #: itself up and every call stops at nothing. In the figure's own units: Plivo documents
-    #: USD while India accounts pay in INR only. The defaults are rupees: the warning is one
-    #: smallest card top-up (₹2,000), the critical figure a quarter of it.
+    #: The rupees of Plivo balance under which an operator is told, and paged, read every five
+    #: minutes (`workers/carrier_balance`); 0 never tells. An India account cannot top itself up
+    #: and every call stops at nothing. The warning is one smallest card top-up (₹2,000), the
+    #: critical figure a quarter of it.
     plivo_balance_warning: int = Field(default=2000, ge=0, le=10_000_000)
     plivo_balance_critical: int = Field(default=500, ge=0, le=10_000_000)
     #: How far, in percent, Plivo's own charges for a day may sit from what our attested line
@@ -634,6 +656,9 @@ class Settings(BaseSettings):
     #: the whole call, and the silence after which it closes.
     stopped_agent_call_seconds: int = Field(default=60, ge=30, le=300)
     stopped_agent_silence_seconds: int = Field(default=8, ge=3, le=30)
+    #: Send a paying, verified client's certificates to the phone company with nobody pressing
+    #: (`campaigns/papers_by_itself`, D-1134). Off, each waits for an operator's press.
+    number_papers_auto_send: bool = True
     #: Hang up a call Plivo still has live after our records closed it, or that no record of ours
     #: explains (`workers/carrier_reconcile`). Off, each is only reported.
     plivo_orphan_hang_up: bool = True
@@ -739,8 +764,10 @@ class Settings(BaseSettings):
     #: 5.0 s); a call with nothing said either way ends after `idle_seconds`
     #: (`pipeline/pipeline-idle-detection.md:60`, 300; 0 never); a stalled call is reported
     #: after `heartbeat_seconds` (`pipeline/heartbeats.md:69`, 10; 0 never). `voice_failover`
-    #: lets a Studio voice that fails be stood in for by a Sarvam voice instead of ending the
-    #: call.
+    #: lets a Studio or Gnani voice that fails be stood in for by a Sarvam voice instead of ending
+    #: the call. `first_sound_ms` is how long a Gnani voice has to begin a sentence before the
+    #: stand-in says it: under the 1.5 s a filler line waits by default, and over what any voice we
+    #: have timed takes.
     own_loop_voicemail_hold_opening: bool = True
     own_loop_voicemail_quiet_ms: int = Field(default=1000, ge=300, le=5000, multiple_of=100)
     own_loop_voicemail_message: bool = False
@@ -752,6 +779,7 @@ class Settings(BaseSettings):
     own_loop_idle_seconds: int = Field(default=300, ge=0, le=7200)
     own_loop_stall_seconds: int = Field(default=10, ge=0, le=600)
     own_loop_voice_failover: bool = True
+    own_loop_first_sound_ms: int = Field(default=1200, ge=300, le=5000, multiple_of=100)
     #: What our loop stops before a caller hears it, by group (`speech_stops.HANDLING` names the
     #: kinds of each): lines said before, steps given too fast, words a voice should not read out,
     #: and guesses. Off, every sentence of the group is said as the model wrote it.
@@ -1598,6 +1626,11 @@ class Settings(BaseSettings):
     #: (D-1130, `notifications/resend_hook_routes.py`). Sealed into `platform_secrets` by its
     #: name fragment; unset, the webhook refuses every delivery.
     resend_webhook_secret: str | None = Field(default=None, max_length=256)
+    #: When a webhook that is set up is alarmed about (`workers/webhook_watch.py`): after this
+    #: many vendor-signed deliveries refused in a row, and after this many hours with no word
+    #: from a vendor that owes us one (an email sent and never reported on).
+    webhook_refusals_alarm_count: int = Field(default=3, ge=1, le=100)
+    webhook_silence_alarm_hours: int = Field(default=24, ge=1, le=336)
 
     # SMTP, kept as the escape hatch (`EMAIL_PROVIDER=smtp`). Any SMTP provider works,
     # which is what keeps a Resend outage or a suspended account a configuration change
@@ -1756,7 +1789,7 @@ class Settings(BaseSettings):
     # Minutes between looks while a fix waits (a Pip draft already open on the line or
     # campaign, the AI allowance, the fix being written or reviewed).
     call_mistake_fix_wait_minutes: int = Field(default=30, ge=1, le=1440)
-    # Looks a fix may wait through before a person is asked.
+    # Looks a fix may wait through, for a script only a person may change, before one is asked.
     call_mistake_fix_max_waits: int = Field(default=48, ge=1, le=1000)
     # Fixing an agent's speech habits in its call rules (D-1089, playbook `speech_habit_fix`).
     # Each is read on every run of the hourly sweep and of each agent's step.
@@ -1777,6 +1810,11 @@ class Settings(BaseSettings):
     # Mistakes a client's call page and an agent's "Mistakes on real calls" list show before
     # "Show all": the ones most worth the owner's attention (`call_mistakes.call_rank`).
     call_mistakes_shown: int = Field(default=3, ge=1, le=10)
+    # Checked calls without a mistake, on the voice engine in use, before it counts as gone:
+    # what every state on the Call mistakes board is worked out from.
+    call_mistake_enough_calls: int = Field(default=20, ge=1, le=1000)
+    # Calls that still show a mistake before the healer opens its one item for our team.
+    call_mistake_item_min_calls: int = Field(default=3, ge=1, le=100)
     # Repairs Pip may ask for when a campaign script it writes breaks a rule, before it gives
     # up; a whole script is too long for the standby, so these are the only tries it has.
     campaign_script_repair_rounds: int = Field(default=2, ge=1, le=5)
@@ -1866,6 +1904,11 @@ class Settings(BaseSettings):
     healer_publish_watch_drop_points: int = Field(default=25, ge=1, le=100)
     # A resolved incident gets its draft summary within this many hours.
     healer_summary_hours: int = Field(default=24, ge=1, le=168)
+    # How long an open problem may go without progress before one email says what it waits for.
+    healer_overdue_hours: int = Field(default=24, ge=1, le=720)
+    # The slow look at a problem waiting on something outside the healer. A change to what it
+    # waits for brings the look forward.
+    healer_waiting_recheck_minutes: int = Field(default=360, ge=15, le=10080)
 
     # ---- Meta Cloud API credentials (D-91) ----------------------------------------
     #

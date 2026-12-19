@@ -183,7 +183,8 @@ requests from; with the secret in our address they are what prove a delivery),
 `bolna_telephony_provider` (`plivo`, `exotel` or `trunk`), `bolna_max_concurrent_calls`,
 `bolna_low_wallet_usd` and `bolna_trial_line_answers` (docs/ENGINE-PARITY.md). Our own loop's:
 `carrier`, `pipecat_max_concurrent_calls` and the `own_loop_*` settings below. Both run on our
-keys: `sarvam_voice_api_key` (hearing and the Clear voice), `cartesia_api_key` (Studio) and our
+keys: `sarvam_voice_api_key` (hearing and the Clear voice), `cartesia_api_key` (Studio),
+`gnani_api_key` (more Clear voices on our own loop, D-1141) and our
 Google key, with the models `own_stack_stt_model`, `own_stack_clear_tts_model` and
 `own_stack_studio_tts_model`. The line SWITCHES `inbound_reserved_lines` and
 `inbound_reserve_ratio` are console-managed and combine with the engine's ceiling in
@@ -280,9 +281,9 @@ a key no playbook has; `healer_founder_whatsapp` (optional, E.164) is where alar
 WhatsApp, and is messaged only when it was set here, which is the founder's opt-in record.
 D-985 (12 Nov 2026) adds these under Auto-healer, Fixing mistakes in scripts, all live, read
 by the `call_mistake_fix` playbook (`apps/workers/mistake_fix.py`):
-`call_mistake_fix_max_attempts` (default 2) drafts per agent and mistake;
+`call_mistake_fix_max_attempts` (default 2) rewrites per agent and mistake;
 `call_mistake_fix_wait_minutes` (30) between looks while a fix waits; and
-`call_mistake_fix_max_waits` (48) looks before a person is asked. D-1089 (2 Dec 2026) adds
+`call_mistake_fix_max_waits` (48) looks at a hand-written script before a person is asked. D-1089 (2 Dec 2026) adds
 these under Auto-healer, Fixing speech habits in agents, all live, read by the
 `speech_habit_fix` playbook (`apps/workers/speech_heal.py`): `speech_heal_min_calls` (2, 1 to
 50) calls a habit must show on since the agent's block in force before the block is written
@@ -291,7 +292,11 @@ with it; `speech_heal_watch_calls` (8, 2 to 100) calls watched after a block goe
 count as fixed; `speech_heal_worse_per_100_calls` (50, 0 to 1,000) rise in the agent's other
 mistakes that puts the block back; `speech_heal_block_max_chars` (600, 200 to 1,500) the
 longest block; and `speech_heal_calls_read` (20, 2 to 100) the agent's newest calls read for
-its habits' words. D-1005 retired
+its habits' words. The Call mistakes board and its hourly watch (19 Dec 2026,
+`apps/api/agents/mistake_board.py`, `apps/workers/call_mistake_watch.py`) read two more, both
+live: `call_mistake_enough_calls` (20, 1 to 1,000) checked calls in a row without a mistake
+before it counts as gone, and `call_mistake_item_min_calls` (3, 1 to 100) calls that still show
+one before our team gets its one healer item. D-1005 retired
 `call_mistake_fix_clean_calls`, `_compare_calls` and `_worse_per_100_calls` with the watch of a
 fix the healer put live itself. D-989's `script_check_sweep_*` were retired by D-1005 with the
 sweep, and its `script_mistake_repair_passes`, with `script_edit_repair_rounds`, on 3 Dec 2026:
@@ -332,10 +337,13 @@ own phone is rung or the call ends, and `voice_reconnects_used_up` is raised (`d
 Plivo account reads (`apps/workers/plivo_reads.py`, all live): `plivo_lookup_on` (off) looks up
 each newly imported campaign contact once at Plivo's Lookup API, and stands itself down on a
 refusal until it is switched off and on; `plivo_lookup_keep_days` (180, 7 to 730) is how long a
-line type is remembered; `plivo_price_list_currency` (unset) is the currency of Plivo's price list
-for our account, read off its console, without which the daily price check shows Plivo's figures
-and compares none; `plivo_price_drift_pct` (10, 1 to 100) is how far a published figure may sit
-from the attested one before it alarms.
+line type is remembered; `plivo_price_list_currency` (unset) is what Plivo's price list
+is counted in, without which the daily price check shows Plivo's figures and compares none;
+`plivo_price_drift_pct` (10, 1 to 100) is how far a published figure may sit from the attested one before
+it alarms. `plivo_balance_currency` and `plivo_charge_currency` (both unset) are what Plivo counts our
+balance and a call's charge in, and `plivo_inr_per_usd` (unset, above 1 to 1,000) the rupees Plivo itself
+counts for a dollar; all live, each confirmed by an operator with its source as the reason. Unset, the
+figure is shown as stated and never alarmed on or compared (D-1138).
 `in_call_knowledge_passages` (4, 1 to 10) and `in_call_knowledge_chars` (2,400, 500 to 8,000) bound
 what one search of a business's knowledge gives an agent during a call, on every engine that
 searches through us. `bolna_backup_stt_model` (`gemini-3.5-transcribe-live`) and
@@ -359,7 +367,9 @@ under Moving an agent off a failing voice (`voice_fallback`, `apps/workers/voice
 `healer_slo_slow_short_minutes` (30), `healer_slo_min_calls` (10); under Kill switches
 `healer_shadow_playbooks` (empty), `healer_new_playbook_shadow_days` (0),
 `healer_action_breaker_count` (30) in `healer_action_breaker_minutes` (10),
-`healer_summary_hours` (24); under Watching calls after a change
+`healer_summary_hours` (24), and D-1135's `healer_waiting_recheck_minutes` (360) between looks
+at a problem that waits for something outside the healer, with `healer_overdue_hours` (24) under
+Paging: the hours without progress after which an open problem is emailed once; under Watching calls after a change
 `healer_publish_watch_calls` (5), `healer_publish_watch_hours` (24),
 `healer_publish_watch_drop_points` (25).
 Under Notifications, WhatsApp: `whatsapp_template_healer_page`,

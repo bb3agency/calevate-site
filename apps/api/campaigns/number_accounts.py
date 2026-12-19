@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, Literal, cast
+from typing import Final, cast
 from uuid import UUID
 
 from sqlalchemy import text
@@ -28,19 +28,25 @@ from apps.api.billing.number_rental import RentalOutcome, collect_number_rental,
 from apps.api.campaigns.carrier_accounts import read_carrier_account
 from apps.api.campaigns.engine_numbers import is_platform_line, platform_lines
 from apps.api.campaigns.number_pricing import attested_price_inr
-from apps.api.campaigns.provisioning import PURCHASABLE_SERIES, number_provisioning_capability
+from apps.api.campaigns.provisioning import (
+    PURCHASABLE_SERIES,
+    number_provisioning_capability,
+    number_purchase_available,
+)
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.core.vendor_money import Currency
 from apps.api.db.session import number_is_held, tenant_session, untenanted_session
 from apps.api.engine import (
+    acting_engine_name,
     acting_on,
     engine_named,
     engines_holding_credentials,
     number_holder_in_reach,
 )
 from apps.api.engine.carrier_refusals import NUMBER_TIED_TO_ACCOUNT, account_refusal
-from apps.api.engine.carriers import on_our_plivo
+from apps.api.engine.carriers import on_our_plivo, rent_currency
 from apps.api.engine.hosted_platform import (
     engine_platform_label,
     incoming_calls_blocked,
@@ -56,8 +62,6 @@ NOT_AUTHORIZED: Final = (
     "configuration, Credentials and keys, Number Resale Authorization. Or rent the number in the "
     "carrier's own console, and it shows here."
 )
-#: Not the client's price, which is always rupees.
-RentCurrency = Literal["INR", "USD"]
 NOT_SOLD: Final = "This platform sells no numbers."
 
 
@@ -73,19 +77,19 @@ class NumberAccount:
     buying_blocked: str | None
     #: Why an incoming call would reach nobody yet; None: it would be answered.
     answering_blocked: str | None
-    #: What its rents are stated in; None: the carrier named no currency and nobody has said.
-    rent_currency: RentCurrency | None
+    #: What its rents are stated in, for operators only; None: nobody has confirmed it. Not the
+    #: client's price, which is always our own, in rupees.
+    rent_currency: Currency | None
 
 
-def rent_currency(engine: str | None) -> RentCurrency | None:
-    """The currency a number's rent is stated in by the account that holds it. Plivo's answer
-    names none, and an account that rents Indian numbers must be in rupees ("Account currency:
-    Must be INR", `own-loop-findings/2026-12-02/plivo/voice-agents_audio-streaming_concepts_
-    audio-streaming-guide.md`, India Numbers), so it is rupees unless an operator recorded
-    otherwise."""
-    if engine == "pipecat":
-        return get_settings().plivo_price_list_currency or "INR"
-    return "USD"
+def clients_buy_on() -> EngineName | None:
+    """The engine a client buys its own number on, on its own screen: the one in use, when its
+    account sells numbers through its API and we may buy them. None where an operator gets each
+    number instead. Reads no vendor."""
+    name = acting_engine_name()
+    if name not in ENGINE_NUMBER_PROVIDER or number_buying_place(name) is not None:
+        return None
+    return name if number_purchase_available() else None
 
 
 def _buying_blocked(engine: EngineName) -> str | None:
@@ -403,6 +407,9 @@ async def record_held_number(
         )
     # Every number in our account bills us unless the platform says somebody else rents it.
     ours = held.engine_owned is not False
+    # A client's own purchase keeps only a rent confirmed to be dollars: the column is dollars, and
+    # a number costs us the rent an operator attests (`number_supply._meter_purchase_month`).
+    in_dollars = not under_own_application or rent_currency(engine) == "USD"
     number_id = await agents_service.provision_number(
         session,
         tenant_id=tenant_id,
@@ -414,7 +421,7 @@ async def record_held_number(
         purpose=purpose,
         engine_number_ref=held.engine_number_ref,
         engine_owned=ours,
-        monthly_rental_usd=held.monthly_rental_usd,
+        monthly_rental_usd=held.monthly_rental_usd if in_dollars else None,
     )
     await new_numbers.given(session, tenant_id=tenant_id, number_id=number_id, engine=engine)
     price = (
@@ -473,6 +480,7 @@ __all__ = [
     "HeldNumberRecorded",
     "NumberAccount",
     "account_of",
+    "clients_buy_on",
     "free_numbers",
     "line_of",
     "movable_digits",
@@ -480,5 +488,4 @@ __all__ = [
     "price_from_today",
     "put_on_first_line",
     "record_held_number",
-    "rent_currency",
 ]

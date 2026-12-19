@@ -1,7 +1,7 @@
 /**
  * The blind voice comparison (D-946) — admin realm, `ops:manage`. No client is affected.
  *
- *   GET  /v1/ops/voice-comparison/setup                 whether Sarvam and Cartesia are ready
+ *   GET  /v1/ops/voice-comparison/setup                 whether two providers are ready
  *   GET  /v1/ops/voice-comparison/voices                the candidates of each provider
  *   GET  /v1/ops/voice-comparison/sentences             the default Telugu sentences
  *   GET  /v1/ops/voice-comparison/rounds                the latest rounds
@@ -254,13 +254,12 @@ export async function downloadRoundCsv(roundId: string): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
-/** Pairs a round would hold: every Cartesia voice against every Sarvam voice, per sentence. */
-export function pairCount(
-  cartesia: number,
-  sarvam: number,
-  sentences: number,
-): number {
-  return cartesia * sarvam * sentences;
+/** Pairs a round would hold: every voice of one provider against every voice of another, per
+ *  sentence. `voices` is how many are chosen of each provider. */
+export function pairCount(voices: readonly number[], sentences: number): number {
+  const total = voices.reduce((sum, count) => sum + count, 0);
+  const same = voices.reduce((sum, count) => sum + count * count, 0);
+  return ((total * total - same) / 2) * sentences;
 }
 
 /** The sentences box, one per line, as the server takes them. */

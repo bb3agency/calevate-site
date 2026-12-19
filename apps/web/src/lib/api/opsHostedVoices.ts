@@ -17,6 +17,7 @@
  *   POST   /v1/ops/voices/hosted/preview           upload a preview clip
  *   POST   /v1/ops/voices/hosted/preview/fetch     store the platform's own preview
  *   GET    /v1/ops/voices/studio-voices           whether Studio can be sold yet
+ *   GET    /v1/ops/voices/gnani-voices            what is left before Gnani's voices are offered
  *   GET    /v1/ops/voices/own-model/cache-shares  each listed call's input served from cache
  *
  * The Voices page reads the hosted list and branches on `available`: the fake engine in tests
@@ -49,6 +50,7 @@ export type HostedScope = HostedVoices["scope"];
 export type HostedState = HostedVoice["state"];
 export type HostedVoiceWrite = Schemas["HostedVoiceWriteOut"];
 export type StudioVoices = Schemas["StudioVoicesOut"];
+export type GnaniVoices = Schemas["GnaniVoicesOut"];
 export type FetchPreviewIn = Schemas["FetchPreviewIn"];
 export type HostedVoiceAgents = Schemas["HostedVoiceAgentsOut"];
 export type CloneConsentRecord = Schemas["CloneConsentOut"];
@@ -66,6 +68,7 @@ export const OPS_PERSON_CLONE_PATH = "/v1/ops/voices/hosted/person-clone";
 export const OPS_CLONE_CONSENT_PATH = "/v1/ops/voices/hosted/clone-consent";
 export const OPS_CLONE_CONSENT_DOCUMENT_PATH = "/v1/ops/voices/hosted/clone-consent/document";
 export const OPS_STUDIO_VOICES_PATH = "/v1/ops/voices/studio-voices";
+export const OPS_GNANI_VOICES_PATH = "/v1/ops/voices/gnani-voices";
 export const OPS_CACHE_SHARES_PATH = "/v1/ops/voices/own-model/cache-shares";
 
 /** The confirmations the API names for its step-up writes. */
@@ -83,6 +86,7 @@ export const hostedVoiceKeys = {
   all: ["admin", "ops", "voices", "hosted"] as const,
   scoped: (scope: HostedScope) => ["admin", "ops", "voices", "hosted", scope] as const,
   studio: ["admin", "ops", "voices", "studio-voices"] as const,
+  gnani: ["admin", "ops", "voices", "gnani-voices"] as const,
   cacheShares: ["admin", "ops", "voices", "cache-shares"] as const,
   agents: (voiceId: string) => ["admin", "ops", "voices", "hosted", "agents", voiceId] as const,
 };
@@ -207,6 +211,14 @@ export function useStudioVoices(enabled: boolean): UseQueryResult<StudioVoices> 
   return useQuery({
     queryKey: hostedVoiceKeys.studio,
     queryFn: () => apiRequest<StudioVoices>(adminSession(), OPS_STUDIO_VOICES_PATH),
+    enabled,
+  });
+}
+
+export function useGnaniVoices(enabled: boolean): UseQueryResult<GnaniVoices> {
+  return useQuery({
+    queryKey: hostedVoiceKeys.gnani,
+    queryFn: () => apiRequest<GnaniVoices>(adminSession(), OPS_GNANI_VOICES_PATH),
     enabled,
   });
 }

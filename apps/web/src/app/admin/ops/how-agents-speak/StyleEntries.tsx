@@ -1,35 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, CircleAlert } from "lucide-react";
 
-import { useAdminAccess } from "@/app/admin/access";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { FoldPanel } from "@/components/console/foldPanel";
-import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { SearchField } from "@/components/arc/search-field";
 import { Section } from "@/components/console/section";
-import {
-  FIELD,
-  FIELD_HINT,
-  FIELD_LABEL,
-  NoticeBox,
-  ProblemNotice,
-  RestrictionNote,
-  Skeleton,
-} from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
 import {
   ADDABLE_KINDS,
   KIND_LABELS,
-  KIND_ORDER,
   entrySummary,
-  reviewStamp,
   useChangeEntry,
-  usePublishSpokenStyle,
-  useSpokenStyle,
-  useSpokenStyles,
   type EntryAction,
   type EntryKind,
   type LanguageStyle,
@@ -40,32 +23,25 @@ import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import type { NoticeTone } from "@/components/ui";
 
-/** Which call an opening starts (`whyb_shared.spoken_style.OPENING_KEYS`). */
-const OPENING_LABELS: Readonly<Record<string, string>> = {
-  inbound: "Answering a call",
-  outbound: "Calling someone",
-  test_call: "A receptionist ringing its owner on a free-trial test call",
-  inbound_introduced: "Answering a call, after the agent has introduced itself",
-  outbound_introduced: "Calling someone, after the agent has introduced itself",
-  test_call_introduced: "The free-trial test call, after the agent has introduced itself",
-  outbound_reason: "Why we are calling, said right after the agent introduces itself",
-  outbound_name_check: "Checking the name of a lead we know, with {name}",
-};
+import { OPENING_LABELS } from "./describe";
 
 const STATUS_LABELS: Record<StyleEntry["status"], string> = {
-  approved: "Approved",
-  needs_review: "Needs review",
-  retired: "Retired",
+  approved: "Checked",
+  needs_review: "Not checked",
+  retired: "Removed",
 };
+
+/** A list longer than this gets a box to find a word in it. */
+const SEARCH_FROM = 20;
 
 type ChangeAction = EntryAction;
 
 /** The toast after an entry write. */
 const CHANGE_DONE: Record<ChangeAction, string> = {
-  approve: "Approved",
-  edit: "Saved and approved",
-  add: "Added and approved",
-  retire: "Retired",
+  approve: "Kept",
+  edit: "Saved",
+  add: "Added",
+  retire: "Removed",
 };
 
 const STATUS_TONES: Record<StyleEntry["status"], NoticeTone> = {
@@ -265,7 +241,7 @@ function EntryForm({
           disabled={(busy && saveStatus !== "pending") || !complete(kind, adding, draft)}
           pendingLabel={adding ? "Adding…" : "Saving…"}
         >
-          {adding ? "Add and approve" : "Save and approve"}
+          {adding ? "Add" : "Save"}
         </ActionButton>
         <ActionButton variant="secondary" disabled={busy} onClick={onCancel}>
           Cancel
@@ -277,6 +253,7 @@ function EntryForm({
 
 function EntryRow({
   entry,
+  language,
   busy,
   statusOf,
   editing,
@@ -286,6 +263,7 @@ function EntryRow({
   onCancel,
 }: {
   entry: StyleEntry;
+  language: string;
   busy: boolean;
   /** The state of one of this row's writes, `idle` unless it is the one in flight. */
   statusOf: (action: "approve" | "edit" | "retire") => FeedbackStatus;
@@ -299,7 +277,7 @@ function EntryRow({
   return (
     <li className="space-y-2 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start gap-3">
-        <p className="min-w-0 flex-1 whitespace-pre-line text-body text-ink">
+        <p className="min-w-0 basis-full whitespace-pre-line text-transcript text-ink [overflow-wrap:anywhere] sm:flex-1 sm:basis-0" lang={language}>
           {entry.kind === "example" ? (
             <span className="mb-1 block text-meta font-medium text-ink-muted">
               {entry.key === "_default" ? "Any business" : entry.key.replace(/_/g, " ")}
@@ -318,9 +296,12 @@ function EntryRow({
             <span className="ml-2 text-meta text-ink-muted">· said while a reply is slow</span>
           ) : null}
         </p>
-        <StatusPill tone={lookup(STATUS_TONES, entry.status) ?? "neutral"}>
-          {lookup(STATUS_LABELS, entry.status) ?? entry.status}
-        </StatusPill>
+        {/* An entry still to check carries Keep, which says so; a hundred pills would say it again. */}
+        {entry.status !== "needs_review" ? (
+          <StatusPill tone={lookup(STATUS_TONES, entry.status) ?? "neutral"}>
+            {lookup(STATUS_LABELS, entry.status) ?? entry.status}
+          </StatusPill>
+        ) : null}
         {entry.unpublished ? <span className="text-meta text-ink-muted">Not published yet</span> : null}
       </div>
       {entry.status !== "retired" && !editing && (
@@ -331,9 +312,9 @@ function EntryRow({
               status={statusOf("approve")}
               disabled={busy && statusOf("approve") !== "pending"}
               onClick={() => onAction("approve")}
-              aria-label={`Approve: ${summary.slice(0, 60)}`}
+              aria-label={`Keep: ${summary.slice(0, 60)}`}
             >
-              Approve
+              Keep
             </ActionButton>
           )}
           <ActionButton
@@ -350,9 +331,9 @@ function EntryRow({
               status={statusOf("retire")}
               disabled={busy && statusOf("retire") !== "pending"}
               onClick={() => onAction("retire")}
-              aria-label={`Retire: ${summary.slice(0, 60)}`}
+              aria-label={`Remove: ${summary.slice(0, 60)}`}
             >
-              Retire
+              Remove
             </ActionButton>
           )}
         </div>
@@ -371,98 +352,34 @@ function EntryRow({
   );
 }
 
-function PublishForm({ view }: { view: LanguageStyle }) {
-  const publish = usePublishSpokenStyle(view.language);
-  const publishFeedback = useActionFeedback(publish, { errorDisplay: "inline" });
-  const [reviewer, setReviewer] = useState("");
-  const [note, setNote] = useState("");
-  const nothing = view.unpublished_changes === 0;
-  return (
-    <form
-      className="space-y-3"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        publish.mutate({
-          reviewerName: reviewer.trim(),
-          note,
-          confirmation: view.publish_confirmation,
-        });
-      }}
-    >
-      <p className="text-body text-ink-muted">
-        {nothing
-          ? "Nothing changed since the last publish."
-          : `${view.unpublished_changes} change${view.unpublished_changes === 1 ? "" : "s"} not published. Publishing updates every live agent in this language within minutes.`}
-      </p>
-      <div className="grid grid-cols-1 gap-3">
-        <label className="block" htmlFor="style-reviewer">
-          <span className={FIELD_LABEL}>Reviewed by</span>
-          <input
-            id="style-reviewer"
-            required
-            minLength={2}
-            maxLength={80}
-            value={reviewer}
-            onChange={(e) => setReviewer(e.target.value)}
-            className={FIELD}
-          />
-          <span className={FIELD_HINT}>The native speaker who read it, as the stamp should show.</span>
-        </label>
-        <label className="block" htmlFor="style-note">
-          <span className={FIELD_LABEL}>Note (optional)</span>
-          <input
-            id="style-note"
-            maxLength={500}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            className={FIELD}
-          />
-        </label>
-      </div>
-      <ActionButton
-        type="submit"
-        status={publishFeedback.status}
-        disabled={nothing || reviewer.trim().length < 2}
-        pendingLabel="Publishing…"
-        successLabel="Published"
-      >
-        Publish to live agents
-      </ActionButton>
-      {publish.error ? <WriteFailure error={publish.error} actionLabel="Publish to live agents" /> : null}
-      {publish.isSuccess ? (
-        <p className="flex items-start gap-2 text-body text-ink-muted">
-          <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-          <span>Published. Live agents are being updated with these words.</span>
-        </p>
-      ) : null}
-    </form>
-  );
-}
-
-function LanguageReview({ view }: { view: LanguageStyle }) {
+/**
+ * One language's entries of the kinds named, for correcting any of them without going through
+ * the review: keep, edit, remove or add. A change waits in the working copy, like a decision in
+ * the review, until the language is published.
+ */
+export function StyleEntries({ view, kinds }: { view: LanguageStyle; kinds: readonly EntryKind[] }) {
   const change = useChangeEntry(view.language);
-  // A toast for every outcome: an approved or retired entry loses the button that was
-  // pressed, and a saved form closes, so the button cannot carry the result.
+  // A toast for every outcome: a kept or removed entry loses the button that was pressed, and a
+  // saved form closes, so the button cannot carry the result.
   const changeFeedback = useActionFeedback(change, {
     errorDisplay: "inline",
     successToast: (_data, vars) => CHANGE_DONE[vars.action],
   });
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState<EntryKind | null>(null);
-  // Opens on what is left to review, and on every entry once nothing is.
-  const waiting = view.entries.filter((entry) => entry.status === "needs_review").length;
-  const [picked, setPicked] = useState<"review" | "all" | null>(null);
-  const show = picked ?? (waiting > 0 ? "review" : "all");
+  const [search, setSearch] = useState("");
+  const [show, setShow] = useState<"review" | "all">("all");
+  const mine = view.entries.filter((entry) => kinds.includes(entry.kind));
+  const waiting = mine.filter((entry) => entry.status === "needs_review").length;
+  const needle = search.trim().toLowerCase();
   const busy = change.isPending;
-  const stamp = reviewStamp(view);
+  const alone = kinds.length === 1;
   const statusOf = (kind: EntryKind, action: ChangeAction, key: string | null): FeedbackStatus => {
     const pressed = change.variables;
     return pressed && pressed.kind === kind && pressed.action === action && pressed.key === key
       ? changeFeedback.status
       : "idle";
   };
-
   const send = (kind: EntryKind, action: ChangeAction, key: string | null, value?: StyleValue) =>
     change.mutate(
       { kind, action, key, value: value ?? null },
@@ -473,87 +390,61 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
         },
       },
     );
+  const shown = (entry: StyleEntry) =>
+    // An entry being written stays, whatever is looked for next.
+    editing === `${entry.kind}:${entry.key}` ||
+    ((show === "all" || entry.status === "needs_review") &&
+      (!needle ||
+        entrySummary(entry.kind, entry.value ?? entry.published_value).toLowerCase().includes(needle)));
 
   return (
-    // Publishing reaches every live agent in the language, so it stands beside the entries,
-    // where it is seen whatever kind is being read; on a phone it follows them, as it is done after.
-    <PageColumns
-      side={
-        <>
-      <NoticeBox
-        tone={view.review === "native_reviewed" ? "ok" : "warn"}
-        icon={<CircleAlert aria-hidden className="h-5 w-5" />}
-        title={
-          view.review === "native_reviewed"
-            ? `${view.name}: reviewed by a native speaker`
-            : `${view.name}: awaiting native review`
-        }
-      >
-        <p>
-          {stamp ?? "Not reviewed yet."} {view.approved} of {view.total} entries approved.
-        </p>
-      </NoticeBox>
-
-      <Section panel title="Publish">
-        <PublishForm view={view} />
-      </Section>
-        </>
-      }
-    >
-
-      {change.error ? (
-        <Panel>
-          <WriteFailure error={change.error} actionLabel="Save" />
-        </Panel>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end gap-3">
+        <SegmentedControl
+          label="Show"
+          value={show}
+          onValueChange={(value) => setShow(value === "review" ? "review" : "all")}
+          options={[
+            { value: "all", label: "All" },
+            { value: "review", label: `Not checked (${waiting})` },
+          ]}
+        />
+        {mine.length > SEARCH_FROM ? (
+          <SearchField
+            label="Find a word"
+            hideLabel
+            placeholder="Find a word"
+            value={search}
+            onValueChange={setSearch}
+            className="w-full sm:w-64"
+          />
+        ) : null}
+      </div>
+      {change.error ? <WriteFailure error={change.error} actionLabel="Save" /> : null}
+      {mine.length > 0 && adding === null && !mine.some(shown) ? (
+        <p className="text-body text-ink-muted">{needle ? "Nothing matches." : "Everything here is checked."}</p>
       ) : null}
-
-      <SegmentedControl
-        label="Show"
-        value={show}
-        onValueChange={(value) => setPicked(value === "all" ? "all" : "review")}
-        options={[
-          { value: "review", label: `Needs review (${waiting})` },
-          // No figure: a retired entry is listed here and is not in the "of N" the page counts.
-          { value: "all", label: "All entries" },
-        ]}
-      />
-      {show === "review" && waiting === 0 ? (
-        <Panel>
-          <p className="text-body text-ink-muted">Nothing needs review.</p>
-        </Panel>
-      ) : null}
-
-      {KIND_ORDER.map((kind) => {
-        const entries = view.entries.filter(
-          (entry) =>
-            entry.kind === kind &&
-            // An entry being written stays, whatever is shown next.
-            (show === "all" || entry.status === "needs_review" || editing === `${entry.kind}:${entry.key}`),
-        );
-        if (entries.length === 0 && (show === "review" ? adding !== kind : !ADDABLE_KINDS.has(kind))) return null;
+      {kinds.map((kind) => {
+        const entries = mine.filter((entry) => entry.kind === kind && shown(entry));
+        const addable = ADDABLE_KINDS.has(kind);
+        if (entries.length === 0 && adding !== kind && !(addable && show === "all" && !needle)) return null;
         const label = lookup(KIND_LABELS, kind);
-        return (
-          <Section
-            key={kind}
-            panel
-            title={label?.title ?? kind}
-            description={label?.hint}
-            action={
-              ADDABLE_KINDS.has(kind) ? (
-                <ActionButton
-                  variant="secondary-sm"
-                  disabled={busy}
-                  onClick={() => {
-                    setAdding(kind);
-                    setEditing(null);
-                  }}
-                >
-                  Add
-                </ActionButton>
-              ) : undefined
-            }
+        const add = addable ? (
+          <ActionButton
+            variant="secondary-sm"
+            disabled={busy}
+            onClick={() => {
+              setAdding(kind);
+              setEditing(null);
+            }}
+            aria-label={`Add: ${label?.title ?? kind}`}
           >
-            {adding === kind && (
+            Add
+          </ActionButton>
+        ) : undefined;
+        const body = (
+          <>
+            {adding === kind ? (
               <EntryForm
                 kind={kind}
                 entry={null}
@@ -567,132 +458,45 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
                 onSave={(key, value) => send(kind, "add", key, value)}
                 onCancel={() => setAdding(null)}
               />
-            )}
-            {entries.length > 0 ? (
-            <ul className="divide-y divide-line">
-              {entries.map((entry) => {
-                const id = `${entry.kind}:${entry.key}`;
-                return (
-                  <EntryRow
-                    key={id}
-                    entry={entry}
-                    busy={busy}
-                    statusOf={(action) => statusOf(entry.kind, action, entry.key)}
-                    editing={editing === id}
-                    onEdit={() => {
-                      setEditing(id);
-                      setAdding(null);
-                    }}
-                    onAction={(action) => send(entry.kind, action, entry.key)}
-                    onSave={(key, value) => send(entry.kind, "edit", key, value)}
-                    onCancel={() => setEditing(null)}
-                  />
-                );
-              })}
-            </ul>
             ) : null}
+            {entries.length > 0 ? (
+              <ul className="divide-y divide-line">
+                {entries.map((entry) => {
+                  const id = `${entry.kind}:${entry.key}`;
+                  return (
+                    <EntryRow
+                      key={id}
+                      entry={entry}
+                      language={view.language}
+                      busy={busy}
+                      statusOf={(action) => statusOf(entry.kind, action, entry.key)}
+                      editing={editing === id}
+                      onEdit={() => {
+                        setEditing(id);
+                        setAdding(null);
+                      }}
+                      onAction={(action) => send(entry.kind, action, entry.key)}
+                      onSave={(key, value) => send(entry.kind, "edit", key, value)}
+                      onCancel={() => setEditing(null)}
+                    />
+                  );
+                })}
+              </ul>
+            ) : null}
+          </>
+        );
+        // The fold's own title already names a kind shown alone.
+        return alone ? (
+          <div key={kind} className="space-y-3">
+            {add ? <div className="flex justify-end">{add}</div> : null}
+            {body}
+          </div>
+        ) : (
+          <Section key={kind} headingLevel={3} title={label?.title ?? kind} description={label?.hint} action={add}>
+            {body}
           </Section>
         );
       })}
-
-      {view.history.length > 0 && (
-        <FoldPanel title="Published before" aside={view.history.length} defaultOpen={false}>
-          <ul className="space-y-1 text-body text-ink-muted">
-            {view.history.map((item) => (
-              <li key={item.published_at}>
-                {reviewStamp({ reviewed_by: item.reviewer_name, reviewed_on: item.reviewed_on })}
-                {item.note ? ` · ${item.note}` : ""}
-              </li>
-            ))}
-          </ul>
-        </FoldPanel>
-      )}
-    </PageColumns>
-  );
-}
-
-/**
- * Ops > Spoken style (D-744): how agents speak each language, for the founder to review.
- * Every entry starts as AI-drafted and unreviewed; approving, editing, adding or retiring
- * changes the working copy, and publishing puts the reviewed words in every live agent.
- */
-export function SpokenStyleScreen() {
-  const access = useAdminAccess("ops:manage", "review how agents speak");
-  const list = useSpokenStyles(!access.refused);
-  // Opens on the server's first language (the one a new agent starts in) until one is picked.
-  const [picked, setLanguage] = useState<string | null>(null);
-  const language = picked ?? list.data?.languages[0]?.language ?? null;
-  const view = useSpokenStyle(language, !access.refused);
-
-  return (
-    <PageStack>
-      <PageTop
-        summaryPending={!access.refused && !view.data && view.error == null && list.error == null}
-        summary={
-          <>
-            {view.data ? (
-              <>
-                {view.data.name}: <b>{view.data.approved} of {view.data.total}</b> entries approved
-                {view.data.unpublished_changes > 0 ? (
-                  <>
-                    , <b>{view.data.unpublished_changes} {view.data.unpublished_changes === 1 ? "change" : "changes"}</b>{" "}
-                    not published
-                  </>
-                ) : null}
-                .{" "}
-              </>
-            ) : null}
-            Words, numbers and sample calls agents use, per language. Review, then publish.
-          </>
-        }
-        actions={
-          !access.refused && list.data ? (
-            <label className="block w-full sm:w-72" htmlFor="style-language">
-              <span className={FIELD_LABEL}>Language</span>
-              <select
-                id="style-language"
-                value={language ?? ""}
-                onChange={(e) => setLanguage(e.target.value)}
-                className={FIELD}
-              >
-                {list.data.languages.map((row) => (
-                  <option key={row.language} value={row.language}>
-                    {row.name} · {row.review === "native_reviewed" ? "reviewed" : `${row.approved} of ${row.total} approved`}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : undefined
-        }
-      />
-      {access.refused ? (
-        <RestrictionNote reason={access.reason} />
-      ) : (
-        <>
-          {list.error != null && (
-            <Panel>
-              <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
-            </Panel>
-          )}
-          {!list.data && !list.error ? (
-            <Panel>
-              <Skeleton rows={1} label="Loading the languages" />
-            </Panel>
-          ) : null}
-          {view.error != null && (
-            <Panel>
-              <ProblemNotice error={view.error} onRetry={() => void view.refetch()} />
-            </Panel>
-          )}
-          {view.data ? (
-            <LanguageReview key={view.data.language} view={view.data} />
-          ) : view.error ? null : (
-            <Panel>
-              <Skeleton rows={6} label="Loading the spoken style" />
-            </Panel>
-          )}
-        </>
-      )}
-    </PageStack>
+    </div>
   );
 }

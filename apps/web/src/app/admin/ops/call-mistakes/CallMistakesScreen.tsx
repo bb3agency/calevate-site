@@ -8,19 +8,20 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { AgentMark } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { FoldPanel } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ModalDialog } from "@/components/modalDialog";
 import {
   FIELD,
   ProblemNotice,
   RestrictionNote,
-  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
-  formatIST,
+  formatCountOf,
+  formatISTDate,
   type NoticeTone,
 } from "@/components/ui";
 import {
@@ -30,43 +31,86 @@ import {
   FIX_STATE_WORDS,
   FLEET_FIXES_LIMIT,
   useFleetFixes,
-  useMarkMistakeFixed,
+  useNoteMistakeChange,
   usePlatformMistakes,
   type FleetFix,
   type PlatformMistakeState,
   type PlatformMistake,
 } from "@/lib/api/callMistakes";
-import { viewAsHref } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
 
+import { REACHING, boardSummary, factLine, workLine } from "./boardWords";
 import { FixLogFold } from "./FixLogFold";
+import { MistakeList } from "./MistakeList";
 import { SpeechFixes } from "./SpeechFixes";
 
-const STATE_LABELS: Record<PlatformMistakeState, string> = {
-  back: "Back after the fix",
-  fixing: "Not fixed yet",
-  fixed: "Fixed",
-};
+/** Everything callers do not hear today, folded: good news first, then what nobody can judge. */
+const FOLDS: readonly { state: PlatformMistakeState; title: string; info: string }[] = [
+  {
+    state: "stopped",
+    title: "Stopped before callers heard them",
+    info: "The call loop reads every sentence before it is spoken, and drops these or asks again.",
+  },
+  {
+    state: "quiet",
+    title: "Not heard any more",
+    info: "Heard before, and not on enough calls in a row since. Configuration sets how many is enough.",
+  },
+  {
+    state: "no_calls",
+    title: "Too few calls to judge",
+    info: "Heard on earlier calls, which do not say what callers hear today.",
+  },
+  { state: "never_seen", title: "Never heard", info: "Looked for on every call, and no call has shown them." },
+];
 
-const STATE_TONES: Record<PlatformMistakeState, NoticeTone> = {
-  back: "stop",
-  fixing: "warn",
-  fixed: "ok",
-};
+/** The kind a link names (`#said_again`), as the healer's item links here. */
+function useLinkedKind(ready: boolean): string | null {
+  const [kind, setKind] = useState<string | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const read = () => setKind(window.location.hash.slice(1) || null);
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [ready]);
+  return kind;
+}
 
 /**
- * Ops > Call mistakes (D-949): what agents got wrong on real calls across every account,
- * by kind. Each kind is a platform rule we fix, never the client; "Mark fixed" records that
- * the rule changed, with a note, and from then on a call showing the kind counts as it
- * coming back. The server orders the rows (back, not fixed, fixed) and works out the state.
+ * Ops > Call mistakes (D-949): what callers still hear agents get wrong, worst first, worked
+ * out from the calls on the engine in use. Nothing pressed here moves a state: the server reads
+ * each from the calls (`agents/mistake_board`). What callers do not hear today is folded.
  */
 export function CallMistakesScreen() {
-  const access = useAdminAccess("ops:manage", "read and mark the call mistakes");
+  const access = useAdminAccess("ops:manage", "read and note the call mistakes");
   const board = usePlatformMistakes(!access.refused);
-  const [fixing, setFixing] = useState<PlatformMistake | null>(null);
+  const [noting, setNoting] = useState<PlatformMistake | null>(null);
   const data = board.data;
+  const linked = useLinkedKind(data !== undefined);
+  const linkedState = data?.items.find((row) => row.kind === linked)?.state;
+
+  useEffect(() => {
+    if (!linked || !linkedState) return;
+    let frame = 0;
+    const land = () => {
+      const row = document.getElementById(linked);
+      // The fold holding it opens a render later, and a hidden row takes neither scroll nor focus.
+      if (!row || row.closest("[hidden]")) {
+        frame = requestAnimationFrame(land);
+        return;
+      }
+      row.scrollIntoView?.({ block: "center" });
+      row.focus({ preventScroll: true });
+    };
+    frame = requestAnimationFrame(land);
+    return () => cancelAnimationFrame(frame);
+  }, [linked, linkedState]);
+
+  const summary = data ? boardSummary(data) : null;
+  const reaching = data?.items.filter((row) => REACHING.has(row.state)) ?? [];
 
   useCopilotSurface({
     route: "/admin/ops/call-mistakes",
@@ -75,145 +119,33 @@ export function CallMistakesScreen() {
     fields: [],
     facts: access.refused
       ? [{ key: "board", label: "The board", value: "withheld — this admin account may not read it" }]
-      : data
+      : data && summary
         ? [
             { key: "window_days", label: "Window (days)", value: String(data.window_days) },
+            { key: "today", label: "Today", value: summary.strong + summary.rest },
             {
               key: "open",
-              label: "Kinds not fixed or back after a fix",
+              label: "Mistakes callers still hear",
               value:
-                data.items
-                  .filter((row) => row.state !== "fixed")
-                  .map((row) => `${row.label} (${STATE_LABELS[row.state]}, ${row.calls_7d} calls in 7 days)`)
-                  .join("; ") || "none",
+                reaching.map((row) => `${row.label} (${factLine(row, data.checked_calls)}. ${workLine(row)})`).join("; ") ||
+                "none",
             },
           ]
         : [{ key: "board", label: "The board", value: board.error ? "could not be read" : "still loading" }],
     apply: noFill,
   });
 
-  const notFixed = data?.items.filter((row) => row.state !== "fixed").length ?? 0;
-  const cameBack = data?.items.filter((row) => row.state === "back").length ?? 0;
-
-  const columns: DataColumn<PlatformMistake>[] = [
-    {
-      id: "label",
-      header: "Mistake",
-      width: "grow",
-      // The fix note stands under the mistake it fixed rather than in a column of its own, so
-      // ten columns no longer squeeze the name a letter a line.
-      cell: (row) => (
-        <span className="break-words">
-          <span className="font-semibold text-ink">{row.label}</span>
-          <span className="block text-meta text-ink-muted">
-            {row.rule ? `Fix in: ${row.rule}` : "No platform rule traced yet"}
-          </span>
-          {row.fix_note ? (
-            <span className="mt-1 block text-meta text-ink">
-              {row.fix_note}
-              {row.fixed_at ? (
-                <span className="text-ink-muted">
-                  {" · "}
-                  {formatIST(row.fixed_at)}
-                  {row.fixed_by ? ` · ${row.fixed_by}` : null}
-                </span>
-              ) : null}
-            </span>
-          ) : null}
-        </span>
-      ),
-      card: "block",
-    },
-    {
-      id: "state",
-      header: "State",
-      width: "fit",
-      cell: (row) => <StatusPill tone={STATE_TONES[row.state]}>{STATE_LABELS[row.state]}</StatusPill>,
-    },
-    {
-      id: "calls_7d",
-      header: "Last 7 days",
-      align: "right",
-      cell: (row) => formatCount(row.calls_7d),
-      sort: { value: (row) => row.calls_7d, kind: "number", first: "desc" },
-    },
-    {
-      id: "calls_30d",
-      header: "Last 30 days",
-      align: "right",
-      cell: (row) => formatCount(row.calls_30d),
-      sort: { value: (row) => row.calls_30d, kind: "number", first: "desc" },
-    },
-    {
-      id: "accounts_30d",
-      header: "Accounts",
-      align: "right",
-      cell: (row) => formatCount(row.accounts_30d),
-      sort: { value: (row) => row.accounts_30d, kind: "number", first: "desc" },
-    },
-    {
-      id: "since_fix",
-      header: "Since fix",
-      align: "right",
-      cell: (row) => (row.fixed_at ? formatCount(row.calls_since_fix) : "—"),
-    },
-    {
-      id: "last_seen",
-      header: "Last seen (IST)",
-      width: "fit",
-      cell: (row) => formatIST(row.last_seen_at),
-      sort: { value: (row) => row.last_seen_at, kind: "time", first: "desc" },
-    },
-
-    {
-      id: "action",
-      header: "Action",
-      width: "fit",
-      card: "block",
-      // The latest call sits over the button rather than in a column of its own: nine
-      // columns scrolled sideways at 1440px. The button stays last, so a phone's card ends
-      // on it as before.
-      cell: (row) => (
-        <span className="flex flex-col items-start gap-1">
-          {row.last_call_id && row.last_client_slug ? (
-            <a
-              href={viewAsHref(row.last_client_slug, `/calls/${row.last_call_id}`)}
-              className={TEXT_ACTION}
-              aria-label={`Open the latest call: ${row.label}`}
-            >
-              Open the call
-            </a>
-          ) : null}
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
-            onClick={() => setFixing(row)}
-            aria-label={`${row.state === "fixed" ? "Record another fix" : "Mark fixed"}: ${row.label}`}
-          >
-            {/* A row already Fixed records a further change; "Mark fixed" beside "Fixed" read as a no-op. */}
-            {row.state === "fixed" ? "Record another fix" : "Mark fixed"}
-          </button>
-        </span>
-      ),
-    },
-  ];
-
   return (
     <PageStack>
       <PageTop
         summaryPending={!access.refused && !data && !board.error}
         summary={
-          <>
-            {data && notFixed > 0 ? (
-              <>
-                <b>
-                  {notFixed} {notFixed === 1 ? "kind" : "kinds"} of mistake
-                </b>{" "}
-                {notFixed === 1 ? "is" : "are"} not fixed{cameBack > 0 ? `, ${cameBack} came back after a fix` : ""}.{" "}
-              </>
-            ) : null}
-            What agents got wrong on real calls, across every account.
-          </>
+          summary ? (
+            <>
+              <b>{summary.strong}</b>
+              {summary.rest}
+            </>
+          ) : undefined
         }
       />
       {access.refused ? (
@@ -227,35 +159,54 @@ export function CallMistakesScreen() {
           <Skeleton rows={5} label="Loading the call mistakes" />
         </Panel>
       ) : (
-        <Section
-          panel
-          title={`Mistakes on real calls, last ${data.window_days} days`}
-          info={
-            <p>
-              Each is a platform rule we fix. Open the latest call, change the rule named under
-              the mistake, then mark it fixed; a call showing it again counts as it coming back.
-            </p>
-          }
-        >
-          <DataTable
-            rows={data.items}
-            columns={columns}
-            getRowId={(row) => row.kind}
-            label="Call mistakes by kind"
-            empty="No mistakes found on real calls."
-          />
-        </Section>
+        <>
+          {reaching.length > 0 ? (
+            <Section
+              panel
+              title="Callers still hear these"
+              info={
+                <p>
+                  Worst first. A mistake leaves this list once {formatCountOf(data.enough_calls, "call")} in a row, for
+                  each client that had it, do not show it.
+                </p>
+              }
+            >
+              <MistakeList
+                rows={reaching}
+                label="Mistakes callers still hear"
+                checkedCalls={data.checked_calls}
+                onNote={setNoting}
+              />
+            </Section>
+          ) : null}
+          {FOLDS.map(({ state, title, info }) => {
+            const rows = data.items.filter((row) => row.state === state);
+            if (rows.length === 0) return null;
+            return (
+              <FoldPanel
+                key={state}
+                title={title}
+                info={<p>{info}</p>}
+                aside={formatCount(rows.length)}
+                defaultOpen={false}
+                reveal={linkedState === state ? 1 : 0}
+              >
+                <MistakeList rows={rows} label={title} checkedCalls={data.checked_calls} onNote={setNoting} />
+              </FoldPanel>
+            );
+          })}
+        </>
       )}
       {access.refused ? null : <ScriptFixes />}
       {access.refused ? null : <SpeechFixes />}
-      {fixing ? <MarkFixedDialog mistake={fixing} onClose={() => setFixing(null)} /> : null}
+      {noting ? <NoteChangeDialog mistake={noting} onClose={() => setNoting(null)} /> : null}
     </PageStack>
   );
 }
 
-function MarkFixedDialog({ mistake, onClose }: { mistake: PlatformMistake; onClose: () => void }) {
-  const mark = useMarkMistakeFixed();
-  const feedback = useActionFeedback(mark, { errorDisplay: "inline", successToast: "Marked fixed" });
+function NoteChangeDialog({ mistake, onClose }: { mistake: PlatformMistake; onClose: () => void }) {
+  const mark = useNoteMistakeChange();
+  const feedback = useActionFeedback(mark, { errorDisplay: "inline", successToast: "Change noted" });
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const blank = note.trim() === "";
@@ -275,8 +226,8 @@ function MarkFixedDialog({ mistake, onClose }: { mistake: PlatformMistake; onClo
 
   return (
     <ModalDialog
-      title={`Mark fixed: ${mistake.label}`}
-      description="Say what you changed. If it shows again, it counts as back."
+      title={`Note a change: ${mistake.label}`}
+      description="Say what you changed. The calls after it show whether it worked."
       onClose={onClose}
       initialFocus="first-tabbable"
       actions={
@@ -284,8 +235,8 @@ function MarkFixedDialog({ mistake, onClose }: { mistake: PlatformMistake; onClo
           <ActionButton variant="secondary" onClick={onClose} disabled={mark.isPending}>
             Cancel
           </ActionButton>
-          <ActionButton status={feedback.status} pendingLabel="Saving…" successLabel="Marked" onClick={submit}>
-            Mark fixed
+          <ActionButton status={feedback.status} pendingLabel="Saving…" successLabel="Saved" onClick={submit}>
+            Save note
           </ActionButton>
         </>
       }
@@ -314,7 +265,7 @@ function MarkFixedDialog({ mistake, onClose }: { mistake: PlatformMistake; onClo
             />
           )}
         </Field>
-        {mark.error ? <WriteFailure error={mark.error} actionLabel="Mark fixed" /> : null}
+        {mark.error ? <WriteFailure error={mark.error} actionLabel="Save note" /> : null}
       </form>
     </ModalDialog>
   );
@@ -329,10 +280,35 @@ const FIX_TONES: Record<FleetFix["state"], NoticeTone> = {
   proposed: "neutral",
 };
 
+/** A fix nobody can act on now: only calls from before the engine in use showed the mistake. */
+const isHistory = (row: FleetFix) => row.state === "needs_person" && !row.still_heard;
+
+/** Closed with nothing in a script to change, though calls still show the mistake: our call rules have it. */
+const notInScript = (row: FleetFix) => row.state === "needs_person" && row.still_heard && !row.with_team;
+
+function standing(row: FleetFix): { words: string; tone: NoticeTone } {
+  if (isHistory(row)) return { words: "Waiting for calls", tone: "neutral" };
+  if (notInScript(row)) return { words: "No script fix", tone: "neutral" };
+  return { words: FIX_STATE_WORDS[row.state], tone: FIX_TONES[row.state] };
+}
+
+/** Why it stands there: what stopped it, or the script versions a fix moved between. */
+function fixStory(row: FleetFix): string {
+  const reason = row.ended_because ? (lookup(FIX_ENDED_WORDS, row.ended_because) ?? row.ended_because) : null;
+  if (isHistory(row)) return `No new call shows it. Last time, ${reason ?? "it needed a person"}.`;
+  const versions =
+    row.version_before != null && row.version_after != null
+      ? `script v${row.version_before} → v${row.version_after}`
+      : null;
+  const story = [reason, versions].filter(Boolean).join("; ");
+  return story && `${story.charAt(0).toUpperCase()}${story.slice(1)}`;
+}
+
 /**
- * Every agent's script fixes (D-985, D-989): the healer's `call_mistake_fix` playbook fixes a
- * mistake in the agent's own script, puts it live and watches the next calls. In progress
- * first, then newest. The incident and its steps are on Ops > Healer.
+ * Script fixes (D-985, D-1038): the healer's `call_mistake_fix` playbook has Pip rewrite the
+ * script line that causes a mistake, on the Inbound line or campaign of the call. One row
+ * per agent and mistake: a fix opened again is the same work, so the row counts the tries. In
+ * progress first, then newest. The incident and its steps are on Ops > Healer.
  */
 function ScriptFixes() {
   const fixes = useFleetFixes();
@@ -344,7 +320,7 @@ function ScriptFixes() {
       cell: (row) => (
         <span className="flex min-w-0 items-start gap-2">
           <AgentMark id={row.agent_id} name={row.agent_name || "An agent"} className="mt-0.5" />
-          <span className="min-w-0 break-words">
+          <span className="min-w-0 break-words sm:min-w-24">
             <span className="font-semibold text-ink">{row.agent_name || "An agent"}</span>
             <span className="block text-meta text-ink-muted">{row.client_slug}</span>
           </span>
@@ -355,6 +331,7 @@ function ScriptFixes() {
       id: "kind",
       header: "Mistake",
       card: "block",
+      width: "grow",
       cell: (row) => (
         <span className="[overflow-wrap:anywhere]">
           {row.label}
@@ -364,56 +341,41 @@ function ScriptFixes() {
     },
     {
       id: "state",
-      header: "State",
+      header: "Where it stands",
+      card: "block",
       cell: (row) => (
         <span>
-          <StatusPill tone={FIX_TONES[row.state]}>{FIX_STATE_WORDS[row.state]}</StatusPill>
-          {row.ended_because ? (
-            <span className="block text-meta text-ink-muted">
-              {lookup(FIX_ENDED_WORDS, row.ended_because) ?? row.ended_because}
-            </span>
-          ) : null}
+          <StatusPill tone={standing(row).tone}>{standing(row).words}</StatusPill>
+          <span className="block text-meta text-ink-muted [overflow-wrap:anywhere] sm:w-64">{fixStory(row)}</span>
         </span>
       ),
     },
     {
-      id: "attempts",
-      header: "Fixes",
+      id: "times",
+      header: "Tries",
       align: "right",
-      cell: (row) => formatCount(row.attempts),
-    },
-    {
-      id: "versions",
-      header: "Script versions",
-      cell: (row) =>
-        row.version_before != null && row.version_after != null
-          ? `v${row.version_before} → v${row.version_after}`
-          : "—",
-    },
-    {
-      id: "live_at",
-      header: "Live since (IST)",
-      cell: (row) => (row.live_at ? formatIST(row.live_at) : "—"),
+      cell: (row) => formatCount(row.times),
+      sort: { value: (row) => row.times, kind: "number", first: "desc" },
     },
     {
       id: "opened",
-      header: "Opened (IST)",
-      cell: (row) => formatIST(row.created_at),
+      header: "Last try (IST)",
+      width: "fit",
+      cell: (row) => formatISTDate(row.created_at),
       sort: { value: (row) => row.created_at, kind: "time", first: "desc" },
     },
   ];
-  const handed = fixes.data?.items.filter((row) => row.state === "needs_person").length ?? 0;
+  const ours = fixes.data?.items.filter((row) => row.with_team && row.still_heard).length ?? 0;
   return (
     <FixLogFold
       title="Script fixes"
       error={fixes.error}
       data={fixes.data}
-      owed={handed > 0 ? <StatusPill tone="stop">{formatCount(handed)} handed to us</StatusPill> : null}
+      owed={ours > 0 ? <StatusPill tone="stop">{formatCount(ours)} with our team</StatusPill> : null}
       info={
         <p>
-          Mistakes the healer fixed in an agent&apos;s own script: put live, watched on the next
-          calls, put back when they went worse. A fix handed to us needs a platform rule or a
-          hand edit with the owner.
+          Pip rewrites the script line that causes a mistake and puts it on calls at once. One with our team is in an
+          opening or a hand-written script, which Pip never changes, or the fix did not pass its check.
         </p>
       }
     >
@@ -427,7 +389,7 @@ function ScriptFixes() {
             rows={fixes.data.items}
             columns={columns}
             getRowId={(row) => row.id}
-            label="Script fixes by agent"
+            label="Script fixes by agent and mistake"
             className={fixes.data.more ? "" : "-mb-2"}
             empty="No script fixes yet."
           />

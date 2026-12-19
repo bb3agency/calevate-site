@@ -752,6 +752,10 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
 
         assert_default_name_usable(stored)
         stored = stored.strip()
+    if key == "gnani_voices_enabled":
+        from apps.api.agents.gnani_offer import assert_gnani_may_switch_on
+
+        await assert_gnani_may_switch_on(session, stored)
     # The model agents with none of their own answer with must be offerable (D-764).
     if key == "in_call_model_default":
         from apps.api.agents.own_model import assert_own_model_default_offerable

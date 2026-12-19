@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import CallMistakesPage from "@/app/admin/ops/call-mistakes/page";
-import CallWordsPage from "@/app/admin/ops/call-words/page";
+import { ListeningSection } from "@/app/admin/ops/how-agents-speak/ListeningSection";
 import { CallLinesPanel } from "@/app/admin/tenants/[tenantId]/numbers/CallLinesPanel";
 import { ToastProvider } from "@/components/arc/toast";
 import {
@@ -34,27 +34,42 @@ const OPERATOR: AdminMe = {
 };
 
 describe("an admin dialog that closes on success still says it worked", () => {
-  it("Ops > Call mistakes: Mark fixed toasts after the dialog closes", async () => {
+  it("Ops > Call mistakes: a noted change toasts after the dialog closes", async () => {
     renderAdminPage(<ToastProvider>{<CallMistakesPage />}</ToastProvider>, {
       [ADMIN_ME_PATH]: OPERATOR,
       [PLATFORM_MISTAKES_PATH]: {
         window_days: 30,
+        engine: "pipecat",
+        engine_label: "Our own call loop",
+        checked_calls: 9,
+        first_call_at: "2026-12-12T10:00:00Z",
+        last_call_at: "2026-12-18T10:00:00Z",
+        enough_calls: 20,
         items: [
           {
             kind: "said_again",
             label: "Said the same line again",
-            calls_7d: 4,
-            calls_30d: 9,
-            accounts_30d: 3,
-            calls_since_fix: 0,
-            last_seen_at: "2026-10-25T10:00:00Z",
-            fixed_at: null,
-            fix_note: null,
-            fixed_by: null,
-            state: "fixing",
+            instead: "Ask once in other words.",
+            state: "reaching",
+            calls: 4,
+            per_100_calls: 44.4,
+            accounts: 1,
+            stopped: 0,
+            clean_calls: 0,
+            last_seen_at: "2026-12-18T10:00:00Z",
+            example: null,
+            earlier_calls: 0,
+            earlier_example: null,
+            fixed_in: "agent",
+            drafts: 0,
+            drafts_waiting: 0,
+            agent_rules: 0,
+            agent_rules_out: 0,
+            item_opened_at: null,
             rule: "",
-            last_call_id: null,
-            last_client_slug: null,
+            note: null,
+            noted_at: null,
+            noted_by: null,
           },
         ],
       },
@@ -62,17 +77,17 @@ describe("an admin dialog that closes on success still says it worked", () => {
       [`${FLEET_SPEECH_HEALS_PATH}?limit=${FLEET_FIXES_LIMIT + 1}`]: { window_days: 30, items: [] },
       [`POST ${mistakeFixedPath("said_again")}`]: { kind: "said_again", fixed_at: "2026-11-01T10:00:00Z" },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Mark fixed: Said the same line again" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Note a change: Said the same line again", hidden: true }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("What changed"), { target: { value: "Rephrase rule added." } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Mark fixed" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save note" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await screen.findByText("Marked fixed")).toBeTruthy();
+    expect(await screen.findByText("Change noted")).toBeTruthy();
   });
 
-  it("Ops > Call words: Save toasts after the editor closes", async () => {
+  it("How agents speak: a saved word list toasts after the editor closes", async () => {
     const PRICING = `${CALL_WORDS_PATH}/detection.topic.pricing`;
-    renderAdminPage(<ToastProvider>{<CallWordsPage />}</ToastProvider>, {
+    renderAdminPage(<ToastProvider>{<ListeningSection enabled />}</ToastProvider>, {
       [ADMIN_ME_PATH]: OPERATOR,
       [CALL_WORDS_PATH]: CALL_WORDS,
       [PRICING]: PRICING_DETAIL,

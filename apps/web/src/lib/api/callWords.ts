@@ -1,5 +1,5 @@
 /**
- * Ops > Call words (G-C2): the founder edits the words the call checks listen for.
+ * Ops > How agents speak, Advanced (G-C2): the founder edits the words the call checks listen for.
  *
  *   GET /v1/ops/call-words        every word list, what is in force and what ships
  *   GET /v1/ops/call-words/{key}  one list and its history

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from apps.api.core.console_links import CONSOLE_BASE, DOMAIN
+from apps.api.healer.incidents import CLOSED_PREFIX
 
 STATUS_PAGE_URL: Final = f"https://status.{DOMAIN}"
 
@@ -62,6 +63,8 @@ def line_notice(
 ) -> Notice:
     """The notice for one `heal_client_incidents` row, open or resolved."""
     name = f"“{agent_name}”" if agent_name else "Your agent"
+    if state == "resolved" and (worst_signal or "").startswith(CLOSED_PREFIX):
+        return closed_notice(name=name, campaigns_paused=campaigns_paused)
     if kind == "script_fix_proposed":
         return proposed_fix_notice(name=name, state=state)
     if kind in ("script_fixed", "script_fix_waiting", *SCRIPT_CHECK_KINDS):
@@ -148,6 +151,22 @@ def line_notice(
         what_happened=f"Most recent calls to {name} were cut off or went silent.",
         what_we_did=did,
         your_part=part,
+        must_act=False,
+    )
+
+
+def closed_notice(*, name: str, campaigns_paused: int) -> Notice:
+    """A problem closed because it can no longer happen (D-1135): nothing was repaired, so
+    nothing here says the agent is fixed or answering again."""
+    return Notice(
+        headline=f"A problem with {name} is closed",
+        what_happened="It can no longer happen, so we stopped working on it.",
+        what_we_did="We closed it. Nothing was changed.",
+        your_part=(
+            "Start its paused campaigns again when you are ready."
+            if campaigns_paused
+            else "Nothing."
+        ),
         must_act=False,
     )
 
@@ -286,6 +305,7 @@ __all__ = [
     "SIGNAL_WORDS",
     "STATUS_PAGE_URL",
     "Notice",
+    "closed_notice",
     "incident_link",
     "line_notice",
     "proposed_fix_notice",

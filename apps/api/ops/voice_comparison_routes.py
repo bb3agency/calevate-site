@@ -65,18 +65,25 @@ class VoiceComparisonSetupOut(Strict):
     sarvam_ready: bool
     #: `cartesia_api_key` is stored, so Studio voices can be spoken.
     cartesia_ready: bool
+    #: `gnani_api_key` is stored, so Gnani's Clear voices can be spoken.
+    gnani_ready: bool
     #: What is still to do, in order; empty when a round can start.
     steps: list[str]
 
     @classmethod
     def of(cls, state: vc.LabState) -> VoiceComparisonSetupOut:
         steps: list[str] = []
-        if not state.sarvam_ready:
-            steps.append("Save the Sarvam Voice API Key in Settings, Credentials.")
-        if not state.cartesia_ready:
-            steps.append("Save the Cartesia API Key in Settings, Credentials.")
+        ready = (state.sarvam_ready, state.cartesia_ready, state.gnani_ready)
+        # A pair is two providers, so any two keys are enough.
+        if sum(ready) < 2:
+            for held, name in zip(ready, ("Sarvam Voice", "Cartesia", "Gnani"), strict=True):
+                if not held:
+                    steps.append(f"Save the {name} API Key in Settings, Credentials.")
         return cls(
-            sarvam_ready=state.sarvam_ready, cartesia_ready=state.cartesia_ready, steps=steps
+            sarvam_ready=state.sarvam_ready,
+            cartesia_ready=state.cartesia_ready,
+            gnani_ready=state.gnani_ready,
+            steps=steps,
         )
 
 
@@ -90,6 +97,7 @@ class VoiceComparisonCandidateOut(Strict):
 class VoiceComparisonVoicesOut(Strict):
     cartesia: list[VoiceComparisonCandidateOut]
     sarvam: list[VoiceComparisonCandidateOut]
+    gnani: list[VoiceComparisonCandidateOut]
 
 
 class VoiceComparisonSentencesOut(Strict):
@@ -103,8 +111,12 @@ class VoiceComparisonRoundIn(Strict):
     title: str = Field(default="", max_length=80)
     #: Omitted: the language a new agent starts in (`voice_comparison.default_language`).
     language: str | None = Field(default=None, pattern=r"^[a-z]{2}-[A-Z]{2}$")
-    cartesia_voice_ids: list[str] = Field(min_length=1, max_length=vc.MAX_VOICES_PER_PROVIDER)
-    sarvam_voice_ids: list[str] = Field(min_length=1, max_length=vc.MAX_VOICES_PER_PROVIDER)
+    #: Voices of at least two of the three providers.
+    cartesia_voice_ids: list[str] = Field(
+        default_factory=list, max_length=vc.MAX_VOICES_PER_PROVIDER
+    )
+    sarvam_voice_ids: list[str] = Field(default_factory=list, max_length=vc.MAX_VOICES_PER_PROVIDER)
+    gnani_voice_ids: list[str] = Field(default_factory=list, max_length=vc.MAX_VOICES_PER_PROVIDER)
     sentences: list[str] = Field(min_length=1, max_length=vc.MAX_SENTENCES)
 
 
@@ -131,6 +143,7 @@ class VoiceComparisonRoundOut(Strict):
     #: How many voices of each provider are in the round, not which.
     cartesia_voices: int
     sarvam_voices: int
+    gnani_voices: int
     trials: list[VoiceComparisonBlindTrialOut]
 
 
@@ -154,7 +167,7 @@ class VoiceComparisonRateIn(Strict):
 
 
 class VoiceComparisonVoiceResultOut(Strict):
-    provider: Literal["cartesia", "sarvam"]
+    provider: Literal["cartesia", "sarvam", "gnani"]
     vendor_id: str
     label: str
     heard: int
@@ -162,10 +175,13 @@ class VoiceComparisonVoiceResultOut(Strict):
     preferred: int
     not_preferred: int
     no_preference: int
+    #: The middle time, in milliseconds, its clips took to make from this server. Null when every
+    #: clip was already made for an earlier round.
+    made_ms: int | None
 
 
 class VoiceComparisonProviderResultOut(Strict):
-    provider: Literal["cartesia", "sarvam"]
+    provider: Literal["cartesia", "sarvam", "gnani"]
     voices: int
     heard: int
     mean_naturalness: float | None
@@ -199,7 +215,7 @@ def _engine() -> HostsVoices:
             kind="business_rule",
             code="voices_not_hosted",
             title="This voice engine does not speak our own-key voices",
-            detail="The comparison runs on an engine that speaks Sarvam and Cartesia voices "
+            detail="The comparison runs on an engine that speaks Sarvam, Cartesia or Gnani voices "
             "on our own keys.",
         )
     return engine
@@ -251,6 +267,7 @@ def _blind(
         rated=sum(1 for t in trials if t.rated_at is not None),
         cartesia_voices=providers.count(vc.CARTESIA_PROVIDER),
         sarvam_voices=providers.count(vc.SARVAM_PROVIDER),
+        gnani_voices=providers.count(vc.GNANI),
         trials=[
             VoiceComparisonBlindTrialOut(
                 id=t.id,
@@ -270,7 +287,7 @@ def _blind(
     "/setup",
     response_model=VoiceComparisonSetupOut,
     openapi_extra=permission_meta("ops:manage"),
-    summary="Whether Sarvam and Cartesia voices can be compared yet (admin realm)",
+    summary="Whether voices of two providers can be compared yet (admin realm)",
 )
 async def get_setup(_: Listener) -> VoiceComparisonSetupOut:
     return VoiceComparisonSetupOut.of(vc.lab_state())
@@ -280,16 +297,17 @@ async def get_setup(_: Listener) -> VoiceComparisonSetupOut:
     "/voices",
     response_model=VoiceComparisonVoicesOut,
     openapi_extra=permission_meta("ops:manage"),
-    summary="The Cartesia and Sarvam voices a round may use (admin realm)",
+    summary="The Cartesia, Sarvam and Gnani voices a round may use (admin realm)",
     description=(
-        "Cartesia: the Studio voices added under Voices. Sarvam: every Clear voice the last "
-        "voice sync listed, added or not."
+        "Cartesia: the Studio voices added under Voices. Sarvam and Gnani: every Clear voice of "
+        "theirs the last voice sync listed, added or not."
     ),
 )
 async def get_voices(session: GlobalSession, _: Listener) -> VoiceComparisonVoicesOut:
     _engine()
     cartesia = await vc.cartesia_voices(session)
     sarvam = await vc.sarvam_voices(session)
+    gnani = await vc.gnani_voices(session)
 
     def out(voices: list[vc.CandidateVoice]) -> list[VoiceComparisonCandidateOut]:
         return [
@@ -299,7 +317,7 @@ async def get_voices(session: GlobalSession, _: Listener) -> VoiceComparisonVoic
             for v in voices
         ]
 
-    return VoiceComparisonVoicesOut(cartesia=out(cartesia), sarvam=out(sarvam))
+    return VoiceComparisonVoicesOut(cartesia=out(cartesia), sarvam=out(sarvam), gnani=out(gnani))
 
 
 @router.get(
@@ -354,7 +372,7 @@ async def get_rounds(
     openapi_extra=permission_meta("ops:manage"),
     summary="Start a blind round (audited)",
     description=(
-        "Every Cartesia voice against every Sarvam voice on every sentence, at most 120 "
+        "Every voice of one provider against every voice of another on every sentence, at most 120 "
         "pairs, which provider is Voice A drawn at random for each pair and the order "
         "shuffled. The answer names no voice or provider."
     ),
@@ -367,8 +385,11 @@ async def post_round(
         session,
         title=payload.title,
         language=payload.language or vc.default_language(),
-        cartesia_ids=payload.cartesia_voice_ids,
-        sarvam_ids=payload.sarvam_voice_ids,
+        chosen={
+            "cartesia": payload.cartesia_voice_ids,
+            "sarvam": payload.sarvam_voice_ids,
+            "gnani": payload.gnani_voice_ids,
+        },
         sentences=payload.sentences,
         actor_id=_actor(principal),
     )
@@ -384,6 +405,7 @@ async def post_round(
             "pairs": len(trials),
             "cartesia_voices": len(payload.cartesia_voice_ids),
             "sarvam_voices": len(payload.sarvam_voice_ids),
+            "gnani_voices": len(payload.gnani_voice_ids),
             "sentences": len(round_.sentences),
         },
     )

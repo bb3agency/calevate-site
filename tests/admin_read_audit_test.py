@@ -253,6 +253,10 @@ _NOT_A_PER_TENANT_READ: dict[str, str] = {
         "the path names a LANGUAGE, not a client: it reads the platform's spoken-style "
         "word list and its review history (D-744), which belong to no tenant"
     ),
+    "GET /v1/ops/speaking/{language}/review": (
+        "the path names a LANGUAGE, not a client: the platform's own words and lines (D-1137), "
+        "and how many calls across clients used each, as a number with nothing said on a call"
+    ),
     "GET /v1/ops/call-words/{key}": (
         "the path names an ENTRY of the platform's call-word lists (G-C2), not a client: it "
         "reads `call_words.json` and its edit history, which belong to no tenant"
@@ -431,6 +435,14 @@ _NOT_AN_AUDITED_MUTATION: dict[str, str] = {
         "ends the operator's OWN assistant answer stream early (a Redis flag keyed to that "
         "operator); it changes no client's or platform state, and the answer it cut short "
         "was never acted on"
+    ),
+    "POST /v1/ops/speaking/{language}/hear": (
+        "plays one of the platform's own lines (D-1137): it saves no setting and reaches no "
+        "agent, client or call, and the characters spoken are in the log"
+    ),
+    "POST /v1/ops/speaking/{language}/suggest": (
+        "asks our own model for other wordings of one of the platform's own lines (D-1137): "
+        "nothing is saved, and the spend is a `platform_ai_usage` row naming the operator"
     ),
 }
 
