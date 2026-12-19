@@ -1750,6 +1750,11 @@ class Settings(BaseSettings):
     # Mistakes a client's call page and an agent's "Mistakes on real calls" list show before
     # "Show all": the ones most worth the owner's attention (`call_mistakes.call_rank`).
     call_mistakes_shown: int = Field(default=3, ge=1, le=10)
+    # Checked calls without a mistake, on the voice engine in use, before it counts as gone:
+    # what every state on the Call mistakes board is worked out from.
+    call_mistake_enough_calls: int = Field(default=20, ge=1, le=1000)
+    # Calls that still show a mistake before the healer opens its one item for our team.
+    call_mistake_item_min_calls: int = Field(default=3, ge=1, le=100)
     # Repairs Pip may ask for when a campaign script it writes breaks a rule, before it gives
     # up; a whole script is too long for the standby, so these are the only tries it has.
     campaign_script_repair_rounds: int = Field(default=2, ge=1, le=5)

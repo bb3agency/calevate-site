@@ -5367,7 +5367,7 @@ const ADMIN_SCREENS: Screen[] = [
     },
   },
   {
-    // D-949: one kind in each state, with and without a fix note.
+    // D-949: one kind in each state, with and without a note.
     file: "admin/ops/call-mistakes/page.tsx",
     realm: "admin",
     element: () => <CallMistakesPage />,
@@ -5378,18 +5378,27 @@ const ADMIN_SCREENS: Screen[] = [
       },
       "/v1/ops/call-mistakes": {
         window_days: 30,
+        engine: "pipecat",
+        engine_label: "Our own call loop",
+        checked_calls: 40,
+        first_call_at: "2026-08-10T04:30:00Z",
+        last_call_at: "2026-08-13T04:30:00Z",
+        enough_calls: 20,
         items: [
-          { kind: "said_again", label: "Said the same line again", calls_7d: 4, calls_30d: 9, accounts_30d: 3, calls_since_fix: 2, last_seen_at: "2026-08-13T04:30:00Z", fixed_at: "2026-08-10T04:30:00Z", fix_note: "Rephrase rule added.", fixed_by: null, state: "back" },
-          { kind: "wrong_language", label: "Answered in a different language from the caller", calls_7d: 1, calls_30d: 2, accounts_30d: 1, calls_since_fix: 0, last_seen_at: "2026-08-12T04:30:00Z", fixed_at: null, fix_note: null, fixed_by: null, state: "fixing" },
-          { kind: "opened_again", label: "Greeted the caller again in the middle of the call", calls_7d: 0, calls_30d: 1, accounts_30d: 1, calls_since_fix: 0, last_seen_at: "2026-08-01T04:30:00Z", fixed_at: "2026-08-05T04:30:00Z", fix_note: "Greet once.", fixed_by: null, state: "fixed" },
+          { kind: "said_again", label: "Said the same line again", state: "back", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 6, per_100_calls: 15, stopped: 3, last_seen_at: "2026-08-13T04:30:00Z", example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, earlier_calls: 2, earlier_example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, fixed_in: "agent", item_opened_at: "2026-08-13T04:47:00Z", note: "Rephrase rule added.", noted_at: "2026-08-10T04:30:00Z", noted_by: null },
+          { kind: "wrong_language", label: "Answered in a different language from the caller", state: "reaching", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 1, per_100_calls: 2.5, stopped: 0, last_seen_at: "2026-08-12T04:30:00Z", example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "brackets", label: "Read out something in brackets", state: "stopped", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 12, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "opened_again", label: "Greeted the caller again in the middle of the call", state: "quiet", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "too_long", label: "Said too much in one turn", state: "no_calls", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 16, earlier_example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "stalled", label: "Stopped after a few words and left the caller to lead", state: "never_seen", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
         ],
       },
       "/v1/ops/call-mistakes/speech-heals?limit=101": { window_days: 30, items: [] },
       "/v1/ops/call-mistakes/fixes?limit=101": {
         window_days: 30,
         items: [
-          { id: "01a1a188-0000-7000-8000-000000000001", client_slug: "acme", agent_id: "01a1a188-0000-7000-8000-000000000002", agent_name: "Asha", kind: "said_again", label: "Said the same line again", state: "live", ended_because: null, attempts: 1, version_before: 3, version_after: 4, live_at: "2026-08-13T05:00:00Z", settled_at: null, created_at: "2026-08-13T04:40:00Z", found_by: "call" },
-          { id: "01a1a188-0000-7000-8000-000000000003", client_slug: "acme", agent_id: "01a1a188-0000-7000-8000-000000000002", agent_name: "Asha", kind: "wrong_language", label: "Answered in a different language from the caller", state: "rolled_back", ended_because: "came_back", attempts: 1, version_before: 4, version_after: 5, live_at: "2026-08-12T05:00:00Z", settled_at: "2026-08-12T09:00:00Z", created_at: "2026-08-12T04:40:00Z", found_by: "script_check" },
+          { id: "01a1a188-0000-7000-8000-000000000001", client_slug: "acme", agent_id: "01a1a188-0000-7000-8000-000000000002", agent_name: "Asha", kind: "said_again", label: "Said the same line again", state: "live", ended_because: null, attempts: 1, version_before: 3, version_after: 4, live_at: "2026-08-13T05:00:00Z", settled_at: null, created_at: "2026-08-13T04:40:00Z", found_by: "call", times: 2, first_opened_at: "2026-08-11T04:40:00Z", still_heard: true },
+          { id: "01a1a188-0000-7000-8000-000000000003", client_slug: "acme", agent_id: "01a1a188-0000-7000-8000-000000000002", agent_name: "Asha", kind: "wrong_language", label: "Answered in a different language from the caller", state: "rolled_back", ended_because: "came_back", attempts: 1, version_before: 4, version_after: 5, live_at: "2026-08-12T05:00:00Z", settled_at: "2026-08-12T09:00:00Z", created_at: "2026-08-12T04:40:00Z", found_by: "script_check", times: 1, first_opened_at: "2026-08-12T04:40:00Z", still_heard: false },
         ],
       },
     },

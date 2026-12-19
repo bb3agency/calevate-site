@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import CallMistakesPage from "@/app/admin/ops/call-mistakes/page";
+import { boardSummary, workLine } from "@/app/admin/ops/call-mistakes/boardWords";
 import { CallMistakes } from "@/components/improvement/CallMistakes";
 import type { Me } from "@/lib/api/client";
 import {
@@ -18,6 +19,7 @@ import {
   type FleetFix,
   type FleetSpeechHeal,
   type PlatformMistake,
+  type PlatformMistakes,
 } from "@/lib/api/callMistakes";
 
 import { problem, renderAdminPage, renderClientPage, stillLoading, type Routes } from "./harness";
@@ -84,7 +86,7 @@ describe("the Training tab's mistakes on real calls", () => {
         kind: "opened_again",
         label: "Greeted the caller again in the middle of the call",
         state: "fixed",
-        fixed_at: "2026-10-20T10:00:00Z",
+        clean_calls: 24,
         last_call_id: "call-3",
       }),
     ]);
@@ -99,7 +101,7 @@ describe("the Training tab's mistakes on real calls", () => {
     expect(rows).toHaveLength(3);
     expect(rows[0]!.textContent).toContain("3 calls in 30 days");
     expect(rows[1]!.textContent).toContain("1 call in 30 days");
-    expect(rows[2]!.textContent).toContain("Fixed on 20 Oct 2026 · not seen since");
+    expect(rows[2]!.textContent).toContain("Not seen in the last 24 calls");
     expect(list.textContent).not.toMatch(/our team has been told/i);
     expect(within(rows[2]!).getByRole("link", { name: "Hear the last one" }).getAttribute("href")).toBe(
       "/c/acme/calls/call-3",
@@ -181,6 +183,26 @@ describe("the Training tab's mistakes on real calls", () => {
     ]);
     expect(await screen.findByText("We fixed how the agent speaks.")).toBeTruthy();
     expect(screen.queryByText("Our team is fixing how the agent speaks.")).toBeNull();
+  });
+
+  it("says nobody is at work on what only calls before the change showed", async () => {
+    await renderCard([
+      mistake({ kind: "a", label: "A", state: "earlier" }),
+      mistake({ kind: "b", label: "B", state: "earlier" }),
+    ]);
+    expect(await screen.findByText("Seen before we changed how calls run, and not since.")).toBeTruthy();
+    expect(screen.queryByText("Our team is fixing how the agent speaks.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show all 2" }));
+    const list = await screen.findByRole("list", { name: "Mistakes on real calls" });
+    expect(list.textContent).toContain("Seen before we changed how calls run · not seen since");
+  });
+
+  it("still says our team is on it when one habit is heard today", async () => {
+    await renderCard([
+      mistake({ kind: "a", label: "A", state: "earlier" }),
+      mistake({ kind: "b", label: "B", state: "fixing" }),
+    ]);
+    expect(await screen.findByText("Our team is fixing how the agent speaks.")).toBeTruthy();
   });
 
   it("says a call's habit was fixed in the agent since (D-1089)", () => {
@@ -296,18 +318,61 @@ function row(over: Partial<PlatformMistake> = {}): PlatformMistake {
   return {
     kind: "said_again",
     label: "Said the same line again",
-    calls_7d: 4,
-    calls_30d: 9,
-    accounts_30d: 3,
-    calls_since_fix: 0,
-    last_seen_at: "2026-10-25T10:00:00Z",
-    fixed_at: null,
-    fix_note: null,
-    fixed_by: null,
-    state: "fixing",
+    instead: "With no clear reply, ask once in other words, then offer the next step.",
+    state: "reaching",
+    calls: 6,
+    per_100_calls: 15,
+    accounts: 2,
+    stopped: 0,
+    clean_calls: 1,
+    last_seen_at: "2026-12-18T10:00:00Z",
+    example: { call_id: "call-9", client_slug: "rytu", started_at: "2026-12-18T10:00:00Z", turn_idx: 8 },
+    earlier_calls: 0,
+    earlier_example: null,
+    fixed_in: "agent",
+    drafts: 0,
+    drafts_waiting: 0,
+    agent_rules: 0,
+    agent_rules_out: 0,
+    item_opened_at: null,
     rule: 'HOW TO SPEAK: "Never re-ask what they said or repeat a sentence"',
-    last_call_id: "call-9",
-    last_client_slug: "rytu",
+    note: null,
+    noted_at: null,
+    noted_by: null,
+    ...over,
+  };
+}
+
+/** A kind only the calls of the engine before this one showed. */
+function earlierRow(over: Partial<PlatformMistake> = {}): PlatformMistake {
+  return row({
+    kind: "wrong_language",
+    label: "Answered in a different language from the caller",
+    state: "no_calls",
+    calls: 0,
+    per_100_calls: null,
+    accounts: 0,
+    clean_calls: 0,
+    last_seen_at: null,
+    example: null,
+    earlier_calls: 22,
+    earlier_example: { call_id: "call-2", client_slug: "rytu", started_at: "2026-12-04T08:00:00Z", turn_idx: null },
+    fixed_in: "script",
+    rule: "",
+    ...over,
+  });
+}
+
+function board(items: PlatformMistake[], over: Partial<PlatformMistakes> = {}): PlatformMistakes {
+  return {
+    window_days: 30,
+    engine: "pipecat",
+    engine_label: "Our own call loop",
+    checked_calls: 40,
+    first_call_at: "2026-12-12T10:00:00Z",
+    last_call_at: "2026-12-18T10:00:00Z",
+    enough_calls: 20,
+    items,
     ...over,
   };
 }
@@ -315,20 +380,7 @@ function row(over: Partial<PlatformMistake> = {}): PlatformMistake {
 function adminRoutes(over: Routes = {}): Routes {
   return {
     [ADMIN_ME_PATH]: OPERATOR,
-    [PLATFORM_MISTAKES_PATH]: {
-      window_days: 30,
-      items: [
-        row({ state: "back", calls_since_fix: 2, fixed_at: "2026-10-20T10:00:00Z", fix_note: "Rephrase rule added." }),
-        row({
-          kind: "wrong_language",
-          label: "Answered in a different language from the caller",
-          calls_7d: 1,
-          rule: "",
-          last_call_id: null,
-          last_client_slug: null,
-        }),
-      ],
-    },
+    [PLATFORM_MISTAKES_PATH]: board([row(), earlierRow()]),
     [FIXES]: { window_days: 30, items: [] },
     [HEALS]: { window_days: 30, items: [] },
     ...over,
@@ -352,6 +404,9 @@ function fleetFix(over: Partial<FleetFix> = {}): FleetFix {
     settled_at: null,
     created_at: "2026-11-12T09:50:00Z",
     found_by: "call",
+    times: 1,
+    first_opened_at: "2026-11-12T09:50:00Z",
+    still_heard: true,
     ...over,
   };
 }
@@ -368,25 +423,38 @@ function speechHeal(over: Partial<FleetSpeechHeal> = {}): FleetSpeechHeal {
     ended_because: null,
     block_chars: 212,
     calls_watched: 0,
+    calls_needed: 8,
     applied_at: "2026-12-02T10:00:00Z",
     settled_at: null,
     ...over,
   };
 }
 
+async function openNote(label: string, fold?: string) {
+  if (fold) fireEvent.click(await screen.findByRole("button", { name: fold }));
+  fireEvent.click(await screen.findByRole("button", { name: `Why? ${label}` }));
+  fireEvent.click(screen.getByRole("button", { name: `Note a change: ${label}` }));
+}
+
 describe("Ops > Call mistakes", () => {
   // A fold remembers how it was left, so each test starts from a browser that has none saved.
-  beforeEach(() => window.localStorage.clear());
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = "";
+  });
 
-  it("says on the closed row what the healer handed to us, and opens a log it could not read", async () => {
+  it("says on the closed row what our team has to act on, and opens a log it could not read", async () => {
     renderAdminPage(
       <CallMistakesPage />,
       adminRoutes({
-        [FIXES]: { window_days: 30, items: [fleetFix({ state: "needs_person" })] },
+        [FIXES]: { window_days: 30, items: [
+            fleetFix({ state: "needs_person", ended_because: "no_script_cause" }),
+            fleetFix({ id: "fix-2", agent_id: "agent-2", state: "needs_person", still_heard: false }),
+          ] },
         [HEALS]: problem(500, { title: "Something went wrong" }),
       }),
     );
-    expect(await screen.findByText("1 handed to us")).toBeTruthy();
+    expect(await screen.findByText("1 with our team")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Script fixes" }).getAttribute("aria-expanded")).toBe("false");
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Speech-habit fixes" }).getAttribute("aria-expanded")).toBe("true"),
@@ -417,11 +485,12 @@ describe("Ops > Call mistakes", () => {
     const table = await screen.findByRole("table", { name: "Speech-habit fixes by agent" });
     const rows = within(table).getAllByRole("row");
     const watching = rows.find((r) => (r.textContent ?? "").includes("Varsha"));
-    expect(watching?.textContent).toContain("In, watching calls");
+    expect(watching?.textContent).toContain("Waiting for calls");
+    expect(watching?.textContent).toContain("No calls since it was added, so there is nothing to judge yet.");
     expect(watching?.textContent).toContain("Began reply after reply with the same words");
     const back = rows.find((r) => (r.textContent ?? "").includes("Asha"));
     expect(back?.textContent).toContain("Taken out");
-    expect(back?.textContent).toContain("a habit did not fall");
+    expect(back?.textContent).toContain("The habit did not stop, so it was taken out after 8 calls.");
   });
 
   it("lists every agent's script fixes with where each stands (D-985)", async () => {
@@ -445,14 +514,14 @@ describe("Ops > Call mistakes", () => {
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Script fixes" }));
-    const table = await screen.findByRole("table", { name: "Script fixes by agent" });
+    const table = await screen.findByRole("table", { name: "Script fixes by agent and mistake" });
     const rows = within(table).getAllByRole("row");
     const live = rows.find((r) => (r.textContent ?? "").includes("Varsha"));
     expect(live?.textContent).toContain("Live, watching calls");
-    expect(live?.textContent).toContain("v4 → v5");
+    expect(live?.textContent).toContain("Script v4 → v5");
     const back = rows.find((r) => (r.textContent ?? "").includes("Asha"));
     expect(back?.textContent).toContain("Put back");
-    expect(back?.textContent).toContain("other mistakes rose");
+    expect(back?.textContent).toContain("Other mistakes rose");
     // What opened each fix (D-989).
     expect(live?.textContent).toContain("Seen on a call");
     expect(back?.textContent).toContain("Found in the script before any call");
@@ -462,7 +531,7 @@ describe("Ops > Call mistakes", () => {
     const many = Array.from({ length: FLEET_FIXES_LIMIT + 1 }, (_, n) => fleetFix({ id: `fix-${n}` }));
     renderAdminPage(<CallMistakesPage />, adminRoutes({ [FIXES]: { window_days: 30, items: many } }));
     fireEvent.click(await screen.findByRole("button", { name: "Script fixes" }));
-    const table = await screen.findByRole("table", { name: "Script fixes by agent" });
+    const table = await screen.findByRole("table", { name: "Script fixes by agent and mistake" });
     // The header row plus the shown fixes, never the extra one fetched to detect the cut.
     expect(within(table).getAllByRole("row").length).toBeLessThanOrEqual(FLEET_FIXES_LIMIT + 1);
     expect(await screen.findByText(/there are more/)).toBeTruthy();
@@ -471,42 +540,141 @@ describe("Ops > Call mistakes", () => {
   it("says nothing about more when every fix is shown", async () => {
     renderAdminPage(<CallMistakesPage />, adminRoutes({ [FIXES]: { window_days: 30, items: [fleetFix()] } }));
     fireEvent.click(await screen.findByRole("button", { name: "Script fixes" }));
-    await screen.findByRole("table", { name: "Script fixes by agent" });
+    await screen.findByRole("table", { name: "Script fixes by agent and mistake" });
     expect(screen.queryByText(/there are more/)).toBeNull();
   });
 
-  it("lists each kind with its counts, state and fix note", async () => {
-    renderAdminPage(<CallMistakesPage />, adminRoutes());
-    const table = await screen.findByRole("table", { name: "Call mistakes by kind" });
-    const back = within(table)
-      .getAllByRole("row")
-      .find((r) => (r.textContent ?? "").includes("Said the same line again"));
-    expect(back?.textContent).toContain("Back after the fix");
-    expect(back?.textContent).toContain("Rephrase rule added.");
-    const open = within(table)
-      .getAllByRole("row")
-      .find((r) => (r.textContent ?? "").includes("different language"));
-    expect(open?.textContent).toContain("Not fixed yet");
-    expect(open?.textContent).toContain("No platform rule traced yet");
-  });
-
-  it("offers a row already fixed another fix, not \"Mark fixed\" beside \"Fixed\"", async () => {
+  it("says one row per agent and mistake, with a fix no new call needs waiting for calls", async () => {
     renderAdminPage(
       <CallMistakesPage />,
       adminRoutes({
-        [PLATFORM_MISTAKES_PATH]: { window_days: 30, items: [row({ state: "fixed", fixed_at: "2026-10-20T10:00:00Z", fix_note: "Rule added." })] },
+        [FIXES]: {
+          window_days: 30,
+          items: [
+            fleetFix({
+              state: "needs_person",
+              ended_because: "no_script_cause",
+              times: 6,
+              still_heard: false,
+              version_before: null,
+              version_after: null,
+            }),
+          ],
+        },
       }),
     );
-    expect(await screen.findByRole("button", { name: "Record another fix: Said the same line again" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Mark fixed:/ })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Script fixes" }));
+    const table = await screen.findByRole("table", { name: "Script fixes by agent and mistake" });
+    const fix = within(table).getAllByRole("row")[1]!;
+    expect(fix.textContent).toContain("Waiting for calls");
+    expect(fix.textContent).toContain("No new call shows it. Last time, no line of the script causes it.");
+    expect(within(fix).getByText("6")).toBeTruthy();
+    expect(screen.queryByText(/with our team/)).toBeNull();
   });
 
-  it("names where the fix goes and opens the latest call as that client", async () => {
-    renderAdminPage(<CallMistakesPage />, adminRoutes());
-    const table = await screen.findByRole("table", { name: "Call mistakes by kind" });
-    expect(table.textContent).toContain('Fix in: HOW TO SPEAK: "Never re-ask what they said or repeat a sentence"');
-    const link = within(table).getByRole("link", { name: "Open the latest call: Said the same line again" });
+  it("says there is nothing to judge before the first call on the engine in use", async () => {
+    renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({
+        [PLATFORM_MISTAKES_PATH]: board(
+          [earlierRow(), row({ kind: "stalled", label: "Stopped after a few words", state: "never_seen", example: null })],
+          { checked_calls: 0, first_call_at: null, last_call_at: "2026-12-04T08:00:00Z" },
+        ),
+      }),
+    );
+    expect(await screen.findByText("No calls on our own call loop yet")).toBeTruthy();
+    expect(screen.getByText(/so there is nothing to judge\. The last checked call was on 4 Dec 2026\./)).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Mistakes callers still hear" })).toBeNull();
+    for (const name of ["Too few calls to judge", "Never heard"]) {
+      expect(screen.getByRole("button", { name }).getAttribute("aria-expanded")).toBe("false");
+    }
+    expect(document.body.textContent).not.toContain("Not fixed yet");
+  });
+
+  it("lists first what callers still hear, with how often, who fixes it and a call to open", async () => {
+    renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({
+        [PLATFORM_MISTAKES_PATH]: board([
+          row({ stopped: 3, item_opened_at: "2026-12-18T10:47:00Z", agent_rules: 1, agent_rules_out: 1 }),
+          row({ kind: "restated", label: "Said its last point again in other words", state: "back", fixed_in: "platform", calls: 1, accounts: 1 }),
+          row({ kind: "brackets", label: "Read out something in brackets", state: "stopped", stopped: 12, example: null }),
+          row({ kind: "opened_again", label: "Greeted the caller again", state: "quiet", clean_calls: 31 }),
+        ]),
+      }),
+    );
+    expect(await screen.findByText("2 kinds of mistake still reach callers")).toBeTruthy();
+    const rows = within(screen.getByRole("list", { name: "Mistakes callers still hear" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toContain("Heard on 6 of 40 calls · 2 clients · last on 18 Dec 2026");
+    expect(rows[0]!.textContent).toContain(
+      "Stopped 3 more times before callers heard it. With our team since 18 Dec 2026. The healer's rule did not help",
+    );
+    expect(rows[1]!.textContent).toContain("Came back");
+    expect(rows[1]!.textContent).toContain("We fix it in our call rules.");
+    const link = within(rows[0]!).getByRole("link", { name: "Open the call, line 9: Said the same line again" });
+    expect(link.textContent).toBe("Open the call, line 9");
     expect(link.getAttribute("href")).toBe("/admin/view-as?slug=rytu&path=%2Fcalls%2Fcall-9");
+
+    fireEvent.click(screen.getByRole("button", { name: "Stopped before callers heard them" }));
+    expect(screen.getByText("Stopped 12 times before the caller heard it")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Not heard any more" }));
+    expect(screen.getByText("Not heard since 18 Dec 2026, over 31 calls")).toBeTruthy();
+  });
+
+  it("gives a rate only once there are a hundred calls to take it from", async () => {
+    renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({ [PLATFORM_MISTAKES_PATH]: board([row({ calls: 30, per_100_calls: 7.5 })], { checked_calls: 400 }) }),
+    );
+    expect(await screen.findByText(/Heard on 30 of 400 calls · 7\.5 in 100/)).toBeTruthy();
+  });
+
+  it.each([
+    [{ drafts: 2, drafts_waiting: 1 }, "1 script fix waits for the owner to keep or discard."],
+    [{ drafts: 2 }, "Pip drafted 2 script fixes, and callers still hear it."],
+    [{}, "The healer looks for the script line that causes it and drafts a fix for the owner."],
+    [{ fixed_in: "agent" as const }, "The healer adds a rule to the agent if it shows on more of its calls."],
+    [{ fixed_in: "agent" as const, agent_rules: 2 }, "The healer added 2 rules to agents' call rules, and callers still hear it."],
+  ])("says what is being done: %o", (over, words) => {
+    expect(workLine(row({ fixed_in: "script", ...over }))).toBe(words);
+  });
+
+  it.each([
+    [{ checked_calls: 12 }, "No mistake reaches callers so far, from 12 calls on our own call loop in 30 days. It takes 20 calls to say one is gone."],
+    [{ checked_calls: 60 }, "No mistake reaches callers, from 60 calls on our own call loop in 30 days."],
+    [{ checked_calls: 0, last_call_at: null }, "No calls on our own call loop yet, so there is nothing to judge."],
+  ])("says the truth on top: %o", (over, words) => {
+    const { strong, rest } = boardSummary(board([earlierRow()], over));
+    expect(strong + rest).toBe(words);
+  });
+
+  it("keeps our rule's name, the last note and the note button behind Why?", async () => {
+    renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({
+        [PLATFORM_MISTAKES_PATH]: board([
+          row({ note: "Rephrase rule added.", noted_at: "2026-12-10T10:00:00Z", noted_by: "Umesh" }),
+        ]),
+      }),
+    );
+    const why = await screen.findByRole("button", { name: "Why? Said the same line again" });
+    const panel = document.getElementById(why.getAttribute("aria-controls")!)!;
+    expect(panel.hidden).toBe(true);
+    fireEvent.click(why);
+    expect(panel.hidden).toBe(false);
+    expect(panel.textContent).toContain('HOW TO SPEAK: "Never re-ask what they said or repeat a sentence"');
+    expect(panel.textContent).toContain("Rephrase rule added. (10 Dec 2026, Umesh)");
+  });
+
+  it("opens the fold a healer item links to, at its kind", async () => {
+    window.location.hash = "#wrong_language";
+    renderAdminPage(<CallMistakesPage />, adminRoutes());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Too few calls to judge" }).getAttribute("aria-expanded")).toBe("true"),
+    );
+    await waitFor(() => expect(document.activeElement?.id).toBe("wrong_language"));
+    expect(document.activeElement?.textContent).toContain("Heard on 22 earlier calls, last on 4 Dec 2026");
   });
 
   it("refuses a blank note in words, then posts the note and reads the board again", async () => {
@@ -514,15 +682,15 @@ describe("Ops > Call mistakes", () => {
       <CallMistakesPage />,
       adminRoutes({ [`POST ${mistakeFixedPath("wrong_language")}`]: { kind: "wrong_language", fixed_at: "2026-11-01T10:00:00Z" } }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Mark fixed: Answered in a different language from the caller" }));
+    await openNote("Answered in a different language from the caller", "Too few calls to judge");
     const dialog = screen.getByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Mark fixed" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save note" }));
     expect(await within(dialog).findByText("Write what changed.")).toBeTruthy();
     expect(calls.some((c) => c.method === "POST")).toBe(false);
 
     const reads = calls.filter((c) => c.path === PLATFORM_MISTAKES_PATH).length;
     fireEvent.change(within(dialog).getByLabelText("What changed"), { target: { value: "  Reply-language rule tightened.  " } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Mark fixed" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save note" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const sent = calls.find((c) => c.method === "POST");
     expect(sent?.path).toBe(mistakeFixedPath("wrong_language"));
@@ -535,17 +703,17 @@ describe("Ops > Call mistakes", () => {
       <CallMistakesPage />,
       adminRoutes({ [`POST ${mistakeFixedPath("said_again")}`]: stillLoading() }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Mark fixed: Said the same line again" }));
+    await openNote("Said the same line again");
     const dialog = screen.getByRole("dialog");
     const note = within(dialog).getByLabelText("What changed");
     fireEvent.change(note, { target: { value: "Rephrase rule added." } });
     // The form has no submit button inside it, so Enter submits it directly.
     fireEvent.submit(note.closest("form")!);
     await waitFor(() =>
-      expect(within(dialog).getByRole("button", { name: "Mark fixed" }).getAttribute("aria-busy")).toBe("true"),
+      expect(within(dialog).getByRole("button", { name: "Save note" }).getAttribute("aria-busy")).toBe("true"),
     );
     fireEvent.submit(note.closest("form")!);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Mark fixed" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save note" }));
     await new Promise((settle) => setTimeout(settle, 50));
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
@@ -561,10 +729,10 @@ describe("Ops > Call mistakes", () => {
         }),
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Mark fixed: Said the same line again" }));
+    await openNote("Said the same line again");
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("What changed"), { target: { value: "x" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Mark fixed" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save note" }));
     expect(await within(dialog).findByText(/A fix needs a note saying what changed/)).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
@@ -574,7 +742,7 @@ describe("Ops > Call mistakes", () => {
       <CallMistakesPage />,
       adminRoutes({ [ADMIN_ME_PATH]: { ...OPERATOR, permissions: ["org:read"] } }),
     );
-    expect(await screen.findByText(/does not have permission to read and mark the call mistakes/)).toBeTruthy();
+    expect(await screen.findByText(/does not have permission to read and note the call mistakes/)).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
   });
 });

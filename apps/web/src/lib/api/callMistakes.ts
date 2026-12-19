@@ -3,12 +3,12 @@
 /**
  * Mistakes on real calls (D-949, `apps/api/agents/call_mistake_routes.py`): what an agent
  * got wrong on live calls — a line said again, a question re-asked, the wrong language.
- * Each kind is a PLATFORM rule WHYB Voice fixes, never something the client is asked to fix.
+ * The state of each comes from the calls after it, never from somebody saying it is fixed.
  *
  *   GET  /v1/agents/{agent_id}/call-mistakes              one agent's, last `window_days` (client)
  *   POST /v1/agents/{agent_id}/call-mistakes/{kind}/undo  put back the script from before our fix (D-985)
  *   GET  /v1/ops/call-mistakes                            the fleet's, by kind (admin)
- *   POST /v1/ops/call-mistakes/{kind}/fixed               "the rule behind this kind is fixed, from now"
+ *   POST /v1/ops/call-mistakes/{kind}/fixed               a note of what was changed; moves no state (admin)
  *   GET  /v1/ops/call-mistakes/fixes                      every agent's script fixes (admin, D-985)
  *   GET  /v1/ops/call-mistakes/speech-heals               every agent's speech-habit fixes (admin, D-1089)
  *
@@ -82,7 +82,7 @@ export function usePlatformMistakes(enabled = true): UseQueryResult<PlatformMist
   });
 }
 
-export function useMarkMistakeFixed() {
+export function useNoteMistakeChange() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ kind, note }: { kind: string; note: string }) =>
@@ -160,9 +160,10 @@ export function useUndoMistakeFix(session: Session, agentId: string) {
 
 /**
  * The client's words for each state: we fix these, the client never does. Each says only
- * what is true (D-970). The platform's three: "told" because the account's first call
- * showing a kind alerts our team (`call_mistake_new`) and a kind back after a fix alerts it
- * again (`call_mistake_back`); "fixed" only once an operator recorded the change. The
+ * what is true (D-970). Four are read off the agent's calls: "told" because the account's
+ * first call showing a kind alerts our team (`call_mistake_new`) and a kind that comes back
+ * alerts it again (`call_mistake_back`); "fixed" once enough calls in a row did not show it;
+ * "earlier" where only calls from before the engine in use did, with no provider named. The
  * `script_*` ones are the healer's fix: written as a draft on the line or campaign the call
  * was on for the owner to review (D-1005, `waiting` while it is still there), or, made before
  * that, live, held, put back or undone in the agent's own script (D-985). The `agent_*` ones
@@ -178,9 +179,11 @@ export function clientStateLine(
   if (state === "script_proposed" && !waiting) return "You looked at our fix";
   switch (state) {
     case "back":
-      return fixedOn ? `Seen again after our fix on ${fixedOn} · our team has been told` : "Seen again after our fix · our team has been told";
+      return "Gone for a while, then seen again · our team has been told";
     case "fixed":
-      return fixedOn ? `Fixed on ${fixedOn} · not seen since` : "Fixed · not seen since";
+      return `Not seen in the last ${callsWord(cleanCalls)}`;
+    case "earlier":
+      return "Seen before we changed how calls run · not seen since";
     case "script_fixing":
       return "Fixing it in your script";
     case "script_proposed":
@@ -222,7 +225,7 @@ export const FIX_STATE_WORDS: Record<FleetFix["state"], string> = {
   live: "Live, watching calls",
   fixed: "Held",
   rolled_back: "Put back",
-  needs_person: "Handed to us",
+  needs_person: "With our team",
   proposed: "Draft for the owner",
 };
 
@@ -238,17 +241,26 @@ export const FIX_ENDED_WORDS: Record<string, string> = {
   no_job: "the call was on no line or campaign",
 };
 
-/** The operator's words for a speech-habit block's state (`FleetSpeechHealOut`). */
-export const SPEECH_HEAL_STATE_WORDS: Record<FleetSpeechHeal["state"], string> = {
-  watching: "In, watching calls",
-  fixed: "Held",
-  rolled_back: "Taken out",
-};
+/** The operator's words for where a rule against a speech habit stands (`FleetSpeechHealOut`). */
+export function speechHealState(heal: FleetSpeechHeal): string {
+  if (heal.state === "fixed") return "Held";
+  if (heal.state === "rolled_back") return "Taken out";
+  return heal.calls_watched === 0 ? "Waiting for calls" : "Watching calls";
+}
 
-export const SPEECH_HEAL_ENDED_WORDS: Record<NonNullable<FleetSpeechHeal["ended_because"]>, string> = {
-  came_back: "a habit did not fall",
-  worse: "other mistakes rose",
-};
+/** What happened after it was added, in one sentence. */
+export function speechHealStory(heal: FleetSpeechHeal): string {
+  if (heal.state === "watching") {
+    return heal.calls_watched === 0
+      ? "No calls since it was added, so there is nothing to judge yet."
+      : `${heal.calls_watched} of the ${callsWord(heal.calls_needed)} that decide it.`;
+  }
+  const after = callsWord(heal.calls_watched);
+  if (heal.state === "fixed") return `The habit stopped. Judged on ${after}.`;
+  return heal.ended_because === "worse"
+    ? `Other mistakes rose, so it was taken out after ${after}.`
+    : `The habit did not stop, so it was taken out after ${after}.`;
+}
 
 /** Where a mistake no call showed came from: the check of the live script (D-989). */
 export const FOUND_IN_SCRIPT = "Found in your script before any call";
@@ -292,6 +304,9 @@ export const AGENT_SPEECH_LINE = "Our team is fixing how the agent speaks.";
 /** The same line once every one of them has a fix in (`FIXED_SPEECH_STATES`). */
 export const AGENT_SPEECH_FIXED_LINE = "We fixed how the agent speaks.";
 
+/** The line where only calls from before the engine in use showed how it spoke wrongly. */
+export const AGENT_SPEECH_EARLIER_LINE = "Seen before we changed how calls run, and not since.";
+
 /** Whether a call's mistake is how the agent speaks: no line of a script causes it. */
 export function isAgentSpeech(fix: CallMistakeFix | undefined): boolean {
   return fix === undefined || fix === "told";
@@ -306,6 +321,7 @@ export const AGENT_SPEECH_STATES: ReadonlySet<MistakeState> = new Set<MistakeSta
   "fixing",
   "fixed",
   "back",
+  "earlier",
   "with_team",
   "no_job",
   "agent_pending",

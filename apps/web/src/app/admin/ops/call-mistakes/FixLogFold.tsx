@@ -6,7 +6,7 @@ import { formatCount } from "@/components/ui";
 
 /**
  * One of the healer's two fix logs, folded under the mistakes: they record what was done, while
- * the mistakes are what is left to do. What was handed back to us is said on the closed row
+ * the mistakes are what is left to do. What our team has to act on is said on the closed row
  * (`owed`), else how many rows it holds.
  */
 export function FixLogFold({
@@ -21,7 +21,7 @@ export function FixLogFold({
   info: ReactNode;
   error: unknown;
   data: { items: readonly unknown[]; more: boolean } | undefined;
-  owed: ReactNode;
+  owed?: ReactNode;
   children: ReactNode;
 }) {
   return (
