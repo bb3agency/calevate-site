@@ -65,8 +65,8 @@ def health_address(stream_url: str) -> str:
 
 async def read_hosted_health(cfg: Settings, cloud: PipecatCloud | None = None) -> LoopHealth:
     """The agent and its active sessions on Pipecat Cloud. `api` stays `unknown`: what the loop
-    makes of our secret is said only on its first request, and a refusal there is alarmed by
-    the route that refuses it."""
+    makes of our secret is said only on its first request, where `worker/voice_routes` notes a
+    refusal for `workers/own_loop_heal`."""
     try:
         cloud = cloud or PipecatCloud(cfg)
         agent = deployment(cfg).agent
@@ -118,6 +118,18 @@ async def read_loop_health(cfg: Settings) -> LoopHealth:
         return LoopHealth("unreachable")
 
 
+def missing_loop_keys(cfg: Settings) -> list[str]:
+    """The settings our loop cannot take a call without and that are not saved, whichever engine
+    is selected. Pipecat Cloud's own key among them: without it a stopped loop is not seen."""
+    # Imported here: `pipecat` reads this module.
+    from apps.api.engine.pipecat import needed_keys
+
+    wanted = [*needed_keys()]
+    if runs_on_pipecat_cloud(cfg):
+        wanted.append("pipecat_cloud_private_key")
+    return [key for key in wanted if not str(getattr(cfg, key) or "").strip()]
+
+
 def standing_of(health: LoopHealth) -> LoopStanding:
     if health.state == "hosted":
         return "takes_calls"
@@ -161,6 +173,7 @@ __all__ = [
     "LoopState",
     "health_address",
     "loop_reading",
+    "missing_loop_keys",
     "read_hosted_health",
     "read_loop_health",
     "standing_of",

@@ -333,7 +333,6 @@ D-987 (13 Nov 2026) adds, all live, read per healer tick or scored window:
 under Moving an agent off a failing voice (`voice_fallback`, `apps/workers/voice_fallback.py`)
 `healer_voice_probe_max_chars` (40), `healer_voice_probe_minutes` (10),
 `healer_voice_restore_probes` (3), `healer_voice_clear_recovery_minutes` (60),
-`healer_voice_clear_recovery_calls` (3), `healer_voice_clear_blind_restore_minutes` (360),
 `healer_voice_watch_minutes` (120), `healer_voice_switch_window_minutes` (360),
 `healer_voice_breaker_agents` (3) in `healer_voice_breaker_minutes` (60),
 `healer_voice_candidates` (3); under Paging `healer_page_repeat_minutes` (60),

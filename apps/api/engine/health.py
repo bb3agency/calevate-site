@@ -179,10 +179,38 @@ async def record_engine_failure(
     )
 
 
+async def count_engine_failure(engine: str, *, kind: FailureKind) -> None:
+    """Count a call or a loop that failed without a request of ours failing: our own loop being
+    down, a call it never took, a speech or model company failing on it.
+
+    Only the count. The spike alarm and the run of failures the retry ladders read
+    (`answering.record_failure`) are about requests to the engine's API, and on our own loop
+    those go to a phone company that may be answering well. Never raises, for
+    `record_engine_failure`'s reason."""
+    try:
+        from apps.api.db.session import untenanted_session
+
+        async with untenanted_session() as session:
+            await session.execute(
+                _UPSERT_SQL,
+                {
+                    "engine": engine,
+                    "server_errors": 1 if kind == "server_error" else 0,
+                    "unreachable": 1 if kind == "unreachable" else 0,
+                },
+            )
+    except Exception as exc:
+        log.warning(
+            "engine_health_unrecordable",
+            extra={"engine": engine, "kind": kind, "error": type(exc).__name__},
+        )
+
+
 __all__ = [
     "RETENTION_DAYS",
     "SPIKE_THRESHOLD",
     "SPIKE_WINDOW_MINUTES",
     "FailureKind",
+    "count_engine_failure",
     "record_engine_failure",
 ]

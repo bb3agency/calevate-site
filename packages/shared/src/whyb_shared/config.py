@@ -1780,14 +1780,10 @@ class Settings(BaseSettings):
     healer_voice_probe_max_chars: int = Field(default=40, ge=5, le=200)
     # Minutes between probes of the failed voice while an agent is on its backup.
     healer_voice_probe_minutes: int = Field(default=10, ge=1, le=1440)
-    # Passing probes in a row before a Studio agent goes back to its own voice.
+    # Passing probes in a row before an agent goes back to its own voice.
     healer_voice_restore_probes: int = Field(default=3, ge=1, le=50)
     # A Clear agent stays on its backup at least this long before it may go back.
     healer_voice_clear_recovery_minutes: int = Field(default=60, ge=5, le=10080)
-    # Clean calls other agents on the failed Clear voice must take before it counts as back.
-    healer_voice_clear_recovery_calls: int = Field(default=3, ge=1, le=100)
-    # With no other agent on that Clear voice to prove it, the wait before going back.
-    healer_voice_clear_blind_restore_minutes: int = Field(default=360, ge=5, le=10080)
     # How long an agent given its voice back is watched for a relapse.
     healer_voice_watch_minutes: int = Field(default=120, ge=5, le=10080)
     # At most one voice switch per agent inside this many minutes.

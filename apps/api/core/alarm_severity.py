@@ -528,6 +528,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Pipecat Cloud cannot be asked: the loop still takes calls (its capacity is then unread)
     # and the ops page says what is missing.
     "pipecat_cloud_key_missing": "attention",
+    "pipecat_cloud_unread": "attention",
     "pipecat_cloud_not_configured": "attention",
     # Inside a secret sync, which retries and raises `pipecat_cloud_secret_not_synced` itself.
     "pipecat_cloud_secret_pending": "record",
