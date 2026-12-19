@@ -399,6 +399,8 @@ Agents and numbers are unaffected, and an older loop works with a newer API.
 
 ## More calls at once
 
+On a server of the loop's own, start with `docs/VOICE-WORKER.md`, "Moving up".
+
 One process uses one CPU and no more. It takes 10 calls unless `.env` says otherwise, which is for a
 server whose one CPU runs everything; with a CPU to itself set `VOICE_MAX_CALLS=20` there and deploy
 `voice-worker` (`docs/VOICE-WORKER.md`, "How many calls"). Past that, start the other service as well,
