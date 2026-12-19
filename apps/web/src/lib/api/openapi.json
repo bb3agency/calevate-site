@@ -28568,6 +28568,14 @@
             "title": "Engine",
             "type": "string"
           },
+          "hosting_apart": {
+            "title": "Hosting Apart",
+            "type": "boolean"
+          },
+          "includes_hosting": {
+            "title": "Includes Hosting",
+            "type": "boolean"
+          },
           "inr_per_min": {
             "anyOf": [
               {
@@ -28635,7 +28643,9 @@
           "billed_in_seconds",
           "sold_as",
           "published_parts",
-          "published_total_inr"
+          "published_total_inr",
+          "hosting_apart",
+          "includes_hosting"
         ],
         "title": "EngineMinutePriceOut",
         "type": "object"
@@ -35879,6 +35889,45 @@
           "note"
         ],
         "title": "HostedVoicesOut",
+        "type": "object"
+      },
+      "HostingAtOut": {
+        "additionalProperties": false,
+        "description": "What hosting a minute comes to in each place, at so many minutes a month.",
+        "properties": {
+          "cloud_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloud Inr Per Min"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "server_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Inr Per Min"
+          }
+        },
+        "required": [
+          "minutes",
+          "server_inr_per_min",
+          "cloud_inr_per_min"
+        ],
+        "title": "HostingAtOut",
         "type": "object"
       },
       "HourOut": {
@@ -43933,6 +43982,290 @@
           "phone"
         ],
         "title": "LookupConsentIn",
+        "type": "object"
+      },
+      "LoopCheckIn": {
+        "additionalProperties": false,
+        "properties": {
+          "place": {
+            "enum": [
+              "own_server",
+              "pipecat_cloud"
+            ],
+            "title": "Place",
+            "type": "string"
+          }
+        },
+        "required": [
+          "place"
+        ],
+        "title": "LoopCheckIn",
+        "type": "object"
+      },
+      "LoopCheckOut": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "only_version": {
+            "title": "Only Version",
+            "type": "boolean"
+          },
+          "place": {
+            "enum": [
+              "own_server",
+              "pipecat_cloud"
+            ],
+            "title": "Place",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/LoopCheckStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "place",
+          "ok",
+          "only_version",
+          "steps"
+        ],
+        "title": "LoopCheckOut",
+        "type": "object"
+      },
+      "LoopCheckStepOut": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "said": {
+            "title": "Said",
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "address",
+              "answers",
+              "opens",
+              "secret",
+              "signature",
+              "version"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "ok",
+          "said"
+        ],
+        "title": "LoopCheckStepOut",
+        "type": "object"
+      },
+      "LoopHostingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "items": {
+              "$ref": "#/components/schemas/HostingAtOut"
+            },
+            "title": "At",
+            "type": "array"
+          },
+          "breakeven_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Breakeven Minutes"
+          },
+          "cloud_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloud Inr Per Min"
+          },
+          "cloud_ready_inr_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloud Ready Inr Month"
+          },
+          "prices_with_hosting": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Prices With Hosting",
+            "type": "array"
+          },
+          "server_inr_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Inr Month"
+          }
+        },
+        "required": [
+          "at",
+          "server_inr_month",
+          "cloud_inr_per_min",
+          "cloud_ready_inr_month",
+          "breakeven_minutes",
+          "prices_with_hosting"
+        ],
+        "title": "LoopHostingOut",
+        "type": "object"
+      },
+      "LoopMoveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "despite_version": {
+            "default": false,
+            "title": "Despite Version",
+            "type": "boolean"
+          },
+          "place": {
+            "enum": [
+              "own_server",
+              "pipecat_cloud"
+            ],
+            "title": "Place",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "place",
+          "reason"
+        ],
+        "title": "LoopMoveIn",
+        "type": "object"
+      },
+      "LoopPlaceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "in_use": {
+            "title": "In Use",
+            "type": "boolean"
+          },
+          "place": {
+            "enum": [
+              "own_server",
+              "pipecat_cloud"
+            ],
+            "title": "Place",
+            "type": "string"
+          },
+          "set_up": {
+            "title": "Set Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "place",
+          "in_use",
+          "address",
+          "set_up"
+        ],
+        "title": "LoopPlaceOut",
+        "type": "object"
+      },
+      "LoopPlacesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "hosting": {
+            "$ref": "#/components/schemas/LoopHostingOut"
+          },
+          "next_call": {
+            "enum": [
+              "own_server",
+              "pipecat_cloud"
+            ],
+            "title": "Next Call",
+            "type": "string"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/LoopPlaceOut"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "runs_on": {
+            "enum": [
+              "own_server",
+              "pipecat_cloud"
+            ],
+            "title": "Runs On",
+            "type": "string"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceServerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stand_in_ready": {
+            "title": "Stand In Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "runs_on",
+          "next_call",
+          "stand_in_ready",
+          "places",
+          "hosting",
+          "server"
+        ],
+        "title": "LoopPlacesOut",
         "type": "object"
       },
       "LotRepriceIn": {
@@ -77083,6 +77416,60 @@
           "limit"
         ],
         "title": "VoiceNotesOut",
+        "type": "object"
+      },
+      "VoiceServerOut": {
+        "additionalProperties": false,
+        "description": "What our own server last said of itself.",
+        "properties": {
+          "certificate_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Certificate Until"
+          },
+          "cpus": {
+            "title": "Cpus",
+            "type": "integer"
+          },
+          "disk_percent": {
+            "title": "Disk Percent",
+            "type": "integer"
+          },
+          "memory_free_mb": {
+            "title": "Memory Free Mb",
+            "type": "integer"
+          },
+          "steal_percent": {
+            "title": "Steal Percent",
+            "type": "integer"
+          },
+          "told_at": {
+            "format": "date-time",
+            "title": "Told At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "disk_percent",
+          "steal_percent",
+          "memory_free_mb",
+          "cpus",
+          "certificate_until",
+          "version",
+          "told_at"
+        ],
+        "title": "VoiceServerOut",
         "type": "object"
       },
       "VoiceStateOut": {
@@ -122720,6 +123107,128 @@
           }
         },
         "summary": "Recent passes that put a saved setting on the live agents",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "platform:config"
+      }
+    },
+    "/v1/ops/loop-place": {
+      "get": {
+        "operationId": "loop_places_v1_ops_loop_place_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoopPlacesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Where our call loop runs, its other place, and what each costs",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "platform:config"
+      },
+      "post": {
+        "description": "Checks the place first and refuses if a call would not be taken there. Changes where the loop runs, its address and the address kept for the place it leaves, together. Calls in progress finish where they are. Requires `X-Confirm-Action: move_call_loop:<place>`.",
+        "operationId": "move_loop_v1_ops_loop_place_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoopMoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoopPlacesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send new calls to the loop's other place (step-up confirmed, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "platform:config"
+      }
+    },
+    "/v1/ops/loop-place/check": {
+      "post": {
+        "description": "Opens the address a call would get, signed as the phone company signs it, with a call nobody is on. Rings nobody and changes nothing. On Pipecat Cloud it starts one instance, which takes ten seconds or more and is billed as a minute.",
+        "operationId": "check_loop_place_v1_ops_loop_place_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoopCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoopCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Would a call sent to this place be taken? (audited)",
         "tags": [
           "ops"
         ],

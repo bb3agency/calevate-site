@@ -1,0 +1,81 @@
+# The call loop's own server (D-1140; runbooks/voice-worker.md, "A server of its own").
+#
+# NOTHING RUNS HERE UNTIL THERE IS SUCH A SERVER: repo variable `VOICE_SERVER_ENABLED` must equal
+# `true`, and it is set last, after the runner on that machine is online.
+#
+# A file of its own, not a job in deploy.yml. A runner that is off leaves its job waiting for up to a
+# day, and one waiting in deploy.yml would hold that file's `concurrency` group, so the next release
+# of the application would wait behind it. Here it can hold back nothing but itself.
+#
+# Every push to `production` starts it and the script decides: it compares the commit it last
+# deployed with this one through the one path map (`components_for_paths`) and, when neither the loop
+# nor its nginx site changed, says so and stops. A `paths:` filter would be a second copy of that map.
+#
+# Like deploy.yml: no action runs on the host, not even checkout, and no credential is wired here.
+
+name: Deploy call loop server
+
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "ROLLBACK: run the loop of this exact commit (40 or 7+ hex chars). Empty = the head of production."
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: "Resolve and print the plan without changing anything"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: deploy-voice-server
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      vars.VOICE_SERVER_ENABLED == 'true' &&
+      github.ref == 'refs/heads/production' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, whyb-voice]
+    # A cold image build and the new loop's first answer. The old loop's calls are not waited for.
+    timeout-minutes: 30
+    steps:
+      - name: This is the call loop's own server
+        run: |
+          set -euo pipefail
+          if [[ "$(cat /etc/whyb/server-role 2>/dev/null || true)" != voice ]]; then
+            echo "::error::this runner is not on the call loop's own server (/etc/whyb/server-role)."
+            echo "::error::Set it up first: runbooks/voice-worker.md, \"A server of its own\"."
+            exit 1
+          fi
+
+      - name: Deploy
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+          ROLLBACK_SHA: ${{ inputs.commit_sha }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${ROLLBACK_SHA:-}" ]]; then
+            echo "::warning::Running the loop of $ROLLBACK_SHA. The checkout stays on it, so the next push"
+            echo "::warning::refuses here until: git -C /var/www/whyb checkout production"
+            args=(--checkout "$ROLLBACK_SHA")
+          else
+            args=(--expected-sha "$DEPLOY_SHA")
+          fi
+          if [[ "${DRY_RUN:-false}" == "true" ]]; then args+=(--dry-run); fi
+          /var/www/whyb/scripts/vps-deploy.sh "${args[@]}"
+
+      - name: What is running now
+        if: failure()
+        run: |
+          echo "::error::The deploy stopped. A loop that was running still is, and still takes calls."
+          echo "::error::runbooks/voice-worker.md, \"Deploy a new version without cutting a call\"."
