@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from itertools import pairwise
 from typing import Any
 
 import numpy as np
@@ -103,7 +104,7 @@ async def test_a_reply_is_spoken_a_sentence_at_a_time_with_no_gap_between(stand:
     assert asked["audio_config"]["sample_rate"] == RATE
     assert who_spoke(sound) == ["gnani"]
     arrivals = phone.arrivals[before:]
-    assert max(b - a for a, b in zip(arrivals, arrivals[1:], strict=False)) < 0.25
+    assert max(b - a for a, b in pairwise(arrivals)) < 0.25
     assert said_by(report, "agent") == [OPENING, f"{FIRST} {SECOND}"]
     characters = len(OPENING) + len(FIRST) + len(SECOND)
     assert report["spend"]["spoken_characters"] == characters
@@ -404,7 +405,7 @@ def test_a_number_read_out_digit_by_digit_is_begun_again() -> None:
 
 
 async def test_the_last_line_is_said_by_whoever_still_can(stand: Stand) -> None:
-    key, call = stand.call(voice="gnani")
+    _, call = stand.call(voice="gnani")
     cfg = worker_settings(stand.doubles)
     session = VoiceSession.model_validate(call.session)
     said = await last_words(cfg, session, TROUBLE)

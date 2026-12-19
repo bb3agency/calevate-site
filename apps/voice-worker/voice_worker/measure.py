@@ -868,7 +868,9 @@ def summary(result: Mapping[str, Any]) -> str:
         "spoken",
         "",
     ]
-    alone = ["", voices_table(result["voices_alone"])] if result["voices_alone"] else []
+    # Absent from a remote loop on an image older than this one.
+    held = result.get("voices_alone")
+    alone = ["", voices_table(held)] if held else []
     tail = [*alone, "", "NOT MEASURED:", *(f"- {item}" for item in result["not_measured"])]
     tail += ["", "FROM REAL CALLS:", result["from_real_calls"]]
     return "\n".join([*head, table(found, probes), *tail])

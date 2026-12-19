@@ -15,6 +15,7 @@ import httpx
 import pytest
 from apps.api.agents import gnani_offer
 from apps.api.billing import own_stack_costs
+from apps.api.billing.attribution import period_attribution
 from apps.api.billing.cost_attestations import GNANI_VOICE_SUBJECT, attest_cost
 from apps.api.billing.engine_minutes import attested_rate_keys
 from apps.api.core.alerting import alert_scope
@@ -346,6 +347,12 @@ async def test_what_the_stand_in_said_is_sarvams_beside_gnanis_own(
         ("gnani", Decimal("0.2")),
         ("sarvam", Decimal("0.4")),
     ]
+    # The spend page counts each company's characters, not a sum of unlike "other" rows.
+    async with tenant_session(tenant_id) as session:
+        month = await period_attribution(session, tenant_id=tenant_id)
+    units = {unit.unit_type: unit.qty for unit in month.by_unit}
+    assert units["gnani_voice_kchars"] == Decimal("0.2")
+    assert units["sarvam_voice_kchars"] == Decimal("0.4") and "other" not in units
 
 
 async def test_an_unattested_price_is_no_cost_and_an_alarm_never_a_zero(

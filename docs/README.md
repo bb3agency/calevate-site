@@ -142,7 +142,7 @@ client's calls is outside the code (`docs/PRODUCTION-READINESS.md` §A, §C, §E
 ## One-line summary of the stack
 
 Two call engines behind one operator's switch (D-1097, D-1125, TRD §5.0): our own loop on a
-Plivo line in production (Exotel where Plivo cannot serve a client), and Bolna as the backup · two voice rungs, Clear (Sarvam's voice) and Studio
+Plivo line in production (Exotel where Plivo cannot serve a client), and Bolna as the backup · two voice rungs, Clear (Sarvam's voice, or Gnani's once switched on) and Studio
 (Cartesia), both on our keys · Sarvam hears and our Gemini answers · we copy
 each recording to R2 · Sarvam for the first post-call extraction pass, which reads the raw
 transcript · our Gemini first for the dashboard assistant, Azure OpenAI
