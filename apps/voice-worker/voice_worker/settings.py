@@ -39,6 +39,7 @@ class WorkerSettings(BaseSettings):
     # The providers' addresses, so the end-to-end tests and the load test can put a local
     # double behind each one. Never set in production.
     hearing_url: str = "wss://api.sarvam.ai/speech-to-text-realtime/ws"
+    hearing_http_url: str = "https://api.sarvam.ai/speech-to-text"
     sarvam_speech_url: str = "wss://api.sarvam.ai/text-to-speech/ws"
     sarvam_speech_http_url: str = "https://api.sarvam.ai/text-to-speech"
     cartesia_speech_url: str = "wss://api.cartesia.ai/tts/websocket"

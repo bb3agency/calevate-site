@@ -43,6 +43,7 @@ carrier in -> hearing -> Ear -> caller's turns -> Turns -> model -> SpokenGuard 
 | `voice_worker/manners.py` | When it opens, waits, asks, recovers and hangs up: one clock |
 | `voice_worker/ledger.py` | What was really said, heard and spent |
 | `voice_worker/guard.py` | What the model wrote, made fit to be said |
+| `voice_worker/wording.py` | Figures, names, everyday words and stray marks, before the voice |
 | `voice_worker/letters.py` | Which of the agent's languages a line is in |
 | `voice_worker/ambience.py` | The office sound, made from noise when the process starts |
 | `voice_worker/tools.py` | The business's tools, hang up, recorded message, hand-over |
@@ -86,14 +87,30 @@ before a release", says what it covers.
   new word for two seconds they are taken to have (`own_loop_noise_wait_ms`).
 - **The words it listens for** are lists by language in `call_words.json` (`turn_taking.*`), edited
   on Ops > How agents speak and sent with each call, so an edit reaches the next one.
-- **Languages.** A reply in the letters of another of the agent's languages is spoken as that
-  language, from its first sentence, and so are the loop's own lines and its fillers.
-- **Figures.** The model is told to write them in words. A phone number or long code it writes in
-  digits is said digit by digit, a mobile in fives, before the voice sees it. Other digits are read
-  by the voice: Bulbul by its own rules for the language, Cartesia the English way where the
-  founder's number rules say so (Telugu), by its `normalization` field.
+- **The language it hears in.** The recogniser is told the agent's main language, also when English
+  is spoken beside it. Only with another Indian language does it find each turn's own, because Sarvam
+  takes one language or `auto` and never a list. A turn it then takes for a language the agent does
+  not speak is sent once more to Sarvam's plain request, told the language the call is in
+  (`providers.Hearing`): at most 1.5 seconds, on those turns alone, and if that fails the first
+  words stand. It is given no key terms (D-948).
+- **The language it speaks in.** A reply in the letters of another of the agent's languages is
+  spoken as that language, from its first sentence, and so are the loop's own lines and its fillers.
+  English is the exception: a first sentence in English changes the language only when the reply
+  before it was in nothing else, or the caller's last words were (`letters.ReplyLanguage`).
+- **Figures.** The model is told to write them in words, and copies digits out of the business's
+  facts all the same. Before the voice sees them, rupee amounts, lakhs and crores, percent, simple
+  ranges and units are written out in English words where the language says amounts that way
+  (Telugu, English), and phone numbers and codes are said digit by digit in every language
+  (`whyb_shared/spoken_numbers.py`). Dates, clock times and whatever could be something else are left
+  for the voice to read.
+- **Names.** Every reply says a name as the agent's own script teaches it, else as the business
+  teaches all its agents (What your agents know, Company training), whatever the model wrote
+  (`VoiceSession.said_names`). The business's and the agent's names are changed by no other rule.
+- **Everyday words.** A textbook word is swapped in speech only when its entry is marked "Swap it as
+  the agent speaks" on Ops > How agents speak. The rest guide the writers.
 - **The voice's lead-in.** The silence a voice begins with is cut to 30 ms.
-- **The opening** is said word for word. Until it has begun to sound, nothing the caller says takes
+- **The opening** is said word for word. Our API writes out its figures and the business's names, and
+  touches no sentence that says a notice. Until it has begun to sound, nothing the caller says takes
   its place, because the notices are in it. After that it can be interrupted like any other line.
 - **What was heard is what is remembered.** A reply cut off is trimmed to the sound that had played,
   in whole words, in the conversation the model sees and in the report. Where in the sentence the
@@ -140,7 +157,7 @@ Off, with the four switches on Platform configuration (`own_loop_stop_repeats`, 
 alone.
 
 The founder's edits on Ops > How agents speak come with each call
-(`VoiceSession.word_swaps`, `edited_words`); the image holds only the files they ship in.
+(`VoiceSession.speech_swaps`, `edited_words`); the image holds only the files they ship in.
 
 ## What it says itself
 

@@ -22,12 +22,13 @@ from pipecat.services.tts_service import TTSService
 from voice_worker import api_client, logs, providers
 from voice_worker import recorder as recorder_module
 from voice_worker.carrier import CarrierStream, open_request, read_claim
-from voice_worker.guard import LeakCheck, said_aloud
+from voice_worker.guard import LeakCheck
 from voice_worker.ledger import CallLedger
 from voice_worker.lines import line_for, stand_in_voice
 from voice_worker.manners import HAND_OVER_S, Conductor
 from voice_worker.providers import CartesiaVoice, SarvamVoice, build_hearing, build_voice
 from voice_worker.recorder import Recorder, start_recording
+from voice_worker.wording import said_aloud
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
@@ -155,7 +156,7 @@ async def test_a_hand_over_nobody_can_take_is_not_asked_again() -> None:
         ("Great \N{THUMBS UP SIGN}\N{VARIATION SELECTOR-16} thanks.", "Great thanks."),
         ("\N{THUMBS UP SIGN}", ""),
         ("...", ""),
-        ("₹500 అండి.", "₹500 అండి."),
+        ("₹500 అండి.", "five hundred rupees అండి."),
         ("Is it 5 (five) o'clock?", "Is it 5 (five) o'clock?"),
     ],
 )

@@ -9,13 +9,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
 
 from pydantic import SecretStr
 from whyb_shared import call_words, voice_lines
-from whyb_shared.call_script import compiled_waits, fill_spoken_line, substitute_variables
+from whyb_shared.call_script import (
+    business_names_of,
+    compiled_waits,
+    fill_spoken_line,
+    pronunciations_of,
+    substitute_variables,
+)
 from whyb_shared.engine import (
     AgentConfig,
     HandoffSpec,
@@ -25,11 +32,15 @@ from whyb_shared.engine import (
     compose_first_utterance,
 )
 from whyb_shared.events import CallDirection
+from whyb_shared.opening_notices import says_ai, says_recorded
 from whyb_shared.speech_stops import OpenStep, SpeechRules
+from whyb_shared.spoken_names import Names, SaidName, names_together
+from whyb_shared.spoken_numbers import spoken_figures
 from whyb_shared.spoken_style import style_for
 from whyb_shared.voice_session import (
     EDITED_WORDS_MAX,
     LINE_TOOLS,
+    NAMES_MAX,
     SWAPS_MAX,
     CallManners,
     CameBack,
@@ -55,10 +66,10 @@ from apps.api.engine.own_stack import (
     GNANI_PROVIDER,
     STUDIO_PROVIDER,
     SpokenVoice,
-    hearing_terms,
     in_call_model,
     nudge_line,
     spoken_voice,
+    takes_emotion,
     with_call_frame,
 )
 from apps.api.engine.voice_records import HeldAgent
@@ -122,7 +133,10 @@ def _speaking(cfg: AgentConfig, *, own_voice: bool) -> SpeakingConfig:
         language=cfg.language_primary,
         speed=float(speed) if speed is not None else None,
         volume=float(tuning.volume) if tuning is not None and tuning.volume is not None else None,
-        emotion=tuning.emotion if tuning is not None else None,
+        # Kept on the agent, so it is there again if the agent's language changes to English.
+        emotion=tuning.emotion
+        if tuning is not None and takes_emotion(cfg.language_primary)
+        else None,
         dictionary_id=tuning.dictionary_id if tuning is not None else None,
         other_languages=list(cfg.languages_extra),
         read_numbers_as=_ENGLISH_FIGURES
@@ -168,6 +182,8 @@ def _turn_taking(cfg: AgentConfig) -> TurnTaking:
         listening=listed("listening", "acknowledgements"),
         stop=listed("stop", "waits"),
         more_to_come=listed("more_to_come"),
+        twice=listed("twice"),
+        thrice=listed("thrice"),
         digits=[
             *call_words.words("turn_checks._DIGIT_WORDS.1"),
             *call_words.words("turn_checks._DIGIT_WORDS.2"),
@@ -255,12 +271,55 @@ def _edited_words() -> dict[str, Any] | None:
     return edited
 
 
+def _hearing_language(cfg: AgentConfig) -> str | None:
+    """The language the recogniser is told, or None to let it find each turn's own.
+
+    Told wherever it can be: under `auto` a short Telugu "yes" was heard as Marathi (D-984). English
+    beside the main language is no reason not to, because the recogniser writes the English words of
+    an Indian-language call in that language's letters (`own-loop-findings/2026-12-03/sarvam/
+    speech-to-text_keyterms.md`, "Choosing the transcription mode"). With another Indian language
+    it must be free to hear that one, and the loop has a turn it takes for a language the agent does
+    not speak heard again (`providers.Hearing`)."""
+    others = {tag.split("-")[0].lower() for tag in cfg.languages_extra}
+    main = cfg.language_primary
+    return main if others <= {"en", main.split("-")[0].lower()} else None
+
+
+def _said_names(cfg: AgentConfig) -> list[SaidName]:
+    """What the agent's script teaches, then what its business does, then the two names everybody
+    says, as they are written."""
+    own = [(name, name) for name in (cfg.business, cfg.spoken_name) if name.strip()]
+    body = cfg.system_prompt
+    return names_together(pronunciations_of(body), business_names_of(body), own)[:NAMES_MAX]
+
+
+_SENTENCE: Final = re.compile(r".+?(?:[.?!।](?=\s)|$)\s*", re.DOTALL)
+
+
+def _ready_to_say(opening: str, cfg: AgentConfig) -> str:
+    """`opening` with its figures written out and the names the business teaches, and every sentence
+    that says a notice as it was (hard rule 5). The names the agent's own script teaches are in it
+    already (`engine.said_as_taught`)."""
+    names = Names(business_names_of(cfg.system_prompt))
+
+    def said(plain: str) -> str:
+        return names.put_back(spoken_figures(names.hold(plain), cfg.language_primary))
+
+    out, plain = "", ""
+    for sentence in _SENTENCE.findall(opening):
+        if sentence.strip() in cfg.opening_line or says_ai(sentence) or says_recorded(sentence):
+            out, plain = out + said(plain) + sentence, ""
+        else:
+            plain += sentence
+    return out + said(plain)
+
+
 def _word_swaps(cfg: AgentConfig) -> dict[str, list[tuple[str, str]]]:
     swaps: dict[str, list[tuple[str, str]]] = {}
     for tag in (cfg.language_primary, *cfg.languages_extra):
         style = style_for(tag)
         if style is not None:
-            swaps[style.tag] = list(style.word_swaps[:SWAPS_MAX])
+            swaps[style.tag] = list(style.speech_swaps[:SWAPS_MAX])
     return swaps
 
 
@@ -331,12 +390,11 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         # before it was said.
         first_words=""
         if call.came_back is not None and not call.unopened
-        else fill_spoken_line(said, values),
+        else _ready_to_say(fill_spoken_line(said, values), cfg),
         hearing=HearingConfig(
             model=settings.own_stack_stt_model,
-            # One language is pinned; an agent of several lets the recogniser decide.
-            language=None if cfg.languages_extra else cfg.language_primary,
-            keyterms=hearing_terms(cfg),
+            language=_hearing_language(cfg),
+            # No key terms: a name given as one came back for words nobody could make out (D-948).
             silence_ms=min(max(cfg.turn_silence_ms, 100), 3000),
             threshold=settings.own_loop_speech_threshold_percent / 100,
             min_speech_ms=settings.own_loop_min_speech_ms,
@@ -385,6 +443,8 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         speech=_speech(prompt),
         edited_words=_edited_words(),
         word_swaps=_word_swaps(cfg),
+        speech_swaps=_word_swaps(cfg),
+        said_names=_said_names(cfg),
     )
 
 

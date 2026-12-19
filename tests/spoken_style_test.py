@@ -21,6 +21,7 @@ from whyb_shared.spoken_style import (
     caller_guidance,
     default_entries,
     example_exchange,
+    in_force,
     install_published,
     normalize_value,
     register_guidance,
@@ -179,6 +180,7 @@ def test_values_are_checked_before_they_are_stored() -> None:
         "formal": "మరియు",
         "spoken": "ఇంకా",
         "in_prompt": False,
+        "in_speech": False,
     }
     with pytest.raises(ValueError):
         normalize_value("swap", "మరియు", {"formal": "అవసరం", "spoken": "x"})
@@ -269,3 +271,39 @@ def test_the_test_call_opening_is_spoken_and_says_who_why_and_asks(tag: str) -> 
     assert not FORBIDDEN.search(line), line
     # The opening is fixed text, not a streamed reply, so `early_comma` is not judged.
     assert [p for p in turn_problems(line, language=tag) if p.kind != "early_comma"] == [], line
+
+
+def test_a_swap_saved_before_the_speech_mark_follows_the_file_only_while_it_says_the_same() -> None:
+    style = style_for(TE)
+    assert style is not None
+    safe, unsafe = (
+        style.speech_swaps[0],
+        next(swap for swap in style.word_swaps if swap not in style.speech_swaps),
+    )
+
+    def saved(formal: str, spoken: str, **marks: bool) -> PublishedEntry:
+        value = {"formal": formal, "spoken": spoken, "in_prompt": True, **marks}
+        return PublishedEntry(value=value, approved=True)
+
+    for entry, carried_out in (
+        (saved(*safe), True),
+        (saved(*unsafe), False),
+        (saved(safe[0], "another way"), False),
+        (saved(*unsafe, in_speech=True), True),
+        (saved(*safe, in_speech=False), False),
+    ):
+        formal = str(entry.value["formal"])  # type: ignore[index]
+        install_published({TE: PublishedLanguage(entries={("swap", formal): entry})})
+        try:
+            now = style_for(TE)
+        finally:
+            install_published(None)
+        assert now is not None
+        assert (formal in dict(now.speech_swaps)) is carried_out
+
+
+def test_an_approval_from_before_the_speech_mark_still_holds() -> None:
+    entry = next(e for e in default_entries(TE) if e.kind == "swap")
+    old = {name: value for name, value in entry.value.items() if name != "in_speech"}
+    value, approved = in_force(old, True, True, entry.value)
+    assert approved and value == entry.value

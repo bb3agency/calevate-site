@@ -68,6 +68,15 @@ class LastWriteOut(_Out):
     missing: list[MissingPartOut] = Field(default_factory=list)
 
 
+class SaidNameIO(BaseModel):
+    """One name, and how every agent says it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    word: str = Field(min_length=1, max_length=training_rules.NAME_MAX)
+    say_as: str = Field(min_length=1, max_length=training_rules.SAY_AS_MAX)
+
+
 class CompanyTrainingOut(_Out):
     overview: str
     #: What every agent is given, ahead of its own script.
@@ -80,6 +89,9 @@ class CompanyTrainingOut(_Out):
     last_write: LastWriteOut | None
     #: The training holds the owner's own edits, which Pip's next rewrite carries.
     owner_edited: bool
+    #: How every agent says the business's names. A name an agent's own script teaches wins there.
+    said_names: list[SaidNameIO]
+    said_names_max: int
     overview_max: int
     training_max: int
 
@@ -127,6 +139,8 @@ async def _out(session: AsyncSession, tenant_id: UUID) -> CompanyTrainingOut:
         proposal=_proposal(t.proposal),
         last_write=_last_write(t.last_write),
         owner_edited=t.owner_edited,
+        said_names=[SaidNameIO(word=w, say_as=s) for w, s in t.said_names],
+        said_names_max=training_rules.SAID_NAMES_MAX,
         overview_max=training_rules.OVERVIEW_MAX,
         training_max=training_rules.TRAINING_MAX,
     )
@@ -200,6 +214,38 @@ async def save_training(
         ip=client_request_ip(request),
         summary={"version": version},
     )
+    return await _out(session, tenant_id)
+
+
+class SaidNamesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    names: list[SaidNameIO] = Field(max_length=training_rules.SAID_NAMES_MAX)
+
+
+@router.put(
+    "/names",
+    response_model=CompanyTrainingOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Save how every agent says the business's names; live agents are brought onto it",
+)
+async def save_said_names(
+    payload: SaidNamesIn, session: Session, request: Request, principal: Writer
+) -> CompanyTrainingOut:
+    tenant_id = _tenant(principal)
+    changed = await training_rules.save_said_names(
+        session, tenant_id, [(n.word, n.say_as) for n in payload.names]
+    )
+    if changed:
+        await write_audit(
+            session,
+            action="company_training.names_saved",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="company_training",
+            object_id=str(tenant_id),
+            ip=client_request_ip(request),
+            summary={"names": len(payload.names)},
+        )
     return await _out(session, tenant_id)
 
 

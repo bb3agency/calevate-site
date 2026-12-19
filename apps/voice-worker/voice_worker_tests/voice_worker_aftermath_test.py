@@ -47,8 +47,12 @@ async def test_a_set_up_that_hangs_is_named(stand: Stand, monkeypatch: pytest.Mo
     assert (report["end_reason"], report["broke"]) == ("provider_failed", "setup_timeout")
 
 
-async def test_a_voice_that_only_apologised_has_not_spoken(stand: Stand) -> None:
-    key, call = stand.call()
+@pytest.mark.parametrize("names", [[], [["ప్రాబ్లమ్", "ప్రాబ్లెమ్"]]])
+async def test_a_voice_that_only_apologised_has_not_spoken(
+    stand: Stand, names: list[list[str]]
+) -> None:
+    """Also when the apology holds a name said another way than it is written (D-1143)."""
+    key, call = stand.call(said_names=names)
     call.refuse_speech = True
     phone = await stand.phone(key)
     await asyncio.wait_for(phone.closed.wait(), 25)

@@ -78,16 +78,20 @@ def _ends_word(text: str, at: int) -> bool:
 
 
 def spoken_swapped(text: str, tag: str | None, *, allowed: str = "") -> str:
-    """`text` with each listed textbook word that stands as a whole word replaced by the
-    spoken form the language's list gives, where that form is a word to say rather than an
-    instruction ("(join with ఇంకా, or leave it out)"). A word with a suffix joined to it is
-    left for the model: the suffix belongs to the textbook form. A word in `allowed` (the
+    """`text` with each textbook word that stands as a whole word, and whose swap is right in any
+    sentence (`LanguageStyle.speech_swaps`), replaced by the spoken form the language's list
+    gives, where that form is a word to say rather than an instruction ("(say what you will
+    do)"). A word with a suffix joined to it is left for the model: the suffix belongs to the
+    textbook form. A word in `allowed` (the
     owner's own) is kept. Swapping here rather than sending the line back means a writer
     never fails a draft over a word the founder's list already says how to replace."""
+    style = style_for(tag)
+    if style is None or not text:
+        return text
     owners = set(textbook_words(allowed, tag))
     out = text
-    for formal, spoken in textbook_words(text, tag):
-        if (formal, spoken) in owners:
+    for formal, spoken in style.speech_swaps:
+        if (formal, spoken) in owners or not _uses_word(text, formal):
             continue
         if spoken.startswith("("):
             if _LEAVE_OUT not in spoken:

@@ -48,6 +48,7 @@ def worker_settings(doubles: str, **over: Any) -> WorkerSettings:
         "drain_seconds": 10,
         "hearing_url": f"{ws}/hearing",
         "sarvam_speech_url": f"{ws}/sarvam-speech",
+        "hearing_http_url": f"{doubles}/hearing-http",
         "sarvam_speech_http_url": f"{doubles}/sarvam-speech-http",
         "cartesia_speech_url": f"{ws}/cartesia-speech",
         "cartesia_speech_http_url": f"{doubles}/cartesia-speech-http",

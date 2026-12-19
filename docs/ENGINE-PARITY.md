@@ -20,10 +20,12 @@ shapes and our own stub servers.
 | Test calls, free trial and paid, to the owner's phone | yes | yes | `apps/api/agents/trial_calls.py` (there are no browser test calls on any engine) |
 | End a test call from the screen | carrier | yes | `can_end` on the test call, `apps/api/campaigns/workspace_routes.py`. On Bolna a waiting call is stopped by Bolna, and a ringing or connected one is ended by Plivo when it runs on a number of our own Plivo account, the shared trial number included (`apps/api/engine/bolna_line.py`). On a number Bolna rents, or on Exotel, which documents no way to end a call from outside, the button is not shown |
 | Test chat with an agent | yes | yes | `apps/api/agents/own_stack_chat.py` on our own keys |
+| Saying names as they were taught | in the opening, and the model is told | yes | `apps/voice-worker/voice_worker/wording.py`; on Bolna nothing stands between the model and the voice |
+| Prices, percent and units said in words | the model is told | yes | `packages/shared/src/whyb_shared/spoken_numbers.py` |
 | Voices, previews, speed, pronunciation | yes | yes | `apps/api/engine/own_stack.py`, `apps/api/engine/sarvam_voices.py`, `apps/api/engine/cartesia_voices.py` |
 | Gnani's Clear voices | yes, while switched on | absent | an agent on one speaks in a Sarvam voice of the same gender while Bolna runs, and gets its own back afterwards; the switch screen shows it first (`apps/api/engine/gnani_voices.py`, `apps/api/agents/engine_voices.py`) |
 | Cloning a voice | absent | absent | made in the voice provider's own console, then listed here; clients never clone |
-| Languages, and changing language mid-call | yes | yes | the agent's main language and the ones added to it; an agent with one language listens in that one (mixed with English) |
+| Languages, and changing language mid-call | yes | yes | the agent's main language and the ones added to it; an agent of one language, or of one and English, listens in that one |
 | Opening line and its A/B test | yes | yes | `apps/api/agents/experiments.py` |
 | AI and recording notices | yes | yes | in the opening line on every engine; `packages/shared/src/whyb_shared/opening_notices.py` |
 | In-call actions, look-ups, the caller's details on an incoming call | yes | yes | `apps/api/reliability/engine_actions.py`, `apps/api/reliability/engine_lookups.py` |

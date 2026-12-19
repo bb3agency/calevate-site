@@ -77,6 +77,7 @@ interface Draft {
   formal: string;
   spoken: string;
   inPrompt: boolean;
+  inSpeech: boolean;
   thinking: boolean;
 }
 
@@ -89,13 +90,14 @@ function draftOf(entry: StyleEntry | null): Draft {
     formal: value?.formal ?? "",
     spoken: value?.spoken ?? "",
     inPrompt: Boolean(value?.in_prompt),
+    inSpeech: Boolean(value?.in_speech),
     thinking: Boolean(value?.thinking),
   };
 }
 
 function valueOf(kind: EntryKind, draft: Draft): StyleValue {
   if (kind === "swap") {
-    return { formal: draft.formal.trim(), spoken: draft.spoken.trim(), in_prompt: draft.inPrompt };
+    return { formal: draft.formal.trim(), spoken: draft.spoken.trim(), in_prompt: draft.inPrompt, in_speech: draft.inSpeech };
   }
   if (kind === "example") return { turns: textToTurns(draft.text) };
   if (kind === "filler") return { text: draft.text.trim(), use: draft.use.trim(), thinking: draft.thinking };
@@ -177,6 +179,18 @@ function EntryForm({
               onChange={(e) => set({ inPrompt: e.target.checked })}
             />
             Put this one in every agent&apos;s instructions
+          </label>
+          <label className="flex items-start gap-2 text-body text-ink sm:col-span-2">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={draft.inSpeech}
+              onChange={(e) => set({ inSpeech: e.target.checked })}
+            />
+            <span>
+              Swap it as the agent speaks
+              <span className={FIELD_HINT}>Only for a word that fits any sentence unchanged.</span>
+            </span>
           </label>
         </div>
       ) : (
@@ -291,6 +305,9 @@ function EntryRow({
           {summary}
           {entry.kind === "swap" && entry.value?.in_prompt ? (
             <span className="ml-2 text-meta text-ink-muted">· in every agent&apos;s instructions</span>
+          ) : null}
+          {entry.kind === "swap" && entry.value?.in_speech ? (
+            <span className="ml-2 text-meta text-ink-muted">· swapped as they speak</span>
           ) : null}
           {entry.kind === "filler" && entry.value?.thinking ? (
             <span className="ml-2 text-meta text-ink-muted">· said while a reply is slow</span>

@@ -24,6 +24,7 @@ from apps.api.engine.bolna import (
     number_application_not_accepted,
     plays_background_sound,
 )
+from apps.api.engine.own_stack import takes_emotion
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,15 +131,20 @@ _BOLNA_LACKS: Final[frozenset[CallSetting]] = frozenset(
 _TURN_DETECTION_MODES: Final[tuple[TurnDetection, ...]] = ("timer", "ear", "timer_v2")
 
 
-def settings_not_followed(engine: VoiceEngine | str) -> frozenset[CallSetting]:
-    """The settings a call on `engine` would ignore. A screen offers none of them: a control
+def settings_not_followed(
+    engine: VoiceEngine | str, language: str | None = None
+) -> frozenset[CallSetting]:
+    """The settings a call on `engine`, by an agent whose main language is `language`, would
+    ignore. A screen offers none of them: a control
     that saves and changes nothing is worse than no control."""
     name = engine if isinstance(engine, str) else engine.name
     if name not in OWN_KEY_ENGINES:
         return frozenset()
     if name == BolnaEngine.name:
         return _BOLNA_LACKS | (set() if plays_background_sound() else {"background_sound"})
-    # Our own loop follows every one of them (`whyb_shared.voice_session`).
+    # Our own loop follows every one of them (`whyb_shared.voice_session`) its voice can.
+    if language is not None and not takes_emotion(language):
+        return frozenset({"emotion"})
     return frozenset()
 
 

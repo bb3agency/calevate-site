@@ -6,12 +6,13 @@
  * your agents know: the other tabs hold the facts agents look up, this one how they behave.
  * Each campaign and inbound line keeps its own script on top of it.
  *
- * Two panels that fold, remembered under the keys the coloured folds here used before:
+ * Three panels that fold, remembered under the keys the coloured folds here used before:
  *  1. About the business: the owner's own words, many lines.
  *  2. The training: Pip writes it by itself in the background (D-1034) from 1, the business
  *     profile and every source on this page, saves it live, and rewrites it when they change.
  *     The owner can still edit it (Pip keeps their edits in every rewrite) or press Rewrite
  *     now, which runs the same job; there is no second writer.
+ *  3. How to say names: one list every agent follows (`SaidNames`).
  *
  * It has no sources of its own: what Pip reads is added with the page's Add area, once.
  */
@@ -48,6 +49,7 @@ import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { PipAskRefused, PipFailed } from "../campaigns/PipScriptStatus";
+import { SaidNames } from "./SaidNames";
 
 export const TAB_LEAD = "Every agent learns this before any line or campaign script.";
 export const OVERVIEW_HINT = "What is your business, and how should agents talk?";
@@ -81,6 +83,7 @@ export function HowTheySpeak() {
         <FoldPanels header={<p className="text-body text-ink-muted">{TAB_LEAD}</p>}>
           <Overview data={training.data} canWrite={canWrite} refusal={refusal} />
           <Training data={training.data} canWrite={canWrite} refusal={refusal} />
+          <SaidNames data={training.data} canWrite={canWrite} refusal={refusal} />
         </FoldPanels>
       )}
     </div>

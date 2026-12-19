@@ -60,10 +60,39 @@ def language_of(text: str, language: str, others: Sequence[str]) -> str:
     return next((tag for tag in others if _script(tag) == script), language)
 
 
+class ReplyLanguage:
+    """The language each reply is spoken in, settled by its first sentence: neither voice takes a
+    change in the middle of one.
+
+    A reply in a Telugu call may begin with a whole sentence of English ("Two BHK, seventy lakhs.")
+    and go on in Telugu, which the voice would then read as English. So English letters change the
+    language only when the reply before this one was in nothing else, or when the caller's own last
+    words were."""
+
+    def __init__(self, language: str, others: Sequence[str]) -> None:
+        self._language, self._others = language, others
+        self._english_before = self._english_now = False
+
+    def begins(self, text: str, *, caller: str) -> str:
+        """The language of a reply whose first sentence is `text`."""
+        self._english_before, self._english_now = self._english_now, True
+        self.goes_on(text)
+        found = language_of(text, self._language, self._others)
+        switched = _script(found) == _LATIN and _script(self._language) != _LATIN
+        if switched and not self._english_before and script_of(caller) != _LATIN:
+            return self._language
+        return found
+
+    def goes_on(self, text: str) -> None:
+        """Another sentence of the same reply."""
+        if script_of(text) not in ("", _LATIN):
+            self._english_now = False
+
+
 def in_the_letters_of(text: str, lines: Sequence[str]) -> list[str]:
     """The `lines` written in the script of `text`; all of them when none is."""
     script = script_of(text)
     return [line for line in lines if script_of(line) == script] or list(lines)
 
 
-__all__ = ["in_the_letters_of", "language_of", "script_of"]
+__all__ = ["ReplyLanguage", "in_the_letters_of", "language_of", "script_of"]

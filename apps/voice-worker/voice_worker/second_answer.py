@@ -12,6 +12,7 @@ from typing import Final
 
 from loguru import logger
 from pipecat.utils.text.simple_text_aggregator import SimpleTextAggregator
+from whyb_shared.spoken_numbers import goes_on
 
 #: Marks that end a sentence whatever comes after them. A full stop may be inside a figure or
 #: follow an initial, so it waits for the next letter.
@@ -23,18 +24,28 @@ class Sentences:
 
     def __init__(self, language: str) -> None:
         self._held = SimpleTextAggregator(language=language.split("-")[0])
+        #: What was cut after an abbreviation ("1200 sq."), until the rest of its sentence.
+        self._begun = ""
 
     async def add(self, text: str) -> list[str]:
-        whole = [piece.text async for piece in self._held.aggregate(text)]
+        whole = []
+        async for piece in self._held.aggregate(text):
+            sentence = f"{self._begun} {piece.text}".strip()
+            self._begun = sentence if goes_on(sentence) else ""
+            if not self._begun:
+                whole.append(sentence)
         if self._held.text.text.endswith(_ENDS):
             whole += await self.rest()
         return whole
 
     async def rest(self) -> list[str]:
         last = await self._held.flush()
-        return [last.text] if last is not None else []
+        begun, self._begun = self._begun, ""
+        sentence = f"{begun} {last.text if last is not None else ''}".strip()
+        return [sentence] if sentence else []
 
     async def forget(self) -> None:
+        self._begun = ""
         await self._held.reset()
 
 

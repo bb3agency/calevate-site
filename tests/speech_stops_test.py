@@ -569,7 +569,8 @@ def test_the_founders_swaps_and_word_lists_go_with_every_call() -> None:
     retired = shipped["te-IN"][0][0]
     entries = {
         ("swap", "zzqword"): PublishedEntry(
-            {"formal": "zzqword", "spoken": "send", "in_prompt": False}, approved=True
+            {"formal": "zzqword", "spoken": "send", "in_prompt": False, "in_speech": True},
+            approved=True,
         ),
         ("swap", retired): PublishedEntry(None, approved=True),
     }

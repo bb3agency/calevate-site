@@ -255,7 +255,11 @@ class Call:
             ),
         )
         hearing = build_hearing(
-            cfg, session.hearing, session.keys.sarvam.get_secret_value(), ledger
+            cfg,
+            session.hearing,
+            session.keys.sarvam.get_secret_value(),
+            ledger,
+            [session.speaking.language, *session.speaking.other_languages],
         )
         model = build_thinking(cfg, session, ledger)
         voice = build_voice(cfg, session, ledger)
@@ -307,8 +311,11 @@ class Call:
         before_model = Turns(ledger=ledger, conductor=conductor, ear=ear, watch=self._watch)
         self._guard = guard = SpokenGuard(
             ledger=ledger,
-            leak=LeakCheck(session.system_prompt, session.first_words, tools.names),
+            leak=LeakCheck(
+                session.system_prompt, session.first_words, tools.names, conductor.wording.line
+            ),
             language=language,
+            wording=conductor.wording,
             watch=self._watch,
             note_sent=before_model.note_sent,
             ask_again=lambda note: model.answer_again(self._context, note),

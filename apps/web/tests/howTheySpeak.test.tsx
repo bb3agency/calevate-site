@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { EMPTY_TRAINING, HowTheySpeak, TAB_LEAD, reasonWords } from "@/app/c/[slug]/knowledge/HowTheySpeak";
+import { NAMES_HALF, NAMES_TWICE, nameProblems } from "@/app/c/[slug]/knowledge/SaidNames";
 import { KnowledgeScreen } from "@/app/c/[slug]/knowledge/KnowledgeScreen";
 import type { CompanyTraining } from "@/lib/api/companyTraining";
 
@@ -31,6 +32,8 @@ function training(over: Partial<CompanyTraining> = {}): CompanyTraining {
     proposal: null,
     last_write: null,
     owner_edited: false,
+    said_names: [],
+    said_names_max: 30,
     overview_max: 4000,
     training_max: 6000,
     ...over,
@@ -46,6 +49,48 @@ const QUEUED: CompanyTraining["proposal"] = {
   note: null,
   reason: null,
 };
+
+describe("How to say names", () => {
+  const NAMES = [{ word: "Kompally", say_as: "Kom pally" }];
+
+  it("saves the list for every agent", async () => {
+    const page = await renderClientPage(<HowTheySpeak />, {
+      "/v1/me": OWNER,
+      [PATH]: training({ said_names: NAMES }),
+      [`PUT ${PATH}/names`]: training({ said_names: [...NAMES, { word: "Asha", say_as: "Aasha" }] }),
+    });
+    expect(await screen.findByDisplayValue("Kom pally")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save for every agent" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add a name" }));
+    const save = screen.getByRole("button", { name: "Save for every agent" });
+    expect(save).toHaveProperty("disabled", true);
+    fireEvent.change(screen.getAllByLabelText("Name")[1], { target: { value: " Asha " } });
+    fireEvent.click(save);
+    expect(screen.getByText(NAMES_HALF)).toBeTruthy();
+    fireEvent.change(screen.getAllByLabelText("Say it as")[1], { target: { value: "Aasha" } });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(JSON.parse(page.calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({
+        names: [...NAMES, { word: "Asha", say_as: "Aasha" }],
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save for every agent" })).toBeNull());
+  });
+
+  it("names a name that is there twice, and Cancel puts the list back", async () => {
+    await renderClientPage(<HowTheySpeak />, { "/v1/me": OWNER, [PATH]: training({ said_names: NAMES }) });
+    expect(await screen.findByDisplayValue("Kompally")).toBeTruthy();
+    expect(nameProblems([...NAMES, { word: "KOMPALLY ", say_as: "x" }, { word: "", say_as: "" }])).toEqual([
+      undefined,
+      NAMES_TWICE,
+      undefined,
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kompally" }));
+    expect(screen.queryByDisplayValue("Kompally")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByDisplayValue("Kompally")).toBeTruthy();
+  });
+});
 
 describe("Company training", () => {
   it.each(["training", "speak"])("is the Company training tab, opened by ?tab=%s", async (tab) => {

@@ -86,6 +86,7 @@ SCRIPT_SECTION_LABELS: Final[dict[str, str]] = {
     "[EXAMPLE CALL]": "Example call",
     "[T0 FACTS]": "Business facts",
     "[COMPANY TRAINING]": "Company training",
+    "[BUSINESS NAMES]": "How to say the business's names",
     "[END CALL]": "Ending the call",
 }
 

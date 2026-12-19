@@ -1,0 +1,51 @@
+{
+  "about": "How a figure is written out before a voice has it (`spoken_numbers.py`). Lakhs, crores, 'one twenty rupees' and 'fifteen hundred rupees' are the founder's number rules of `spoken_style.json` (te-IN, `number_rules`). Every word said here is English; the Indian words are only recognised, so that a figure beside one is left as it is written.",
+  "languages": ["te", "en"],
+  "ones": ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"],
+  "tens": ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"],
+  "hundred": "hundred",
+  "thousand": "thousand",
+  "lakh": ["lakh", "lakhs"],
+  "crore": ["crore", "crores"],
+  "rupee": ["rupee", "rupees"],
+  "paise": "paise",
+  "point": "point",
+  "percent": "percent",
+  "to": "to",
+  "per": "per",
+  "rupee_marks": ["₹", "Rs.", "Rs", "INR"],
+  "rupee_words": ["rupees", "rupee"],
+  "scales": {
+    "lakh": ["lakhs", "lakh", "lacs", "lac"],
+    "crore": ["crores", "crore"]
+  },
+  "scales_after_a_rupee_mark": {
+    "lakh": ["L"],
+    "crore": ["Cr"],
+    "thousand": ["k"]
+  },
+  "units": {
+    "square feet": ["sq. ft.", "sq. ft", "sq.ft.", "sq.ft", "sq ft", "sqft", "sft"],
+    "square yards": ["sq. yards", "sq.yards", "sq yards", "sq. yds", "sq.yds", "sq yds", "sq.yd", "sq yd"],
+    "kg": ["kgs", "kg"],
+    "kilometres": ["kms", "km"],
+    "BHK": ["BHK"]
+  },
+  "per_one": {
+    "month": ["month"],
+    "year": ["year"],
+    "week": ["week"],
+    "day": ["day"],
+    "night": ["night"],
+    "hour": ["hour"],
+    "person": ["person"],
+    "kg": ["kg"],
+    "litre": ["litre"],
+    "square foot": ["sq. ft.", "sq. ft", "sq.ft.", "sq.ft", "sq ft", "sqft", "sft"],
+    "square yard": ["sq. yard", "sq.yard", "sq yard", "sq.yd", "sq yd"]
+  },
+  "code_labels": ["OTP", "PIN", "PIN code", "pincode", "code", "ID"],
+  "not_a_range_after": ["no", "nos", "number", "flat", "plot", "door", "house", "block", "ward", "sector", "road", "street", "survey", "room", "section", "version", "score"],
+  "money_words_left_alone": ["రూపా", "లక్ష", "కోట్", "కోటి", "వేల", "వంద", "रुप", "रूप", "लाख", "करोड", "हज़ार", "हजार"],
+  "sentence_goes_on_after": ["sq."]
+}

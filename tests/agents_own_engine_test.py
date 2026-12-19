@@ -60,20 +60,19 @@ async def _get(path: str, headers: dict[str, str]) -> dict[str, Any]:
 
 
 async def test_the_settings_a_call_ignores_are_its_own_engines(moved: Account) -> None:
-    """Bolna takes no filler line and no emotion; our own loop does."""
+    """Bolna takes no filler line and no loudness; our own loop does. The agent speaks Telugu, in
+    which no voice follows an emotion."""
     headers = await _owner(moved)
     agent = f"/v1/agents/{moved.agent_id}"
     handling = await _get(f"{agent}/call-handling", headers)
     assert "filler_lines" not in handling["bounds"]["not_followed"]
     voice = await _get(f"{agent}/voice-tuning", headers)
-    assert "emotion" not in voice["options"]["not_followed"]
+    assert voice["options"]["not_followed"] == ["emotion"]
     admin = f"/v1/admin/tenants/{moved.tenant_id}/agents/{moved.agent_id}"
     turns = await _get(f"{admin}/turn-detection", await _operator())
     assert turns["modes"], "our loop has turn detection modes, and Bolna none"
-    assert (
-        "emotion"
-        not in (await _get(f"{admin}/voice-tuning", await _operator()))["options"]["not_followed"]
-    )
+    theirs = await _get(f"{admin}/voice-tuning", await _operator())
+    assert theirs["options"]["not_followed"] == ["emotion"]
 
 
 async def test_the_hand_over_note_is_about_its_own_engine(

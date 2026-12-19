@@ -131,6 +131,9 @@ class TurnTaking(BaseModel):
     digits: list[str] = Field(default_factory=list, max_length=_WORDS_MAX)
     #: A pattern found in a line of the agent's that asks for a phone number.
     number_question: str = Field(default="", max_length=4000)
+    #: Said before a digit to say it two or three times ("double nine").
+    twice: list[str] = Field(default_factory=list, max_length=_WORDS_MAX)
+    thrice: list[str] = Field(default_factory=list, max_length=_WORDS_MAX)
     #: Keys pressed on the phone are one answer once no other key comes for this long, or at `#`.
     keypad_wait_ms: int = Field(default=2000, ge=500, le=10_000)
 
@@ -340,6 +343,10 @@ class CameBack(BaseModel):
     recording_so_far: SecretStr | None = None
 
 
+#: More than an agent's script and its business's list may teach together, and the two names.
+NAMES_MAX: Final = 200
+
+
 class VoiceSession(BaseModel):
     """Everything one call runs on."""
 
@@ -378,9 +385,17 @@ class VoiceSession(BaseModel):
     #: loop's image holds only the shipped file. Empty when none is edited; None from an API that
     #: does not send them, and the loop then keeps what it has.
     edited_words: dict[str, Any] | None = None
-    #: The textbook words swapped for everyday ones, by language, as they stand on Ops > How
-    #: agents speak. A language not named here keeps the image's own list.
+    #: The textbook words swapped for everyday ones in speech, by language, as they stand on Ops >
+    #: How agents speak: only the swaps marked right in any sentence. Read by loops built before
+    #: `speech_swaps`, which carry out whatever is here; a newer one does not read it, because an
+    #: API older than the marks puts every swap in it.
     word_swaps: dict[str, list[tuple[str, str]]] = Field(default_factory=dict, max_length=20)
+    #: The same, for a loop that knows of it. None from an older API: the loop then keeps the
+    #: marks of its own image. A language not named here keeps the image's own list.
+    speech_swaps: dict[str, list[tuple[str, str]]] | None = Field(default=None, max_length=20)
+    #: (name as written, how it is said): what the business taught its voices, then the business's
+    #: and the agent's own names as they are, which no rule for other words may change.
+    said_names: list[tuple[str, str]] = Field(default_factory=list, max_length=NAMES_MAX)
 
 
 class MeasureRequest(BaseModel):
@@ -557,6 +572,7 @@ __all__ = [
     "LINE_TOOLS",
     "MAX_HAND_OVER_REASON",
     "MEASURE_PATH",
+    "NAMES_MAX",
     "SESSIONS_PATH",
     "SWAPS_MAX",
     "TOOL_ANSWER_MAX",

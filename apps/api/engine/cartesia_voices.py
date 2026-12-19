@@ -20,7 +20,7 @@ from whyb_shared.languages import offered_language_tags
 from apps.api.core.settings import get_settings
 from apps.api.engine.capabilities import NO_CREDENTIALS_REASON, engine_not_configured
 from apps.api.engine.catalogue import HostedVoice, HostedVoiceListing, PreviewAudio
-from apps.api.engine.own_stack import STUDIO_PROVIDER, preview_line
+from apps.api.engine.own_stack import STUDIO_PROVIDER, preview_line, takes_emotion
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
     unreadable_answer,
@@ -138,14 +138,18 @@ async def list_studio_voices() -> HostedVoiceListing:
     )
 
 
-def generation_config(tuning: ByokVoiceTuning | None) -> dict[str, Any]:
+def generation_config(tuning: ByokVoiceTuning | None, language: str | None) -> dict[str, Any]:
     """`generation_config` for an agent's tuning; empty leaves Cartesia's own defaults."""
     if tuning is None:
         return {}
     return {
         **({"speed": float(tuning.speed)} if tuning.speed is not None else {}),
         **({"volume": float(tuning.volume)} if tuning.volume is not None else {}),
-        **({"emotion": tuning.emotion} if tuning.emotion else {}),
+        **(
+            {"emotion": tuning.emotion}
+            if tuning.emotion and takes_emotion(language or "en")
+            else {}
+        ),
     }
 
 
@@ -157,7 +161,7 @@ async def speak(
     tuning: ByokVoiceTuning | None = None,
 ) -> PreviewAudio:
     """One line in a Studio voice as MP3, charged to our key per character."""
-    tuned = generation_config(tuning)
+    tuned = generation_config(tuning, language)
     audio, content_type = await vendor_audio_request(
         _http(),
         "POST",

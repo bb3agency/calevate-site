@@ -615,6 +615,8 @@ class AgentRow(TypedDict):
     #: The client's company training, the first section of every agent's script
     #: (`agents/company_training`); '' when the client has none.
     company_training: NotRequired[str]
+    #: (name, how it is said): what the client teaches every agent (`company_training`).
+    said_names: NotRequired[tuple[tuple[str, str], ...]]
     #: An operator's turn detection for this agent alone (D-901); None follows the console.
     turn_detection: NotRequired[TurnDetection | None]
     #: The caller follows the agent's steps on a screen of their own (D-906): the agent's
@@ -837,6 +839,7 @@ async def _load_agent(
         "forwarded_line": await has_forwarded_line(session),
         "voice_notes": await voice_notes.load(session, agent_id=agent_id),
         "company_training": await company_training.live_text(session),
+        "said_names": await company_training.live_names(session),
         "speech_habits": await speech_heal.live_block(session, agent_id=agent_id),
         "hot_facts": await hot_facts.carried_texts(session, tenant_id=tenant_id, agent_id=agent_id),
         "has_knowledge": await has_searchable_knowledge(session),
@@ -1170,9 +1173,10 @@ def _to_config(
 
 
 def _with_client_sections(base: AgentConfig, agent: AgentRow) -> AgentConfig:
-    """`base` with the client's sections every holder carries: the company training, the
-    voice notes and the facts known by heart."""
-    cfg = company_training.with_training(base, str(agent.get("company_training") or ""))
+    """`base` with the client's sections every holder carries: the company training, the names
+    it teaches, the voice notes and the facts known by heart."""
+    cfg = company_training.with_said_names(base, agent.get("said_names") or ())
+    cfg = company_training.with_training(cfg, str(agent.get("company_training") or ""))
     cfg = voice_notes.with_voice_notes(cfg, agent.get("voice_notes") or ())
     return hot_facts.with_known_facts(cfg, agent.get("hot_facts") or ())
 

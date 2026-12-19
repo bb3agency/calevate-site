@@ -12,14 +12,18 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import io
 import json
 import math
 import struct
 import sys
 import time
+import wave
 from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from email import message_from_bytes
+from email.policy import HTTP
 from typing import Any
 
 from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
@@ -40,6 +44,16 @@ def tone(seconds: float, *, hertz: float = 300.0, loud: int = 8000) -> bytes:
     count = int(RATE * seconds)
     step = 2 * math.pi * hertz / RATE
     return struct.pack(f"<{count}h", *(int(loud * math.sin(step * i)) for i in range(count)))
+
+
+def form_parts(content_type: str, body: bytes) -> dict[str, bytes]:
+    """A multipart body's parts by name. The loop has no use for the library that reads one."""
+    head = f"Content-Type: {content_type}\r\n\r\n".encode()
+    parts = message_from_bytes(head + body, policy=HTTP).iter_parts()
+    return {
+        str(part.get_param("name", header="content-disposition")): part.get_payload(decode=True)
+        for part in parts
+    }
 
 
 def loud(pcm: bytes) -> bool:
@@ -70,6 +84,13 @@ class CallWorld:
     #: From the end of speech to the final words, and the partial ones when they differ from them.
     final_wait_s: float = 0.03
     partial_words: str = ""
+    #: Asked to find the language itself, what the hearing says each turn was in; and what the same
+    #: sound is heard as when it is told, how long that takes, and what it was sent.
+    heard_in: deque[str] = field(default_factory=deque)
+    heard_again: str = ""
+    heard_again_wait_s: float = 0.0
+    heard_again_status: int = 200
+    sent_again: list[dict[str, Any]] = field(default_factory=list)
     #: A noise behind the caller: the hearing takes it for speech until it stops.
     noisy: bool = False
     #: What the model says of a caller who may not have finished, and how long it takes.
@@ -416,9 +437,28 @@ def build(world: World) -> FastAPI:
                         speaking = False
                         await ws.send_json({"event": "vad.speech_end"})
                         await asyncio.sleep(call.final_wait_s)
-                        await ws.send_json({"event": "transcript.final", "text": words})
+                        final = {"event": "transcript.final", "text": words}
+                        if ws.query_params["language_code"] == "auto":
+                            found = call.heard_in.popleft() if call.heard_in else "te-IN"
+                            final |= {"language": found, "language_confidence": 0.5}
+                        await ws.send_json(final)
         except (WebSocketDisconnect, RuntimeError, KeyError):
             return
+
+    @app.post("/hearing-http")
+    async def hearing_http(request: Request) -> Response:
+        call = world.by_key(request.headers["api-subscription-key"])
+        form = form_parts(request.headers["content-type"], await request.body())
+        with wave.open(io.BytesIO(form["file"]), "rb") as held:
+            seconds, rate = held.getnframes() / held.getframerate(), held.getframerate()
+        told = {name: form[name].decode() for name in ("model", "mode", "language_code")}
+        call.sent_again.append({**told, "seconds": seconds, "rate": rate})
+        await asyncio.sleep(call.heard_again_wait_s)
+        if call.heard_again_status != 200:
+            return Response(status_code=call.heard_again_status)
+        return JSONResponse(
+            {"transcript": call.heard_again, "language_code": told["language_code"]}
+        )
 
     # -- Sarvam speech -------------------------------------------------------------------------
 

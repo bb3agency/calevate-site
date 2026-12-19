@@ -140,7 +140,8 @@ async def test_a_studio_preview_speaks_the_agents_tuning() -> None:
     assert sent[0]["voice"] == "v-1"
     assert sent[0]["language"] == "te"
     assert sent[0]["transcript"]
-    assert sent[0]["generation_config"] == {"speed": 0.9, "emotion": "calm"}
+    # An emotion is followed in English alone.
+    assert sent[0]["generation_config"] == {"speed": 0.9}
     assert sent[0]["pronunciation_dict_id"] == "pd-1"
 
 

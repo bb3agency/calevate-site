@@ -210,9 +210,6 @@ class BolnaDouble:
         for heard in (hearing, *(one["transcriber"] for one in spoken.values())):
             if heard["provider"] == "sarvam" and heard["language"] not in _HEARD_BY_SARVAM:
                 return _error(400, f"Provided language: {heard['language']} is not available")
-        terms = (hearing.get("keywords") or "").split(",")
-        if len(terms) > 50 or any(len(term) > 64 for term in terms):
-            return _error(400, "keyterms over the limit")
         speaking = [tools["synthesizer"], *(one["synthesizer"] for one in spoken.values())]
         voices = [one for leg in speaking for one in (leg, *(leg.get("fallbacks") or []))]
         for voice in voices:

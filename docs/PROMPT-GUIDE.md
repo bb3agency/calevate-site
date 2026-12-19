@@ -499,9 +499,11 @@ invitation to trim guardrails.
   of 12 Nov 2026.
 - **Names: how they are said (D-924), and what the recogniser is told.** A client gives a
   name's spoken form in the script builder under "Names and how to say them"; it compiles as
-  the pronunciation line ("Say these names exactly like this"). The recogniser is given only
-  the business's and the agent's own names, each also as the owner taught the voice to say
-  it (`engine/own_stack.hearing_terms`, capped at `HEARING_TERMS_MAX`; Bolna's `keywords`).
+  the pronunciation line ("Say these names exactly like this"). Names every
+  agent shares are taught once under What your agents know, Company training; a script's own
+  way of saying one wins. On our own loop every reply is held to both in code, and on Bolna the
+  model is told them. The recogniser is given no names on either engine: one given as a key term
+  came back for words nobody could make out (D-948, D-1143).
   A name can also go in a pinned fact.
 - Numbers, times, addresses: read slowly, confirm back ("మీ నంబర్ 98… కరెక్టేనా?").
   Extraction accuracy depends on this confirm-back habit — it's in every task flow.

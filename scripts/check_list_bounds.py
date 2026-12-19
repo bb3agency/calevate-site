@@ -1258,13 +1258,14 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
                 "the ONE company training of the caller's account: `reasons` are the closed "
                 "set `company_training.WRITE_REASONS` (five), deduplicated, and `superseded` "
                 "the owner's carried edits, at most `company_training_draft.OWNER_EDITS_KEPT` "
-                "(sixty)."
+                "(sixty). `said_names` is at most `company_training.SAID_NAMES_MAX` (thirty)."
             )
         )
         for route in (
             "GET /v1/company-training",
             "PUT /v1/company-training/overview",
             "PUT /v1/company-training/training",
+            "PUT /v1/company-training/names",
             "POST /v1/company-training/proposal",
         )
     },

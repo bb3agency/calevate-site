@@ -73,6 +73,7 @@ from whyb_shared.spoken_guard import (
     opens_with_greeting,
     without_greeting,
 )
+from whyb_shared.spoken_names import name_pattern
 from whyb_shared.spoken_style import (
     PackChoice,
     amounts_rule,
@@ -4927,19 +4928,6 @@ def _spoken_join(*parts: str) -> str:
     return " ".join([*closed, *kept[-1:]])
 
 
-#: What may stand between the words of a name as an opening line spells it: "Sri-Estates",
-#: "Sri_Estates" and "Sri  Estates" are all "Sri Estates".
-_NAME_GAP: Final = r"[\s\-\u2010-\u2015_.]+"
-
-
-def _name_pattern(name: str) -> re.Pattern[str] | None:
-    words = [w for w in re.split(_NAME_GAP, name.strip()) if w]
-    if not words:
-        return None
-    joined = _NAME_GAP.join(re.escape(w) for w in words)
-    return re.compile(rf"(?<!\w){joined}(?!\w)", re.IGNORECASE)
-
-
 def said_as_taught(line: str, *, body: str | None, business: str) -> str:
     """`line` with each name the owner taught the voice (the script's pronunciation line) in
     its taught form, then the business's name as the business writes it (D-947).
@@ -4955,7 +4943,7 @@ def said_as_taught(line: str, *, body: str | None, business: str) -> str:
     if business.strip():
         pairs.append((business, " ".join(business.split())))
     for word, said in pairs:
-        pattern = _name_pattern(word)
+        pattern = name_pattern(word)
         if pattern is not None:
             # A literal replacement: a backslash in the taught form is not a group reference.
             line = pattern.sub(said.replace("\\", "\\\\"), line)
