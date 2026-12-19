@@ -81,7 +81,7 @@ from whyb_shared.retrieval import (
 
 from apps.api.agents import hot_facts
 from apps.api.agents.t0 import T0_HEADER, T0_KNOWLEDGE_MARKER
-from apps.api.kb.gloss import SCRIPT_OTHER, dominant_script, gloss_applies
+from apps.api.kb.gloss import gloss_applies
 from apps.api.kb.service import live_chunks
 from apps.api.retrieval.capabilities import require_tier
 from apps.api.retrieval.query_terms import WORD, content, expansion
@@ -282,23 +282,20 @@ class CompiledFactsRetriever:
             for r in rows
         ]
 
-    async def _glosses(self, request: RetrievalRequest) -> dict[str, str]:
-        """Each fact known by heart to the English line of the passage it is from.
+    async def _keys(self, request: RetrievalRequest) -> dict[str, hot_facts.SearchKey]:
+        """What finds each fact known by heart besides its own words.
 
         One set for every agent: knowledge is the tenant's (D-689). `kb.service.live_chunks` is
         asked rather than `kb_documents` read here: this adapter must not re-derive what is
-        approved and live. The read is skipped when the question carries no script of its own (a
-        price, a code, a date), because `gloss_applies` would shut the gate on every line."""
-        if dominant_script(request.question) == SCRIPT_OTHER:
-            return {}
-        return hot_facts.glosses_of(await live_chunks(self._session, tenant_id=request.tenant_id))
+        approved and live."""
+        return hot_facts.search_keys(await live_chunks(self._session, tenant_id=request.tenant_id))
 
     @staticmethod
     def _gloss_score(
         question_tokens: frozenset[str],
         question: str,
         line: str,
-        glosses: dict[str, str],
+        key: hot_facts.SearchKey | None,
     ) -> float:
         """This line's score through its English gloss, or 0.0 when the gate is shut.
 
@@ -313,10 +310,9 @@ class CompiledFactsRetriever:
         outcome for ranking, and giving them three shapes would put two arms of dead code
         on the hot path of the only tier this product serves.
         """
-        if not glosses or not gloss_applies(question=question, passage=line):
+        if key is None or key.gloss is None or not gloss_applies(question=question, passage=line):
             return 0.0
-        gloss = glosses.get(line)
-        return score_line(question_tokens, gloss) if gloss is not None else 0.0
+        return score_line(question_tokens, key.gloss)
 
     async def retrieve(self, request: RetrievalRequest) -> RetrievalResult:
         """Rank the live agents' compiled fact lines against the question.
@@ -339,7 +335,7 @@ class CompiledFactsRetriever:
         # is asked too.
         extra = expansion(request.question)
         widened = question_tokens | tokens(" ".join(extra)) if extra else frozenset()
-        glosses = await self._glosses(request)
+        keys = await self._keys(request)
         scored: list[tuple[float, Passage]] = []
         # ONE PASSAGE PER LINE. Every agent's block carries the tenant's knowledge half
         # (D-689), so a tenant-wide question would otherwise get the same published fact
@@ -361,9 +357,10 @@ class CompiledFactsRetriever:
                 if line in seen:
                     continue
                 seen.add(line)
+                key = keys.get(line)
                 score = max(
-                    score_line(question_tokens, line),
-                    self._gloss_score(question_tokens, request.question, line, glosses),
+                    score_line(question_tokens, f"{key.source} {line}" if key else line),
+                    self._gloss_score(question_tokens, request.question, line, key),
                 ) + _EXPANSION_WEIGHT * score_line(widened, line)
                 if score > 0.0:
                     passage = Passage(text=line[:4000], provenance=provenance, score=score)

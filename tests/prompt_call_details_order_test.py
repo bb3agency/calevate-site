@@ -17,6 +17,8 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.engine.hosted_platform import hosted_agent_limits
 from tests.publish_fixtures import bolna_fake
 from whyb_shared.engine import (
+    CALL_BACK_LINE,
+    CALL_BACK_VARIABLE,
     CALLER_HIDDEN_LINE,
     CALLER_HIDDEN_VARIABLE,
     CONFIDENTIALITY_MARKER,
@@ -87,7 +89,8 @@ def test_the_per_call_values_come_after_every_fixed_line() -> None:
     # The rule that reads the value stays with the other rules, before the floor.
     assert prompt.index(FORWARDED_LINE_RULE) < prompt.index(CONFIDENTIALITY_MARKER)
     assert text == (
-        f"{THIS_CALL_HEADER}\n{TODAY_LINE}\n{NAME_LINE}\n{CALLER_HIDDEN_LINE}\n{EARLIER_CALLS_LINE}"
+        f"{THIS_CALL_HEADER}\n{TODAY_LINE}\n{NAME_LINE}\n{CALLER_HIDDEN_LINE}\n"
+        f"{CALL_BACK_LINE}\n{EARLIER_CALLS_LINE}"
     )
 
 
@@ -100,7 +103,13 @@ def test_on_bolna_the_memory_is_our_calls_and_every_value_is_one_we_fill() -> No
     # Only values the dial (`call_variables`) or the lookup (`worker/engine_lookups`) sends.
     assert [m.group(0) for m in _PER_CALL.finditer(prompt)] == [
         "{{" + name + "}}"
-        for name in (TODAY_VARIABLE, NAME_VARIABLE, CALLER_HIDDEN_VARIABLE, EARLIER_CALLS_VARIABLE)
+        for name in (
+            TODAY_VARIABLE,
+            NAME_VARIABLE,
+            CALLER_HIDDEN_VARIABLE,
+            CALL_BACK_VARIABLE,
+            EARLIER_CALLS_VARIABLE,
+        )
     ]
 
 
@@ -116,7 +125,7 @@ def test_an_agent_without_a_forwarded_line_reads_no_hidden_number() -> None:
     assert layers[-2][0] == "truthful_answers"
     assert layers[-1] == (
         "this_call",
-        f"{THIS_CALL_HEADER}\n{TODAY_LINE}\n{NAME_LINE}\n{EARLIER_CALLS_LINE}",
+        f"{THIS_CALL_HEADER}\n{TODAY_LINE}\n{NAME_LINE}\n{CALL_BACK_LINE}\n{EARLIER_CALLS_LINE}",
     )
     assert CALLER_HIDDEN_VARIABLE not in compose_engine_prompt(cfg)
 

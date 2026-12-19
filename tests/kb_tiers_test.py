@@ -39,8 +39,9 @@ import tokenize
 import uuid
 from pathlib import Path
 
-from apps.api.agents import t0
+from apps.api.agents import hot_facts, t0
 from apps.api.db.session import tenant_session
+from apps.api.engine import get_engine
 from apps.api.kb import service as kb_service
 from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 from sqlalchemy import text
@@ -84,21 +85,10 @@ async def test_t0_context_is_compiled_from_the_clients_own_facts_and_stored() ->
 # --- T0 regeneration: promised by both docs, and now done by the publish path --------
 
 
-async def test_publishing_knowledge_recompiles_the_t0_block() -> None:
-    """TRD §6's "regenerated on KB change", asserted at the artifact FLOWS §7 names.
-
-    This was a strict xfail: `publish_source` minted no prompt version and touched no
-    prompt, so approving new knowledge changed what the agent could RETRIEVE (T3, inside
-    the engine per D-33) and never what it knows at zero latency — the tier TRD §6 says
-    answers ~80% of questions. A client saw "published" and the agent kept answering
-    from the block compiled at onboarding.
-
-    Two assertions, because either alone would pass on a broken implementation: a NEW
-    version (an in-place edit of the live version would satisfy "the facts are there"
-    while breaking FLOWS §7's rollback), carrying the newly approved facts.
-    """
+async def test_publishing_knowledge_reaches_what_the_agent_knows_by_heart() -> None:
+    """TRD §6's "regenerated on KB change": approving new knowledge changes what the agent knows
+    with no search, not only what it can look up."""
     tenant_id, agent_id = await _tenant_with_published_agent()
-    before = await _prompt_versions(agent_id, tenant_id)
 
     async with tenant_session(tenant_id) as session:
         submitted = await kb_service.submit_source(
@@ -112,9 +102,16 @@ async def test_publishing_knowledge_recompiles_the_t0_block() -> None:
             session, tenant_id=tenant_id, source_id=uuid.UUID(str(submitted["id"]))
         )
 
-    after = await _prompt_versions(agent_id, tenant_id)
-    assert len(after) > len(before), "publishing knowledge minted no new prompt version"
-    assert "500 rupees" in after[-1][1], "the newly approved facts are not in the T0 block"
+    async with tenant_session(tenant_id) as session:
+        known = await hot_facts.load(session, agent_id=agent_id)
+        ref = (
+            await session.execute(
+                text("SELECT engine_agent_ref FROM agents WHERE id = :a"), {"a": agent_id}
+            )
+        ).scalar_one()
+    assert known is not None and any("500 rupees" in item.text for item in known.items)
+    held = await get_engine().get_agent(str(ref))
+    assert "500 rupees" in str(held.system_prompt), "a live agent was not given the new facts"
 
 
 # --- T3: delegated to the engine, and must stay that way by decision ------------------

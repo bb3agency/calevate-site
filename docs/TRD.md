@@ -985,14 +985,16 @@ scorecard — D-31]:
 
 **Knowledge belongs to the CLIENT, not to an agent (D-689, 8 Oct 2026).** A knowledge source
 (`kb_sources`, its chunks, uploads and links) is the tenant's, and every agent of the tenant
-answers from all of it: each agent's T0 block is compiled from the tenant's live sources and
-retrieval is scoped by tenant.
+answers from all of it: each agent knows by heart what fits of the tenant's live sources
+(`agents/hot_facts.py`) and retrieval is scoped by tenant.
 
-**What a call answers from.** On both engines the business facts are in the instructions (the
+**What a call answers from.** On both engines the business profile, the pinned facts and the
+published knowledge known by heart (all of it when it fits, D-1142) are in the instructions (the
 T0 tier below). Anything else the agent asks our own store in the middle of the call through
 the `search_knowledge` action (`apps/api/worker/in_call_knowledge.py`, D-1097): Bolna's
 knowledge base takes only files and web addresses and our own loop has none, so neither
-holds a copy of the client's knowledge.
+holds a copy of the client's knowledge. That search always reads `kb_chunks`, by meaning where the
+account's owner has turned Pip on and by words beside it, whatever `retrieval_provider` says.
 
 **THE BAKE-OFF HAS RUN AND THE STORE IS DECIDED, AND THE FINDING THAT MATTERS IS THAT THE
 TWO PATHS GET DIFFERENT ANSWERS** (`docs/evidence/kb-retrieval-bakeoff.md`, 31 Aug 2026;

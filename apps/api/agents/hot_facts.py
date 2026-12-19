@@ -169,6 +169,22 @@ def _paragraphs_of(chunk: LiveChunk) -> list[str]:
     return [p for p in flat if _states_something(p)]
 
 
+#: A paragraph that names its subject does it this early: "Delivery: within two days".
+_SUBJECT_WITHIN: Final = 60
+
+
+def _line_of(source: str, paragraph: str) -> str:
+    """The paragraph as an agent carries it. One that does not say what it is about takes the
+    name its owner gave the source: "We are open from 10 to 7" is "Timings: We are open..."."""
+    # Imported here: `teach.facts` imports `kb.service`, which imports this module.
+    from apps.api.teach.facts import FACTS_SOURCE_NAME
+
+    line, name = _one_line(paragraph), _one_line(source)
+    if source == FACTS_SOURCE_NAME or ":" in line[:_SUBJECT_WITHIN]:
+        return line
+    return line if line.casefold().startswith(name.casefold()) else f"{name}: {line}"
+
+
 def candidates_of(chunks: Sequence[LiveChunk], *, excluded: Iterable[str] = ()) -> list[Candidate]:
     """Whole items, de-duplicated, in the client's own order. `excluded` are lines the
     instructions already hold, or that state nothing (the empty facts source's sentence)."""
@@ -180,23 +196,33 @@ def candidates_of(chunks: Sequence[LiveChunk], *, excluded: Iterable[str] = ()) 
         # chunk is one paragraph, so a gloss never lends one paragraph another's words.
         gloss = chunk.gloss if len(paragraphs) == 1 else None
         for paragraph in paragraphs:
-            line = _one_line(paragraph)
-            if line.casefold() in seen:
+            said = _one_line(paragraph).casefold()
+            if said in seen:
                 continue
-            seen.add(line.casefold())
+            seen.add(said)
+            line = _line_of(chunk.source, paragraph)
             out.append(
                 Candidate(key=key_of(line), text=line, gloss=gloss, written_at=chunk.written_at)
             )
     return out
 
 
-def glosses_of(chunks: Sequence[LiveChunk]) -> dict[str, str]:
-    """Each paragraph, as an agent carries it, to the English rendering of the passage it is
-    from: how the dashboard's search finds a Telugu line from an English question."""
+@dataclass(frozen=True, slots=True)
+class SearchKey:
+    """What finds a fact besides its own words; neither is ever said."""
+
+    #: The name its owner gave the source: "what are your charges" finds "Blouse: Rs 450".
+    source: str
+    #: The English line of the passage it is from, which an English question finds it by.
+    gloss: str | None
+
+
+def search_keys(chunks: Sequence[LiveChunk]) -> dict[str, SearchKey]:
+    """Each live paragraph, as an agent carries it, to what the dashboard's search may find
+    it by."""
     return {
-        _one_line(paragraph): chunk.gloss
+        _line_of(chunk.source, paragraph): SearchKey(chunk.source, chunk.gloss)
         for chunk in chunks
-        if chunk.gloss
         for paragraph in _paragraphs_of(chunk)
     }
 
@@ -624,7 +650,6 @@ async def refresh_agent(
     if known is None:
         return Refreshed("not_applicable")
     stored = await load(session, agent_id=agent_id)
-    before_texts = await carried_texts(session, tenant_id=tenant_id, agent_id=agent_id)
     candidates = await gather_candidates(session, tenant_id=tenant_id)
     budget = ceiling()
     searchable = await has_searchable_knowledge(session)
@@ -648,8 +673,9 @@ async def refresh_agent(
         calls_read, owed = stored.calls_read if stored else 0, True
     texts = [c.text for c in chosen]
     digest = digest_of(texts, searchable=searchable)
-    # An agent nobody has chosen for carries what a publish gives it (`carried_texts`).
-    before = stored.digest if stored else digest_of(before_texts, searchable=searchable)
+    # What an agent nobody has chosen for was last published with is not on record, so it is
+    # published once more unless there is nothing to know and nothing to search.
+    before = stored.digest if stored else digest_of((), searchable=False)
     changed = before != digest
     if stored is None or changed or stored.candidates != len(candidates) or by_demand:
         await _save(
@@ -757,6 +783,7 @@ __all__ = [
     "KnownFactsView",
     "Outcome",
     "Refreshed",
+    "SearchKey",
     "Stored",
     "block_chars",
     "candidates_of",
@@ -769,13 +796,13 @@ __all__ = [
     "fit",
     "gather_candidates",
     "gather_demand",
-    "glosses_of",
     "key_of",
     "load",
     "rank",
     "refresh_agent",
     "request_daily",
     "request_recompute",
+    "search_keys",
     "view",
     "with_known_facts",
 ]

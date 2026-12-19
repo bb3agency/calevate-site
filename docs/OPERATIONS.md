@@ -924,8 +924,10 @@ client owner trained on Leads table (15-min session) ·
 **semantic search on (D-952): `gemini-embedding-2`'s price attested in Admin → Ops → AI
 models and prices (Google's paid-tier figure, $0.20 per 1M input tokens, pricing page dated
 2026-10-30, confirmed against our own Google Cloud bill), the Google data-use attestation
-recorded in Admin → Ops → Dashboard data use, and the next `kb_embed_tick` log line showing
-`embedded` above zero** ·
+recorded in Admin → Ops → Dashboard data use, both on the engine's Set up page as "Agents find
+answers by meaning" (D-1142), and the next `kb_indexed` or `kb_embed_tick` log line showing `embedded`
+above zero. It also needs the client's owner to have turned Pip on; without it their agents search by
+words, and their Knowledge page says so** ·
 DPA + privacy notice signed · invoice template ready · **the admin realm's emailed second factor proved on
 staging** (it is on unconditionally — D-177; what needs proving is that the mail arrives) · **`GET /healthz/ready` answers `ready` — last, because it
 is the only item on this list the platform can answer for itself**.

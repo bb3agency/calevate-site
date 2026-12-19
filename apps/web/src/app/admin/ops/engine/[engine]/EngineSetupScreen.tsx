@@ -173,7 +173,9 @@ function Setup({
                   subtitle={check.ok ? undefined : check.missing}
                   status={
                     <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
-                      <StatusPill tone={check.ok ? "ok" : "warn"}>{check.ok ? "Done" : "To do"}</StatusPill>
+                      <StatusPill tone={check.ok ? "ok" : check.optional ? "neutral" : "warn"}>
+                        {check.ok ? "Done" : check.optional ? "Optional" : "To do"}
+                      </StatusPill>
                       <span aria-hidden className={`${SECONDARY_BUTTON_SM} pointer-events-none max-sm:hidden`}>
                         <span className="group-open:hidden">{check.ok ? "Open" : "Set up"}</span>
                         <span className="hidden group-open:inline">Close</span>

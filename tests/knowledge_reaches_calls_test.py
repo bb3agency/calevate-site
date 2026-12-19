@@ -1,4 +1,4 @@
-"""What the owner changes reaches the next call, and what they take away stops being said (D-1142)."""
+"""What the owner changes reaches the next call; what they take away stops being said (D-1142)."""
 
 from __future__ import annotations
 
@@ -22,6 +22,9 @@ from apps.api.teach import facts as fact_store
 from apps.workers import company_training_draft, kb_embeddings, kb_gloss, kb_index
 from apps.workers.company_training_draft import draft_company_training
 from sqlalchemy import text
+from tests.conftest import turn_pip_on_for_tests
+from tests.kb_gloss_test import TELUGU_BODY, _RecordingProvider
+from tests.lead_columns_test import _tenant
 from whyb_shared.call_script import CallScript
 from whyb_shared.engine import (
     CALL_BACK_LINE,
@@ -30,10 +33,6 @@ from whyb_shared.engine import (
     CallContext,
     compose_engine_prompt,
 )
-
-from tests.conftest import turn_pip_on_for_tests
-from tests.kb_gloss_test import TELUGU_BODY, _RecordingProvider
-from tests.lead_columns_test import _tenant
 
 
 async def _publish(tenant_id: UUID, name: str, body: str, *, facts: bool = False) -> UUID:

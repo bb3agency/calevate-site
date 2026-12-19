@@ -144,18 +144,21 @@ async def test_its_look_up_is_the_one_a_call_makes(
     place: Place,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    asked: list[tuple[Any, str]] = []
+    asked: list[tuple[Any, str, str]] = []
 
-    async def search(*, tenant_id: Any, question: str) -> dict[str, str]:
-        asked.append((tenant_id, question))
+    async def search(*, tenant_id: Any, question: str, caller_words: str) -> dict[str, str]:
+        asked.append((tenant_id, question, caller_words))
         return {"status": "found", "facts": "Parking is free.", "say": "Answer from 'facts' only."}
 
     monkeypatch.setattr(in_call_knowledge, "search_knowledge", search)
     wanted = knowledge_definition("pipecat", place.ref)
     await _holds(place.ref, wanted)
-    model = Model(_uses(wanted.name, question="Is parking free?"), ChatOutcome(content="Yes."))
+    model = Model(
+        _uses(wanted.name, question="Is parking free?", caller_words="parking undha"),
+        ChatOutcome(content="Yes."),
+    )
     turn = await _try(place.ref, model, monkeypatch, "Parking?")
-    assert asked == [(place.tenant, "Is parking free?")]
+    assert asked == [(place.tenant, "Is parking free?", "parking undha")]
     assert "Parking is free." in model.asked[1]["messages"][-1]["content"]
     assert turn.tool_results[0].status == "found"
 

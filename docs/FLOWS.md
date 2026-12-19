@@ -615,13 +615,15 @@ path refuses the only rows it exists for).
   paragraph and the code disagree.
 
 **No engine keeps a copy (D-1097).** `kb/service.publish_source` archives the previous version of the
-name and activates this one, writes its chunks to `kb_chunks` (`project_chunks`), recompiles the hot
-facts of every agent of the client (`recompile_t0`, which mints a prompt version only where the block
-changed and publishes only an agent already live) and gives each agent the `search_knowledge` action
-while there is something to find. All of it is one transaction, so a call answers from the old version
-or the new one and never from neither. The vectors are written afterwards by
-`workers/kb_embeddings`; until then the store is searched by words. During a call the agent asks it
-through `worker/in_call_knowledge.py`.
+name and activates this one, writes its chunks to `kb_chunks` (`project_chunks`), takes out of the
+company training what Pip wrote from the replaced words (`kb/withdrawn.py`), brings every agent of the
+client up to what is live (`hot_facts.refresh_agent`, which republishes only an agent already live and
+only when what it carries changed) and gives each agent the `search_knowledge` action while there is
+something to find. All of it is one transaction, so a call answers from the old version or the new one
+and never from neither. Knowledge that does not all fit in the instructions is ranked by a job
+(`recompute_hot_facts`). The English lines and vectors are written by a job the publish queues
+(`workers/kb_index`), with the two half-hourly sweeps underneath; until then a passage is found by its
+own words and the caller's. During a call the agent asks through `worker/in_call_knowledge.py`.
 
 **A file is never refused for its symbols (D-925) or its script.** Nothing is drawn from the words any
 more, so a font has no say in them.

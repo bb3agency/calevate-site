@@ -201,7 +201,8 @@ async def _agent_with_script(tenant_id: uuid.UUID, agent_id: uuid.UUID, body: st
         )
         await session.execute(
             text(
-                "UPDATE agents SET system_prompt_id = :pv, live_prompt_id = :pv, status = 'draft' WHERE id = :aid"
+                "UPDATE agents SET system_prompt_id = :pv, live_prompt_id = :pv, "
+                "status = 'draft' WHERE id = :aid"
             ),
             {"pv": pv, "aid": agent_id},
         )

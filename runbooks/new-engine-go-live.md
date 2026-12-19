@@ -95,6 +95,9 @@ In the ops console: **Switch engine**, then **Set up** beside our own call loop,
   Platform configuration, Per-minute rates. No price for our loop is established yet: each is attested
   from the first invoices (gate E-9).
 
+- **Agents find answers by meaning** (optional, never holds the switch back): the price of Gemini
+  embeddings and the dashboard data use. Without it agents search a client's knowledge by words alone.
+
 Test each key before saving it.
 
 Done when every step on that page has its tick and **Check now** answers for Plivo, the loop, Sarvam,
@@ -104,6 +107,8 @@ Google and Cartesia.
 
 On the same page, **Try it with one agent**, with an agent of our own account and the number from step 1.
 
+0. Give that account one file or a few taught facts first, and turn Pip on there: its agents then also
+   find answers said in other words or another language.
 1. Call it, and have it call you, in Telugu (gate E-2).
 2. Ask never to be called again. Book a time. Ask something only the business's knowledge answers. Ask for
    a person. Ask whether it is an AI and whether the call is recorded: it must say yes to both (gate E-3).

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 
 import { Panel } from "@/components/console/panel";
 import { SECONDARY_BUTTON_SM, formatCountOf } from "@/components/ui";
@@ -47,8 +48,15 @@ export function StillInScripts() {
   const session = useClientSession();
   const { href } = useClientRealm();
   const { scripts, dismiss } = useStillInScripts(session.orgSlug);
-  if (scripts.length === 0) return null;
+  const top = useRef<HTMLDivElement>(null);
+  const any = scripts.length > 0;
+  // What was removed may be far down the page, and this is the one thing left to do about it.
+  useEffect(() => {
+    if (any) top.current?.scrollIntoView({ block: "center" });
+  }, [any]);
+  if (!any) return null;
   return (
+    <div ref={top}>
     <Panel className="space-y-3">
       <p role="status" className="text-body text-ink">
         {scripts.length === 1 ? "One script still says" : `${formatCountOf(scripts.length, "script")} still say`}{" "}
@@ -71,5 +79,6 @@ export function StillInScripts() {
         Done
       </button>
     </Panel>
+    </div>
   );
 }

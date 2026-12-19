@@ -14,6 +14,7 @@ import uuid
 from typing import Any
 
 import pytest
+from apps.api.agents import hot_facts
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.kb import service as kb_service
@@ -131,14 +132,9 @@ async def test_two_publishers_of_one_named_source_leave_exactly_one_version_live
 
 
 async def test_two_publishers_of_different_sources_on_one_agent_both_succeed() -> None:
-    """Two publishes of DIFFERENT names on one tenant, at once.
-
-    Every publish ends in `recompile_t0`, and `prompt_versions` is numbered per AGENT under
-    `UNIQUE (agent_id, version)`: unserialized, both read `max(version)`, both insert
-    `max + 1`, and the loser takes `prompt_version_conflict`. Both publishes complete, both
-    sources end live, and the agent's prompt carries both sets of facts — which is also the
-    assertion that the second recompile read the FIRST one's committed state.
-    """
+    """Two publishes of DIFFERENT names on one tenant, at once. Every publish chooses again what
+    each agent knows by heart; unserialized, the later one would write a list read before the
+    other had committed. Both complete, both sources end live, and the agent knows both."""
     tenant_id, agent_id = await _tenant_with_published_agent()
     fees = await _submit_and_approve(tenant_id, agent_id, "Fees", "A consultation costs 500.")
     parking = await _submit_and_approve(tenant_id, agent_id, "Parking", "Parking is free.")
@@ -156,18 +152,11 @@ async def test_two_publishers_of_different_sources_on_one_agent_both_succeed() -
     assert await _live_versions(tenant_id, agent_id, "Parking") == [1]
 
     async with tenant_session(tenant_id) as session:
-        body = (
-            await session.execute(
-                text(
-                    "SELECT pv.body FROM agents a JOIN prompt_versions pv "
-                    "ON pv.id = a.system_prompt_id WHERE a.id = :a"
-                ),
-                {"a": agent_id},
-            )
-        ).scalar()
-    assert body is not None
-    assert "costs 500" in body and "Parking is free" in body, (
-        "the second recompile did not see the first publish's facts"
+        known = await hot_facts.load(session, agent_id=agent_id)
+    assert known is not None
+    said = " ".join(item.text for item in known.items)
+    assert "costs 500" in said and "Parking is free" in said, (
+        "the second publish did not see the first one's facts"
     )
 
 

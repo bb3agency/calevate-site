@@ -338,8 +338,9 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
 agent_hot_facts(id, tenant_id, agent_id FK agents UNIQUE, items JSONB array, digest,
   budget_chars, used_chars >= 0, candidates, calls_read, computed_at, created_at, updated_at)
   -- b3f9d2a7c41e, D-896. The facts one agent knows by heart, chosen from the client's live
-  -- knowledge by what its callers ask. FORCEd tenant_isolation. Unused since D-1124, dropped
-  -- in the next release.
+  -- knowledge: all of it when it fits, else what its callers ask about most
+  -- (`agents/hot_facts.py`, D-1142). FORCEd tenant_isolation; zero-rows proof
+  -- `tests/hot_facts_test.py`.
 script_line_changes(id, tenant_id, agent_id FK agents CASCADE, target IN (draft, script),
   stage_index >= 0, before_text, after_text, created_at, UNIQUE(agent_id, target, stage_index))
   -- d7c2e9a4f6b1, D-894. Every script step the migration that took the stock Telugu
