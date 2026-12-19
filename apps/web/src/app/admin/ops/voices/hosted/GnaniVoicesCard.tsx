@@ -8,7 +8,7 @@ import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { InfoTip } from "@/components/console/infoTip";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount } from "@/components/ui";
+import { PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount, formatRupeeRateExact } from "@/components/ui";
 import { useGnaniVoices, type GnaniVoices } from "@/lib/api/opsHostedVoices";
 
 // Each step lands on the panel, key or setting it names (`configHref`).
@@ -40,7 +40,7 @@ export function gnaniSteps(data: GnaniVoices): Step[] {
       id: "price",
       label: "Record what Gnani's voice costs",
       done: data.price_inr_per_kchar !== null,
-      detail: `Gnani publishes ₹${data.published_inr_per_kchar} per 1,000 characters. Add the GST on their bill: we cannot claim it back.`,
+      detail: `Gnani publishes ${formatRupeeRateExact(data.published_inr_per_kchar)} per 1,000 characters. Add the GST on their bill: we cannot claim it back.`,
       go: { href: PRICES_HREF, label: "Open prices" },
     },
     {

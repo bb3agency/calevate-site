@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { AGENT_LANGUAGES, LANGUAGE_NAMES, baseOf, languageLabel } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
+import { formatMs } from "@/lib/api/replyTimes";
 import {
   MAX_PAIRS,
   MAX_SENTENCES,
@@ -796,7 +797,7 @@ function Reveal({ round }: { round: ComparisonRound }) {
                   {v.preferred} of {v.heard}
                 </td>
                 <td className="whitespace-nowrap py-1 tabular-nums">
-                  {v.made_ms === null ? "—" : `${(v.made_ms / 1000).toFixed(1)} s`}
+                  {formatMs(v.made_ms)}
                 </td>
               </tr>
             ))}

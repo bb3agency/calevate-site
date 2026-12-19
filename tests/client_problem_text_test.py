@@ -41,7 +41,7 @@ _OPERATOR_AUDIENCE: dict[str, int] = {
     "apps/api/ops/voice_comparison_routes.py": 2,
     # Our call loop's hosting account, driven only from the admin engine panel and its secret
     # sync job; `engine/loop_health` catches these before a dial can surface them.
-    "apps/api/engine/pipecat_cloud.py": 15,
+    "apps/api/engine/pipecat_cloud.py": 17,
     # Shared by an admin button and a client publish: the admin needs the key's name to
     # fix it; on a client path the run-time replacement says "contact us" instead.
     "apps/api/agents/own_model.py": 1,

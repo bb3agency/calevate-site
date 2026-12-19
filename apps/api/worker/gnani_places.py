@@ -86,11 +86,13 @@ async def take(ref: str, *, time_limit_s: int) -> bool:
     except Exception as exc:
         log.warning("gnani_places_uncounted", extra={"error": type(exc).__name__})
         return True
-    if not int(given) or int(taken) >= most * _NEARLY_FULL:
-        await _tell(
-            "full" if not int(given) else "nearly",
+    about = "full" if not int(given) else "nearly"
+    if (about == "full" or int(taken) >= most * _NEARLY_FULL) and await _first_today(about):
+        alert(
+            "CORE_LOGIC",
             "gnani_places_short",
-            f"{int(taken)} of the {most} calls that may speak with Gnani at once are live"
+            episode=about,
+            detail=f"{int(taken)} of the {most} calls that may speak with Gnani at once are live"
             + (
                 ", so the newest call is speaking in its Sarvam stand-in. "
                 if not int(given)
@@ -146,30 +148,29 @@ _WHY: Final[dict[str, str]] = {
 async def note_stand_in(report: CallReport) -> None:
     """Tell an operator that callers are hearing the stand-in, once a day for each reason."""
     why = report.stand_in_why
-    if not why:
+    if not why or not await _first_today(why):
         return
-    await _tell(
-        why,
+    alert(
+        "CORE_LOGIC",
         "gnani_voice_stood_in",
-        f"a call's Gnani voice gave way to its Sarvam stand-in: {_WHY.get(why, why)}. The caller "
+        episode=why,
+        detail=f"a call's Gnani voice gave way to its Sarvam stand-in: {_WHY.get(why, why)}. The caller "
         "heard the whole of what was said. If it goes on, switch Gnani voices off in Platform "
         "configuration until Gnani works again",
     )
 
 
-async def _tell(about: str, code: str, detail: str) -> None:
+async def _first_today(about: str) -> bool:
+    """Has nobody been told of this yet today, IST?"""
     today = datetime.now(_IST).date().isoformat()
     try:
         async with asyncio.timeout(_LOOK_S):
-            first = await get_redis().set(
-                f"{_TOLD_KEY}:{code}:{about}:{today}", "1", nx=True, ex=_DAY_S
-            )
+            told = f"{_TOLD_KEY}:{about}:{today}"
+            return bool(await get_redis().set(told, "1", nx=True, ex=_DAY_S))
     except Exception as exc:
         # Counting what was told is what failed, so it may be told twice and never not at all.
         log.warning("gnani_alarm_uncounted", extra={"error": type(exc).__name__})
-        first = True
-    if first:
-        alert("CORE_LOGIC", code, detail=detail, episode=about)
+        return True
 
 
 __all__ = ["give_back", "live", "note_stand_in", "places", "still_on", "take"]

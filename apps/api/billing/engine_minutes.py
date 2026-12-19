@@ -214,14 +214,17 @@ async def engine_minute_is_billable(
 
 async def attested_rate_keys(session: AsyncSession, *, engine: str, at: datetime) -> frozenset[str]:
     """Every rate key a minute on `engine` may be sold at, asked through the one door, and
-    `GNANI_VOICE_SUBJECT` while the characters a Gnani voice speaks are priced: such a voice is
-    sold only with both (`hosted_voices.HostedVoiceRow.priced_by`)."""
+    on our own call loop, the one engine that speaks them, `GNANI_VOICE_SUBJECT` while the
+    characters a Gnani voice speaks are priced: such a voice is sold only with both (`hosted_voices.HostedVoiceRow.priced_by`)."""
     keys = [
         key
         for key in ENGINE_RATE_KEYS
         if await engine_minute_is_billable(session, engine=engine, rate_key=key, at=at)
     ]
-    if await attested_cost(session, subject=GNANI_VOICE_SUBJECT, at=at) is not None:
+    if (
+        engine == "pipecat"
+        and await attested_cost(session, subject=GNANI_VOICE_SUBJECT, at=at) is not None
+    ):
         keys.append(GNANI_VOICE_SUBJECT)
     return frozenset(keys)
 
