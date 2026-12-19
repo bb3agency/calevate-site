@@ -791,6 +791,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("POST", "/v1/numbers/own/{number_id}/release", {"confirm": True}, {}),
     ("GET", "/v1/agents/{agent_id}", {}, {}),
     ("GET", "/v1/agents/{agent_id}/engine-state", {}, {}),
+    ("GET", "/v1/agents/{agent_id}/known-facts", {}, {}),
     ("GET", "/v1/agents/{agent_id}/experiment", {}, {}),
     ("GET", "/v1/agents/{agent_id}/call-mistakes", {}, {}),
     # D-985: the owner's Undo of a script fix. `{kind}` is a mistake kind, not an object.

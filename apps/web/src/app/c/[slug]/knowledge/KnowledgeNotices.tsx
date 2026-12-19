@@ -52,7 +52,7 @@ export function StillInScripts() {
   const any = scripts.length > 0;
   // What was removed may be far down the page, and this is the one thing left to do about it.
   useEffect(() => {
-    if (any) top.current?.scrollIntoView({ block: "center" });
+    if (any) top.current?.scrollIntoView?.({ block: "center" });
   }, [any]);
   if (!any) return null;
   return (

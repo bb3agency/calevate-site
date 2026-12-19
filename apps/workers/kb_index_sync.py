@@ -130,7 +130,7 @@ async def sync_knowledge_index(ctx: dict[str, Any]) -> str:
 async def _sync_one_tenant(tenant_id: UUID) -> tuple[int, int] | None:
     """`(ingested, withdrawn)` for one tenant; None when nothing ran. Never raises.
 
-    **IT MAY NOT SWALLOW SILENTLY**, `kb_gloss._rekey_one_tenant`'s rule and its reason: a
+    **IT MAY NOT SWALLOW SILENTLY**, `kb_gloss.rekey_tenant`'s rule and its reason: a
     divergence here is invisible from every screen — dashboard search keeps answering out of
     the Postgres fallback, one store short, and a withdrawn document keeps answering out of
     box 3. The publish path has a client in front of it; a timer has nobody, so the alarm IS

@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
@@ -227,6 +227,6 @@ describe("a removed price an owner's own script still says", () => {
       /\/inbound\/line-1$/,
     );
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(screen.queryByText("Front desk")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("Front desk")).toBeNull());
   });
 });
