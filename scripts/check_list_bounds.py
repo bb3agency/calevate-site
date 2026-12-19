@@ -296,7 +296,16 @@ _SETUP_VOICES = BoundedByConstruction(
     "in `whyb_shared.languages`."
 )
 
+#: The one healer problem a write answers with.
+_HEALER_INCIDENT = BoundedByConstruction(
+    by="one problem's script lines at fault, at most healer/board.SCRIPT_LINES_MAX."
+)
+
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
+    "POST /v1/ops/healer/incidents/{incident_id}/resolve": _HEALER_INCIDENT,
+    "POST /v1/ops/healer/incidents/{incident_id}/retry": _HEALER_INCIDENT,
+    "PUT /v1/ops/healer/incidents/{incident_id}/status": _HEALER_INCIDENT,
+    "POST /v1/ops/healer/status-posts": _HEALER_INCIDENT,
     "GET /v1/ops/engine-switch": _ENGINE_SWITCH,
     "POST /v1/ops/engine-switch": _ENGINE_SWITCH,
     "POST /v1/ops/engine-switch/pause": _ENGINE_SWITCH,

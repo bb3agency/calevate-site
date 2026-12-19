@@ -8,6 +8,7 @@ Every state change is a compare-and-swap on the state it read.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
@@ -133,6 +134,16 @@ async def read_incident(session: AsyncSession, incident_id: UUID) -> Incident | 
         )
     ).first()
     return _incident(row) if row else None
+
+
+async def read_incidents(session: AsyncSession, ids: Sequence[UUID]) -> list[Incident]:
+    rows = (
+        await session.execute(
+            text(f"SELECT {_COLUMNS} FROM heal_incidents WHERE id = ANY(CAST(:ids AS uuid[]))"),
+            {"ids": [str(i) for i in ids]},
+        )
+    ).all()
+    return [_incident(r) for r in rows]
 
 
 async def open_for(session: AsyncSession, key: str) -> Incident | None:
@@ -390,6 +401,7 @@ __all__ = [
     "outage_engine",
     "outage_key",
     "read_incident",
+    "read_incidents",
     "resolved_since",
     "retry_now",
     "selected_engine_at",

@@ -368,6 +368,10 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "every healer incident across every client (D-701); a client's own view is "
         "GET /v1/healer/incidents, which is org:read"
     ),
+    "/v1/ops/healer/results": (
+        "what came of the healer's work for every client (D-1135) — admin console, never "
+        "impersonated"
+    ),
     "/v1/ops/healer/actions": (
         "the healer's cross-client ledger (D-701) — admin console, never impersonated"
     ),

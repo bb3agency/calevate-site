@@ -16,10 +16,26 @@ says otherwise.
 
 ## 1. Read what it is doing
 
-`/admin/ops/healer` lists every incident (unresolved first), every playbook with what it
-does, how it proves the repair worked, its limits and whether it is paused, and the
-ledger. An incident's states are `open` (detected), `mitigated` (acted, waiting to
-verify), `escalated` (needs a person) and `resolved`.
+`/admin/ops/healer` (D-1135) has, from the top:
+
+- **Needs you now**: the problems a person has to act on, by client and then agent. Each says
+  the mistake or fault, the line or campaign and the script line where known, how many calls
+  and the last one, why it stopped, and one main button that opens the place to fix it or
+  closes it. The count at the top of the page is these only.
+- **Waiting for something else** (folded): nothing is being tried; the row says what it waits
+  for (the agent to go live, a key, the owner's draft, the client's AI allowance).
+- **Pip is on these** (folded): the healer is working; nothing is asked of you.
+- **What Pip changed**: the last 7 days' repairs, undone changes, problems that came back, and
+  problems closed without a repair, with why and for whom.
+- **Scheduled checks**: one line per check however often it ran. A failed one says why and has
+  the button for it.
+- **What Pip can fix on its own** (folded): every playbook, how it proves a repair worked, its
+  limits and whether it is paused.
+
+A row's "Why?" holds what the problem means, what to do, every step the healer took and the
+code for the logs. Its ⋯ menu holds Ask Pip to fix this, Check again now, the status page and
+Mark as handled. An incident's states are `open` (detected), `mitigated` (acted, waiting to
+verify), `escalated` (needs a person) and `resolved`; only `escalated` is in Needs you now.
 
 The kill switches are console settings, changed on the configuration screen under
 Auto-healer: `healer_enabled` (everything) and `healer_paused_playbooks` (comma-separated
@@ -130,8 +146,8 @@ handled". Pause it with `healer_paused_playbooks=voice_fallback`; put it in dry 
 - **Action breaker.** More than `healer_action_breaker_count` automatic actions across all
   playbooks in `healer_action_breaker_minutes` stops every pausable repair and pages
   `healer_action_breaker`.
-- **Track record.** `/admin/ops/healer` shows the last week's actions, failures, undone
-  actions, dry-run steps and problems that came back; each resolved incident gets a draft
+- **Track record.** `/admin/ops/healer` shows the last week's repairs, undone changes,
+  problems that came back and problems closed without a repair; each resolved incident gets a draft
   summary from its ledger within `healer_summary_hours` (no model).
 - **Pages for failures callers hear.** A second one on one agent inside
   `healer_page_repeat_minutes` (`caller_heard_failure_repeat`), failures on several agents
@@ -204,7 +220,7 @@ reopened by that alarm's quiet hour; only a fresh occurrence opens a new one (D-
 ## 4a. Ask Pip to fix it (D-776)
 
 The healer is Pip's work. Every open problem on `/admin/ops/healer` has "Ask Pip to fix
-this", which opens Pip with the problem's ref written in the ask box (nothing is sent until
+this" in its ⋯ menu, which opens Pip with the problem's ref written in the ask box (nothing is sent until
 you press Ask). Pip reads the problem (`healer_incidents`, `healer_incident`), explains it
 and suggests one of two confirmed actions, each going through the screen's own code:
 
