@@ -17,6 +17,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 from apps.api.engine.health import count_engine_failure
 from apps.api.engine.loop_health import LoopHealth, read_loop_health, take_reading
+from apps.api.engine.loop_wake import keep_the_stand_in_awake
 from apps.api.reliability.loop_reading import ANSWER_READING_S, kept_reading, place_for
 
 #: Every odd minute, between the sweeps of its calls.
@@ -130,9 +131,9 @@ async def watch_voice_loop(ctx: dict[str, Any]) -> str:
             "WORKER_STALL",
             "voice_loop_stood_in",
             detail="our own call server is down or full, so new calls go to Pipecat Cloud until it "
-            "takes calls again. Callers are answered; the first may wait ten seconds or more in "
-            "silence while an instance starts. On the call loop's server run "
-            "scripts/voice-loop-check.sh.",
+            "takes calls again. Callers are answered: one instance is started there and kept "
+            "ready, so only who rings in the first moments waits in silence. On the call loop's "
+            "server run scripts/voice-loop-check.sh.",
         )
         return "stood_in"
     _raise(found, health)
@@ -170,6 +171,7 @@ async def read_voice_loop(ctx: dict[str, Any]) -> str:
     if reading.standing == "down":
         await asyncio.sleep(AGAIN_S)
         reading = await take_reading(get_settings())
+    await keep_the_stand_in_awake(get_settings(), reading)
     if (
         reading.standing == "down"
         and get_settings().voice_worker_stream_url

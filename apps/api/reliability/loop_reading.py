@@ -43,6 +43,8 @@ class LoopReading:
     #: It is not where the console says the loop runs: Pipecat Cloud takes calls in our server's
     #: place.
     stands_in: bool = False
+    #: Copies on Pipecat Cloud with no call on them; None on our own server, and where not said.
+    free: int | None = None
 
     def younger_than(self, seconds: float) -> bool:
         return 0 <= time.time() - self.taken_at <= seconds
@@ -69,6 +71,7 @@ async def kept_reading() -> LoopReading | None:
             taken_at=float(held["taken_at"]),
             place=held.get("place") if held.get("place") in get_args(LoopPlace) else None,
             stands_in=held.get("stands_in") is True,
+            free=held["free"] if isinstance(held.get("free"), int) else None,
         )
     except Exception as exc:
         log.warning("voice_loop_reading_unread", extra={"error": type(exc).__name__})
@@ -83,6 +86,7 @@ async def keep_reading(reading: LoopReading) -> None:
         "taken_at": reading.taken_at,
         "place": reading.place,
         "stands_in": reading.stands_in,
+        "free": reading.free,
     }
     try:
         await get_redis().set(KEY, json.dumps(held), ex=ANSWER_READING_S)

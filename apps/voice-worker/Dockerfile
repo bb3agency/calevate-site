@@ -83,3 +83,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY packages/shared/src/whyb_shared /srv/shared/whyb_shared
 COPY apps/voice-worker/voice_worker voice_worker
 COPY apps/voice-worker/bot.py bot.py
+# Our own files compiled too, as `UV_COMPILE_BYTECODE` does the packages: a copy is a new container
+# each time, so uncompiled they are compiled again while a caller waits (0.3 s of processor time,
+# which is 0.6 s on the half processor a copy has).
+RUN /app/.venv/bin/python -m compileall -q bot.py voice_worker /srv/shared

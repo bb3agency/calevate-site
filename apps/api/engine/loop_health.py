@@ -31,6 +31,7 @@ from apps.api.core.logging import get_logger
 from apps.api.engine.pipecat_cloud import PipecatCloud, deployment, runs_on_pipecat_cloud
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.reliability.loop_reading import (
+    ANSWER_READING_S,
     DIAL_READING_S,
     LoopReading,
     LoopStanding,
@@ -60,6 +61,10 @@ class LoopHealth:
     #: What our API makes of the loop's secret, as the loop was told: `ok`, `refused`,
     #: `unreachable`, or `unknown` from a loop that has not asked yet.
     api: str = "unknown"
+    #: On Pipecat Cloud, the copies that are up with no call on them. 0 is a cold pool: the next
+    #: call waits while one starts (`engine/loop_wake`). None where nothing starts for a call, and
+    #: where it was not said.
+    free: int | None = field(default=None, compare=False)
     #: Our code for why Pipecat Cloud could not be read, for a `hosted` reading.
     why: str = field(default="", compare=False)
 
@@ -77,8 +82,13 @@ async def read_hosted_health(cfg: Settings, cloud: PipecatCloud | None = None) -
     try:
         cloud = cloud or PipecatCloud(cfg)
         agent = deployment(cfg).agent
-        status = await cloud.get_service(agent)
-        active = await cloud.get_sessions(agent, status="active", limit=1)
+        async with asyncio.timeout(TIMEOUT_S):
+            status = await cloud.get_service(agent)
+            active = await cloud.get_sessions(agent, status="active", limit=1)
+    except TimeoutError:
+        # A dial waits on this answer.
+        log.warning("voice_loop_hosted_unread", extra={"code": "timeout"})
+        return LoopHealth("hosted", why="timeout")
     except ProblemError as exc:
         if isinstance(exc, EngineRejectedError) and exc.object_absent:
             return LoopHealth("absent")
@@ -87,8 +97,13 @@ async def read_hosted_health(cfg: Settings, cloud: PipecatCloud | None = None) -
     if not status.available:
         return LoopHealth("stopping")
     most = status.max_agents or 0
+    up = status.ready_replicas
     return LoopHealth(
-        "running", calls=active.total, max_calls=most, full=most > 0 and active.total >= most
+        "running",
+        calls=active.total,
+        max_calls=most,
+        full=most > 0 and active.total >= most,
+        free=None if up is None else max(0, up - active.total),
     )
 
 
@@ -170,8 +185,21 @@ async def _where_calls_go(cfg: Settings) -> tuple[LoopPlace, LoopHealth]:
 
 
 async def take_reading(cfg: Settings) -> LoopReading:
-    """Ask the loop now, and keep what it said for every process."""
+    """Ask the loop now, and keep what it said for every process.
+
+    Pipecat Cloud not answering once says nothing about the loop there: what it said a moment ago is
+    gone by instead, so a call is neither refused nor held up for it, and a pool known to be cold is
+    still woken."""
     place, health = await _where_calls_go(cfg)
+    if health.state == "hosted":
+        before = await kept_reading()
+        if (
+            before is not None
+            and before.standing == "takes_calls"
+            and before.place == place
+            and before.younger_than(ANSWER_READING_S)
+        ):
+            return before
     reading = LoopReading(
         standing_of(health),
         calls=health.calls,
@@ -179,6 +207,7 @@ async def take_reading(cfg: Settings) -> LoopReading:
         taken_at=time.time(),
         place=place,
         stands_in=place != cfg.voice_worker_runs_on,
+        free=health.free,
     )
     await keep_reading(reading)
     return reading

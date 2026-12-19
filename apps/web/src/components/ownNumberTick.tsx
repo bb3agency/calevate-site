@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { useGetReadyForTestCall } from "@/lib/api/callService";
 import { useClientRealm } from "@/lib/api/session";
 import { useOwnNumberCheck } from "@/lib/api/trialCalls";
 
@@ -40,13 +41,17 @@ export function useOwnNumberTick(number: string): { mine: boolean; setMine: (on:
   const [choice, setChoice] = useState<{ digits: string; on: boolean } | null>(null);
   const [known, setKnown] = useState<{ digits: string; attested: boolean } | null>(null);
   const { mutate } = check;
+  const getReady = useGetReadyForTestCall(session);
+  useActionFeedback(getReady, { errorDisplay: "inline" });
+  const { mutate: startTheService } = getReady;
   useEffect(() => {
     if (digits.length < 10 || known?.digits === digits) return undefined;
     const typed = number.trim();
-    const timer = window.setTimeout(
-      () => mutate(typed, { onSuccess: (answer) => setKnown({ digits, attested: answer.attested }) }),
-      ASK_AFTER_MS,
-    );
+    const timer = window.setTimeout(() => {
+      mutate(typed, { onSuccess: (answer) => setKnown({ digits, attested: answer.attested }) });
+      // A full number is a call about to be made: the service starts while the box is ticked.
+      startTheService();
+    }, ASK_AFTER_MS);
     return () => window.clearTimeout(timer);
     // Asked again only when the digits change, not on every keystroke that keeps them.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1090,6 +1090,8 @@ describe("meet your agent", () => {
     await waitFor(() => expect(mine.checked).toBe(true));
     // Asked by body, never in the address.
     const asked = calls.filter((entry) => entry.method === "POST" && entry.path === "/v1/trial/own-number");
+    // A full number is a call about to be made: the call service is started once, not per keystroke.
+    expect(calls.filter((entry) => entry.path === "/v1/trial/get-ready")).toHaveLength(asked.length);
     expect(asked.map((entry) => JSON.parse(entry.body ?? "{}"))).toEqual([{ number: "98765 43210" }]);
     // Another number is its own question: the tick drops until that one is answered.
     fireEvent.change(screen.getByRole("textbox", { name: "Your mobile number" }), { target: { value: "98765 43211" } });

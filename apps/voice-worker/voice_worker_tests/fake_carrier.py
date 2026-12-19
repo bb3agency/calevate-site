@@ -49,7 +49,11 @@ class FakePhone:
         caller: str = "+919876543210",
         called: str = "+918047491899",
         headers: dict[str, str] | None = None,
+        waited_s: float = 0.0,
     ) -> None:
+        #: How long the caller was on a line nobody had taken yet, talking until the last second and
+        #: a half of it. The phone company kept all of it.
+        self.waited_s = waited_s
         if query is None:
             query = claim_query(key) if carrier == "plivo" else urlencode(short_claim(key))
         #: A whole address our API wrote, or one made here for a double of it.
@@ -83,6 +87,10 @@ class FakePhone:
         if self.carrier == "exotel":
             await self._socket.send(json.dumps({"event": "connected"}))
         await self._socket.send(json.dumps(self._start()))
+        pieces = round(self.waited_s / 0.02)
+        for left in range(pieces, 0, -1):
+            sound = tone(0.02).ljust(len(_SILENCE), b"\0") if left > 75 else _SILENCE
+            await self._socket.send(self._media(sound, ago_s=left * 0.02))
         self._tasks = [
             asyncio.create_task(self._stream()),
             asyncio.create_task(self._listen()),
@@ -109,10 +117,11 @@ class FakePhone:
         }
         return {"event": "start", "stream_sid": f"stream-{self.key}", "start": start}
 
-    def _media(self, pcm: bytes) -> str:
+    def _media(self, pcm: bytes, *, ago_s: float = 0.0) -> str:
         if self.carrier == "plivo":
             payload = base64.b64encode(g711.pcm_to_ulaw(pcm)).decode()
-            media = {"track": "inbound", "timestamp": "0", "chunk": 1, "payload": payload}
+            media = {"track": "inbound", "chunk": 1, "payload": payload}
+            media["timestamp"] = str(round((time.time() - ago_s) * 1000))
             return json.dumps({"event": "media", "streamId": f"stream-{self.key}", "media": media})
         payload = base64.b64encode(pcm).decode()
         return json.dumps(

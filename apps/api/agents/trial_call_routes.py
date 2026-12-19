@@ -6,7 +6,7 @@ test calls against the cap, and whether a test call can be placed now and, if no
 `GET /v1/trial/calls` lists today's test calls and `GET /v1/trial/calls/{call_id}` follows
 one while it runs (`agents/test_call_reads`, D-885). `GET /v1/trial/rings-from` names the
 account's own number a test call would ring from, for the panels to say before the call
-(D-1020).
+(D-1020). `POST /v1/trial/get-ready` starts the call service for a call about to be made.
 
 No cost and no vendor name. The one number of ours is the shared trial number a placed
 call rings from (D-885: the owner asked where the call came from); the person rung is
@@ -15,11 +15,13 @@ never echoed back.
 
 from __future__ import annotations
 
+import time
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.paid_test_calls import rings_from
@@ -34,9 +36,15 @@ from apps.api.agents.trial_panel import read_trial_panel as build_trial_panel
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
+from apps.api.core.logging import get_logger
+from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
+from apps.api.core.settings import get_settings
+from apps.api.engine.loop_wake import AWAKE_FOR_S
 from apps.api.reliability.service import require_idempotency_key
+
+log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/trial", tags=["billing"])
 
@@ -113,6 +121,38 @@ async def read_rings_from(
         campaign_id=campaign_id,
     )
     return RingsFromOut(own_number=found.own_number, unavailable=found.unavailable)
+
+
+#: `workers/loop_wake.wake_call_loop`. A literal for `scripts/check_job_wiring`.
+WAKE_JOB = "wake_call_loop"
+
+
+class GetReadyOut(Strict):
+    #: The call service was asked to start, if it was resting.
+    asked: bool
+
+
+@router.post(
+    "/get-ready",
+    response_model=GetReadyOut,
+    status_code=202,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Start the call service for a test call about to be placed",
+    description="Sent when a full number has been typed. Rings nobody; costs the account nothing.",
+)
+async def get_ready_for_a_test_call(_: TrialCaller) -> GetReadyOut:
+    cfg = get_settings()
+    if cfg.engine != "pipecat" or cfg.voice_worker_runs_on != "pipecat_cloud":
+        return GetReadyOut(asked=False)
+    # One for everybody who asks while the copy it wakes is still there.
+    window = str(int(time.time()) // AWAKE_FOR_S)
+    try:
+        queued = await enqueue(WAKE_JOB, {}, job_id=job_id_for(WAKE_JOB, window))
+    except (RedisError, OSError) as exc:
+        # The dial wakes it itself.
+        log.warning("call_loop_wake_unqueued", extra={"error": type(exc).__name__})
+        return GetReadyOut(asked=False)
+    return GetReadyOut(asked=queued is not None)
 
 
 @router.post(

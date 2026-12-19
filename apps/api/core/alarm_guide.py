@@ -268,8 +268,8 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "voice_loop_stood_in": _s(
         "Our own call server takes no calls, so Pipecat Cloud does",
-        "Callers are answered. The first may hear ten seconds or more of silence, and each minute "
-        "is paid for there.",
+        "Callers are answered. Who rang in the first moments may have waited in silence, and each "
+        "minute is paid for there.",
     ),
     "voice_server_certificate": _s(
         "Our call server's certificate runs out soon",

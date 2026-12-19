@@ -14731,6 +14731,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/call-service/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wake our call service and check it can take a call (audited)
+         * @description Places no call. Starts a copy on Pipecat Cloud, which bills the minute it runs.
+         */
+        post: operations["run_call_service_test_v1_ops_call_service_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/call-words": {
         parameters: {
             query?: never;
@@ -17562,6 +17582,26 @@ export interface paths {
         get: operations["get_test_call_v1_trial_calls__call_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trial/get-ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the call service for a test call about to be placed
+         * @description Sent when a full number has been typed. Rings nobody; costs the account nothing.
+         */
+        post: operations["get_ready_for_a_test_call_v1_trial_get_ready_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21866,6 +21906,22 @@ export interface components {
             style?: components["schemas"]["SpeakingStyle"];
             /** Variables */
             variables?: components["schemas"]["ScriptVariable"][];
+        };
+        /** CallServiceTestOut */
+        CallServiceTestOut: {
+            /** Awake In S */
+            awake_in_s: number | null;
+            /** Our Api */
+            our_api: ("ok" | "refused" | "unreachable" | "unknown") | null;
+            /** Said */
+            said: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "ready" | "starting" | "problem";
+            /** Was Resting */
+            was_resting: boolean | null;
         };
         /**
          * CallSignalOut
@@ -29533,6 +29589,11 @@ export interface components {
              * @enum {string}
              */
             state: "live" | "stale" | "never_pulled";
+        };
+        /** GetReadyOut */
+        GetReadyOut: {
+            /** Asked */
+            asked: boolean;
         };
         /**
          * GiveCallersTimeOut
@@ -74551,6 +74612,35 @@ export interface operations {
             };
         };
     };
+    run_call_service_test_v1_ops_call_service_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallServiceTestOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_call_words_v1_ops_call_words_get: {
         parameters: {
             query?: never;
@@ -79874,6 +79964,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestCallOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_ready_for_a_test_call_v1_trial_get_ready_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetReadyOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

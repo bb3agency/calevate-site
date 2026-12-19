@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { PipecatCloudPanel } from "@/app/admin/ops/PipecatCloudPanel";
 import {
@@ -71,6 +71,12 @@ const HOSTED: PipecatCloudOverview = {
 };
 
 describe("PipecatCloudPanel", () => {
+  // The fold remembers that it was opened, also into the next test.
+  afterEach(() => {
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+  });
+
   it("says the loop runs on our own server and shows nothing of Pipecat Cloud", async () => {
     renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
       [PIPECAT_CLOUD_PATH]: { runs_on: "own_server" },
@@ -113,6 +119,40 @@ describe("PipecatCloudPanel", () => {
       [PIPECAT_CLOUD_PATH]: { ...HOSTED, agent, secret_set: { ...HOSTED.secret_set!, status } },
     });
     expect(await screen.findByText(words)).toBeTruthy();
+  });
+
+  it.each([
+    [
+      { verdict: "ready", awake_in_s: 14.2, was_resting: true, our_api: "ok", said: "Ring within four minutes." },
+      ["Ready for a call", "14.2 s · it was resting", "Let it in"],
+    ],
+    [
+      { verdict: "problem", awake_in_s: 0.4, was_resting: false, our_api: "refused", said: "Press Sync secret." },
+      ["Would not take a call", "0.4 s · it was ready", "Refused it", "Press Sync secret."],
+    ],
+    [
+      { verdict: "starting", awake_in_s: null, was_resting: true, our_api: null, said: "Press again in a minute." },
+      ["Still starting", "Press again in a minute."],
+    ],
+  ])("tests the call service and says what it found (%#)", async (found, shown) => {
+    const { calls } = renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+      [PIPECAT_CLOUD_PATH]: HOSTED,
+      "POST /v1/ops/call-service/test": found,
+    });
+    expect(await screen.findByText("Takes calls", { selector: "span" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Call loop on Pipecat Cloud" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Test the call service" }));
+    for (const words of shown) expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.queryByText("Awake in") === null).toBe(found.awake_in_s === null);
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("has nothing to test before the loop is made", async () => {
+    renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+      [PIPECAT_CLOUD_PATH]: { ...HOSTED, agent: null },
+    });
+    expect(await screen.findByText("No agent yet")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Test the call service" })).toBeNull();
   });
 
   it("saves the instances, stops a session and syncs the secret, each under its step-up", async () => {

@@ -26,6 +26,7 @@ import {
   type PipecatCloudOverview,
 } from "@/lib/api/pipecatCloud";
 
+import { CallServiceTest } from "./CallServiceTest";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
 
@@ -91,6 +92,7 @@ function Hosted({ data }: { data: PipecatCloudOverview }) {
   return (
     <div className="space-y-6">
       {data.agent ? <Agent agent={data.agent} data={data} /> : <CreateAgent />}
+      {data.agent && <CallServiceTest />}
       <SecretSet data={data} />
       {/* Two buttons side by side until one is opened; then it takes a line of its own. */}
       <div className="flex flex-wrap gap-3 [&>:not(button)]:basis-full">

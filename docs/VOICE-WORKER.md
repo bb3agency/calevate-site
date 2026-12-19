@@ -292,6 +292,16 @@ Time talked on the business's phone is not charged.
 A loop from before this says nothing (`OpenSession.announces`), and its calls end with their stream, as
 they always did.
 
+## Sound from before there was anybody to hear it
+
+Plivo streams from the moment it connects. Until our API has opened the call, and on Pipecat Cloud until a
+copy has started, that sound waits and then arrives all at once. After a wait of more than five seconds
+`carrier.LateAudio` leaves out what is more than a second old by Plivo's own stamp, up to the first piece
+that is not, and never anything after that: a stall later in the call loses no word. An ordinary call is
+open sooner and loses nothing, the "hello?" an opening waits for included. Keys pressed are kept. A clock that is wrong does not make the agent
+deaf: sound arriving at the pace of speech is live whatever its stamp says. The report's `stale_audio_ms` is
+how much was left out, which is about how long the caller was on the line before anybody heard them.
+
 ## The report
 
 - Times are milliseconds from the moment the carrier's stream started, and the recording keeps the
@@ -482,7 +492,8 @@ Gates L-1 to L-5.
 - Before every dial our API reads `/healthz` at the public address (one reading serves all dials for
   5 seconds, `apps/api/engine/loop_health.py`). A loop that does not answer, is stopping, holds another
   secret or cannot reach our API: nobody is rung, and the second such dial holds every other until the
-  loop answers. A full loop: the contact waits a minute. Pipecat Cloud has nothing to ask.
+  loop answers. A full loop: the contact waits a minute. On Pipecat Cloud its API is asked instead, and a
+  loop with no copy ready is started before anybody is rung (`apps/api/engine/loop_wake.py`, D-1146).
 - How the loop stands is read every ten seconds (`read_voice_loop`) and kept in Redis, because
   voice-runtime makes no request of its own. A reading older than 30 seconds is not believed and the
   loop is tried. What follows `<Stream>` in our answer to Plivo is our own address: its page says the

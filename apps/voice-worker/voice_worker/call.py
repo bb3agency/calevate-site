@@ -47,6 +47,7 @@ from voice_worker.ambience import Ambience
 from voice_worker.api_client import REPORT_BUDGET_S, ApiClient, ApiUnavailableError
 from voice_worker.carrier import (
     CarrierStream,
+    LateAudio,
     NotACallError,
     carrier_signature,
     framing,
@@ -170,6 +171,7 @@ class Call:
         self._keypad: Keypad | None = None
         self._gauges: Gauges | None = None
         self._stalled_at = float("-inf")
+        self._late = LateAudio()
         self._prompt = ""
         self._ended_at: datetime | None = None
 
@@ -239,7 +241,7 @@ class Call:
                 audio_out_mixer=Ambience(manners.background_sound, manners.background_volume_pct)
                 if manners.background_sound is not None
                 else None,
-                serializer=framing(self._stream, conductor.caller_gone),
+                serializer=framing(self._stream, conductor.caller_gone, self._late),
                 # A carrier sends no Origin, and what may connect is decided by the claim.
                 allowed_origins=[],
             ),
@@ -512,6 +514,7 @@ class Call:
             stand_in_why=self.ledger.stand_in_why,
             speech_stops=self._watch.stops(),
             fillers=self.ledger.fillers(),
+            stale_audio_ms=self._late.left_out_ms,
             second_answers_asked=self._guard.asked_again if self._guard is not None else 0,
             second_answers_said=self._guard.said_again if self._guard is not None else 0,
         )

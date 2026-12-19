@@ -313,6 +313,7 @@ from apps.workers.live_apply import (
     apply_platform_prompt_on_start,
     resume_live_apply,
 )
+from apps.workers.loop_wake import wake_call_loop
 from apps.workers.maintenance import (
     TICK_SECONDS as MAINTENANCE_TICK_SECONDS,
 )
@@ -790,6 +791,9 @@ FUNCTIONS: list[Any] = [
         # The call loop's secret, put in its Pipecat Cloud secret set and redeployed; published
         # by `ops/secret_routes` and the ops Pipecat Cloud panel.
         push_pipecat_cloud_secrets,
+        # A copy of the call loop started for an owner who is typing their number into a test-call
+        # form; published by `agents/trial_call_routes`.
+        wake_call_loop,
         # The agent that answers our test numbers on Bolna, after a save of its switch or of
         # a test number; published by `ops/config_service`.
         converge_bolna_trial_line,

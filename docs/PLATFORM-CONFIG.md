@@ -335,6 +335,9 @@ calls while our own server is down or full, and does nothing until that address 
 `voice_worker_service_host` are saved. `voice_server_disk_percent` (80, 50 to 99),
 `voice_server_steal_percent` (10, 1 to 100) and `voice_server_certificate_days` (21, 1 to 90), all live, are
 when the loop's own server is said to be in trouble (`apps/workers/voice_server_watch.py`).
+`own_loop_wake_wait_seconds` (25, 0 to 45, live, D-1146) is how long a call out waits for a copy of our loop to
+start on Pipecat Cloud when none is ready, before it is put off a minute; 0 rings at once
+(`apps/api/engine/loop_wake.py`).
 `own_loop_reconnects` (2, 0 to 3, live) is how many times a caller whose line to our own loop broke is
 connected to it again in one call, each after about two seconds of silence; after that the business's
 own phone is rung or the call ends, and `voice_reconnects_used_up` is raised (`docs/VOICE-WORKER.md`,

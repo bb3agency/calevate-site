@@ -11,6 +11,7 @@ import asyncio
 import base64
 import binascii
 import json
+import time
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -18,6 +19,7 @@ from typing import Any, Final, get_args
 from urllib.parse import parse_qsl
 
 from fastapi import WebSocket, WebSocketDisconnect
+from loguru import logger
 from pipecat.frames.frames import Frame
 from pipecat.serializers.base_serializer import FrameSerializer
 from pipecat.serializers.exotel import ExotelFrameSerializer
@@ -31,6 +33,8 @@ from whyb_shared.voice_session import (
     SpeechProvider,
 )
 
+from voice_worker.settings import SAMPLE_RATE
+
 #: A carrier sends `start` as soon as its socket is open. Anything that does not is not one.
 HANDSHAKE_TIMEOUT_S: Final = 5.0
 #: Exotel greets with `connected` before `start`; nothing sends more than that.
@@ -38,6 +42,21 @@ _HANDSHAKE_MESSAGES: Final = 4
 #: Audio out, in 10 ms steps per message. Exotel takes 3,200 bytes at the least, which at this
 #: rate is 200 ms; Plivo has no such floor, and smaller is quicker to cut off.
 _OUT_STEPS: Final[dict[CarrierName, int]] = {"plivo": 2, "exotel": 20}
+
+#: A caller who waited longer than this for our loop spoke to nobody meanwhile. An ordinary call is
+#: opened and its providers reached well inside it, and then nothing is left out: the "hello?" of
+#: somebody we rang is what their opening waits for, and a mailbox's first words tell it from a
+#: person.
+_WAITED_S: Final = 5.0
+#: After such a wait, sound is left out until a piece no older than this.
+_LATE_S: Final = 1.0
+#: Older than any call's audio can be (the claim in its address is good for as long,
+#: `apps/api/reliability/call_claims.CLAIM_FRESH_S`): a stamp that says so is not a time.
+_OLDEST_S: Final = 300.0
+#: How much is left out before its pace is judged, and the share of its length it must have taken
+#: to come to be somebody talking now.
+_PACE_AFTER_S: Final = 0.5
+_PACE_OF_SPEECH: Final = 0.5
 
 OnStop = Callable[[], Awaitable[None]]
 
@@ -174,17 +193,84 @@ def open_request(
         raise NotACallError from exc
 
 
+class LateAudio:
+    """Leaves out what the caller said while nobody was there to hear it.
+
+    Plivo streams from the moment it connects. Until our API has opened the call, and on Pipecat
+    Cloud until a copy has started, that sound waits in the socket and then comes all at once: heard
+    then, an old "hello?" cuts the agent's opening off or is answered as a turn, and puts the
+    recording's two sides apart. Plivo stamps each piece with the time in milliseconds, so after a
+    long wait (`_WAITED_S`) what is old is left out until the first piece that is not, and nothing
+    is ever left out after that: a network that stalls later in the call loses no word.
+
+    A clock that is wrong must not make the agent deaf. Sound that has been waiting comes far faster
+    than it was spoken; sound that comes at the pace of speech is live whatever its stamp says."""
+
+    def __init__(self, *, now: Callable[[], float] = time.time) -> None:
+        self._now = now
+        self._over = False
+        self._from: float | None = None
+        self._left_out_s = 0.0
+
+    @property
+    def over(self) -> bool:
+        return self._over
+
+    @property
+    def left_out_ms(self) -> int:
+        return round(self._left_out_s * 1000)
+
+    def is_old(self, stamp: object, seconds: float) -> bool:
+        if self._over:
+            return False
+        now = self._now()
+        age = self._age_s(stamp, now)
+        oldest_kept = _WAITED_S if self._from is None else _LATE_S
+        self._from = now if self._from is None else self._from
+        live = (
+            self._left_out_s >= _PACE_AFTER_S
+            and now - self._from >= self._left_out_s * _PACE_OF_SPEECH
+        )
+        if age is None or not oldest_kept < age <= _OLDEST_S or live:
+            self._over = True
+            if self._left_out_s:
+                logger.bind(ms=self.left_out_ms).info("late_audio_left_out")
+            return False
+        self._left_out_s += seconds
+        return True
+
+    @staticmethod
+    def _age_s(stamp: object, now: float) -> float | None:
+        try:
+            return now - int(str(stamp)) / 1000
+        except ValueError:
+            return None
+
+
 class _Plivo(PlivoFrameSerializer):
     """Plivo's framing, without its hang-up request: closing the stream ends the call
     (`plivo/voice-agents_audio-streaming_xml_stream.md`, "Keep Call Alive"), so the loop holds
     no carrier credential."""
 
-    def __init__(self, stream: CarrierStream) -> None:
+    def __init__(self, stream: CarrierStream, late: LateAudio) -> None:
+        self._late = late
         super().__init__(
             stream_id=stream.stream_id,
             call_id=stream.call_id,
             params=PlivoFrameSerializer.InputParams(auto_hang_up=False),
         )
+
+    async def deserialize(self, data: str | bytes) -> Frame | None:
+        # Parsed twice only until the caller is heard live.
+        if not self._late.over:
+            with suppress(ValueError, AttributeError, TypeError):
+                message = json.loads(data)
+                if message.get("event") == "media":
+                    media = message["media"] if isinstance(message.get("media"), dict) else {}
+                    seconds = len(str(media.get("payload") or "")) * 3 / 4 / SAMPLE_RATE
+                    if self._late.is_old(media.get("timestamp"), seconds):
+                        return None
+        return await super().deserialize(data)
 
 
 class _Exotel(ExotelFrameSerializer):
@@ -204,12 +290,13 @@ class _Exotel(ExotelFrameSerializer):
         return await super().deserialize(data)
 
 
-def framing(stream: CarrierStream, on_stop: OnStop) -> FrameSerializer:
-    return _Plivo(stream) if stream.carrier == "plivo" else _Exotel(stream, on_stop)
+def framing(stream: CarrierStream, on_stop: OnStop, late: LateAudio) -> FrameSerializer:
+    return _Plivo(stream, late) if stream.carrier == "plivo" else _Exotel(stream, on_stop)
 
 
 __all__ = [
     "CarrierStream",
+    "LateAudio",
     "NotACallError",
     "carrier_signature",
     "framing",
