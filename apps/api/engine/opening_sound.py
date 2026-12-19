@@ -71,7 +71,9 @@ def wanted(agent: HeldAgent) -> Wanted | None:
         return None
     # The words and the voice are read off a session and not worked out again: whatever a call
     # does to the opening before a voice has it is then done to this one too.
-    call = build_session(agent, SessionCall(ref="", direction="inbound", time_limit_s=60, values={}))
+    call = build_session(
+        agent, SessionCall(ref="", direction="inbound", time_limit_s=60, values={})
+    )
     said, speaking = call.first_words.strip(), call.speaking
     if not said or speaking.provider not in ("cartesia", "sarvam"):
         return None

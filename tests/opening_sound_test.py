@@ -14,7 +14,7 @@ import pytest
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import cartesia_voices, opening_sound, sarvam_voices
+from apps.api.engine import cartesia_voices, opening_sound, sarvam_voices, voice_sessions
 from apps.api.engine import voice_records as records
 from apps.api.engine.own_stack import STUDIO_PROVIDER
 from apps.api.engine.pipecat import PipecatEngine
@@ -113,6 +113,20 @@ async def test_a_call_opens_on_the_sound_made_when_the_agent_was_saved(
         session["speaking"]["model"],
     )
     assert (asked["output_audio_codec"], asked["speech_sample_rate"]) == ("mulaw", 8000)
+
+
+async def test_what_a_call_does_to_the_words_is_done_to_the_sound_too(
+    place: Place, loop: httpx.AsyncClient, voices: Voices, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The step that makes the opening fit to say is the session's own and not a copy here."""
+    plain = voice_sessions.fill_spoken_line
+    monkeypatch.setattr(
+        voice_sessions, "fill_spoken_line", lambda line, values: f"{plain(line, values)} Ten."
+    )
+    assert await make_opening_sound({}, {"ref": place.ref}) == "made"
+    session = await rings(loop, place.e164)
+    assert session["first_words"].endswith(" Ten.")
+    assert voices.asked[0]["text"] == session["opening"]["text"] == session["first_words"]
 
 
 async def test_it_is_made_once_and_again_only_when_the_words_or_the_voice_change(
