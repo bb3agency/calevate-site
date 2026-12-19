@@ -38,7 +38,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from datetime import date, datetime
-from typing import Annotated, Final, Literal, cast
+from typing import Annotated, Final, Literal, Self, cast
 from uuid import UUID
 
 from fastapi import (
@@ -57,15 +57,17 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.engine_catalogue_routes import PREVIEW_RESPONSES, stored_preview_response
-from apps.api.agents.gnani_offer import gnani_readiness
+from apps.api.agents.gnani_offer import gnani_readiness, named_test_accounts
 from apps.api.agents.hosted_voices import (
     MAX_AGENTS_ON_VOICE,
+    AgentOnVoice,
     CloneConsent,
     HostedVoiceRow,
     VoiceScope,
     accent_name,
     add_hosted_voice,
     agents_on_hosted_voice,
+    agents_without_their_gnani_voice,
     clone_offer_refusal,
     consent_document_key,
     count_hosted_voices,
@@ -173,6 +175,17 @@ class HostedVoiceAgentOut(Strict):
     status: str
     #: `live` | `ready` (published, not taking calls) | `not_published`.
     use: VoiceUse
+
+    @classmethod
+    def of(cls, agent: AgentOnVoice) -> Self:
+        return cls(
+            tenant_id=str(agent.tenant_id),
+            tenant_name=agent.tenant_name,
+            agent_id=str(agent.agent_id),
+            agent_name=agent.agent_name,
+            status=agent.status,
+            use=agent.use,
+        )
 
 
 class HostedVoiceAgentsOut(Strict):
@@ -339,7 +352,7 @@ class HostedVoiceOut(Strict):
             language_note=row.language_note,
             state=row.state,
             added=row.added,
-            offered=row.offered,
+            offered=row.offered_to(None),
             synced_at=row.synced_at,
             curated_at=row.curated_at,
             withdrawn_at=row.withdrawn_at,
@@ -408,6 +421,11 @@ class StudioVoicesOut(Strict):
     note: str
 
 
+class GnaniAccountOut(Strict):
+    tenant_id: str
+    name: str
+
+
 class GnaniVoicesOut(Strict):
     """Gnani's voices on the Clear level: the switch and what stands before it."""
 
@@ -429,6 +447,13 @@ class GnaniVoicesOut(Strict):
     #: Calls speaking with Gnani now, and the most that may at once; null while nobody can say.
     live_calls: int | None
     places: int
+    #: Everything but telling clients is done, so accounts may be named for testing.
+    can_test: bool
+    #: The accounts that may use these voices before they are on for every client.
+    test_accounts: list[GnaniAccountOut]
+    #: Agents set to a Gnani voice their account may not use: their calls speak in a Sarvam voice
+    #: until somebody changes it. At most `MAX_AGENTS_ON_VOICE`.
+    agents_to_change: list[HostedVoiceAgentOut]
 
 
 class HostedVoicesOut(Strict):
@@ -738,17 +763,7 @@ async def hosted_voice_agents(
     agents = await agents_on_hosted_voice(voice_id, limit=limit)
     return HostedVoiceAgentsOut(
         voice_id=voice_id,
-        agents=[
-            HostedVoiceAgentOut(
-                tenant_id=str(a.tenant_id),
-                tenant_name=a.tenant_name,
-                agent_id=str(a.agent_id),
-                agent_name=a.agent_name,
-                status=a.status,
-                use=a.use,
-            )
-            for a in agents
-        ],
+        agents=[HostedVoiceAgentOut.of(a) for a in agents],
     )
 
 
@@ -1187,6 +1202,14 @@ async def gnani_voices(session: GlobalSession, _: VoiceCurator) -> GnaniVoicesOu
         missing=found.missing,
         live_calls=await gnani_places.live(),
         places=gnani_places.places(),
+        can_test=not found.missing_to_test,
+        test_accounts=[
+            GnaniAccountOut(tenant_id=str(tenant_id), name=name)
+            for tenant_id, name in await named_test_accounts()
+        ],
+        agents_to_change=[
+            HostedVoiceAgentOut.of(agent) for agent in await agents_without_their_gnani_voice()
+        ],
     )
 
 

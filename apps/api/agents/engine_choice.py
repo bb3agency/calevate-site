@@ -102,6 +102,7 @@ async def _check_voice(
     session: AsyncSession,
     voice_id: str,
     *,
+    tenant_id: UUID | None,
     attested: frozenset[str],
     platform: str,
     kept: bool,
@@ -117,7 +118,7 @@ async def _check_voice(
             detail="The voice this agent was set to can no longer be used for calls.",
             remediation="Choose another voice for this agent.",
         )
-    if not kept and not row.offered:
+    if not kept and not row.offered_to(tenant_id):
         raise _refusal(
             VOICE_NOT_ON_OFFER,
             title="This voice is not on offer",
@@ -149,6 +150,7 @@ async def require_engine_choice(
     model_id: str | None,
     held_voice_id: str | None = None,
     for_publish: bool = False,
+    tenant_id: UUID | None = None,
 ) -> EngineRateKey:
     """Refuse a choice the engine cannot run or we cannot price; else its rate key.
 
@@ -162,7 +164,7 @@ async def require_engine_choice(
     A voice equal to `held_voice_id` — the agent's own, and every publish's — is KEPT: it
     need not still be offered, only still usable and priced (`HostedVoiceRow.keepable`),
     so an operator who stops offering a voice does not stop every agent already on it from
-    being republished (D-880). Choosing it anew needs it offered.
+    being republished (D-880). Choosing it anew needs it offered to `tenant_id`.
     """
     caps = engine.capabilities
     if own_model_of_choice(model_id) is not None:
@@ -186,6 +188,7 @@ async def require_engine_choice(
     choice = await _check_voice(
         session,
         voice_id,
+        tenant_id=tenant_id,
         attested=attested,
         platform=engine_platform_label(engine),
         kept=voice_id == held_voice_id,

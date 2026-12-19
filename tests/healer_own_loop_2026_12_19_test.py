@@ -748,17 +748,19 @@ async def test_a_refused_key_that_also_hears_callers_is_handed_over_not_switched
     assert agent is not None and agent.voice_id == clear
 
 
-@pytest.mark.parametrize("why", ["refused", "unsaved"])
-async def test_a_refused_gnani_key_moves_the_agent_because_sarvam_still_hears(
+@pytest.mark.parametrize("allowed", [True, False])
+async def test_a_failed_gnani_voice_is_moved_off_the_company_callers_heard(
     two_voices: tuple[Place, str, str, _Companies],
     shelf: CatalogueRows,
     loop: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
     paged: list[str],
-    why: str,
+    allowed: bool,
 ) -> None:
-    """And to a Sarvam voice, which costs the client nothing more, before a Studio one."""
-    live, clear, _studio, companies = two_voices
+    """A refused Gnani key is put right by a Sarvam voice, which costs the client nothing more than
+    a Studio one would, because Sarvam still hears. An account that may not use Gnani was hearing
+    Sarvam's stand-in, so it is Sarvam that failed and Gnani is sent none of its words."""
+    live, clear, studio, companies = two_voices
     gnani = await shelf.add("engine", vendor_id="gnani-v3-lakshmi", accent="te")
     async with admin_session() as session:
         await session.execute(
@@ -772,11 +774,12 @@ async def test_a_refused_gnani_key_moves_the_agent_because_sarvam_still_hears(
         )
         agent = await voices.agent_voice(session, live.agent)
     assert agent is not None
-    if why == "refused":
-        monkeypatch.setattr(get_settings(), "gnani_api_key", "gn-test")
-        companies.down["gnani"] = EngineRejectedError(status=401)
+    monkeypatch.setattr(get_settings(), "gnani_api_key", "gn-test")
+    companies.down["gnani"] = EngineRejectedError(status=401)
+    if allowed:
+        monkeypatch.setattr(get_settings(), "gnani_test_tenant_ids", str(live.tenant))
     probe = await voices.probe_voice(gnani, agent)
-    assert probe.account_refused and not voices.hears_callers(gnani)
+    assert probe.account_refused is allowed and not voices.hears_callers(gnani)
     await record_call_problem(
         live.tenant, live.agent, engine_call_id="pipecat:g", kind="voice_failed", at=None
     )
@@ -784,8 +787,10 @@ async def test_a_refused_gnani_key_moves_the_agent_because_sarvam_still_hears(
     assert (await _voice_incident(live)).last_outcome == "voice_switched"
     async with tenant_session(live.tenant) as session:
         moved = await voices.agent_voice(session, live.agent)
-    assert moved is not None and moved.voice_id == clear
-    assert (await rings(loop, live.e164))["speaking"]["provider"] == "sarvam"
+    assert moved is not None and moved.voice_id == (clear if allowed else studio)
+    assert ("gnani" in companies.asked) is allowed
+    heard = (await rings(loop, live.e164))["speaking"]["provider"]
+    assert heard == ("sarvam" if allowed else "cartesia")
 
 
 async def test_a_voice_of_the_retired_engine_cannot_be_asked(live: Place) -> None:

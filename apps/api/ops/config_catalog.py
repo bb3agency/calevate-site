@@ -767,6 +767,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Gnani is sent the words a Clear agent on its voices says, names and all. Our data "
         "agreement promises notice before a new company is used.",
     ),
+    "gnani_test_tenant_ids": _m(
+        "voice-engine",
+        "own-loop",
+        "Test Gnani on chosen accounts",
+        "Only accounts you own or that agreed: their agents' words go to Gnani.",
+        _OWN_LOOP,
+        details="These accounts can choose and hear Gnani's voices and speak calls with them before "
+        "they are on for every client. Needs the key, its price, both minutes and one voice. Taken "
+        "off, an account's agents speak in the Sarvam stand-in from their next call.",
+    ),
     "gnani_connection_limit": _m(
         "voice-engine",
         "own-loop",
@@ -2585,6 +2595,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         kind="entity_picker", source="tenants", multiple=True
     ),
     "warm_hand_over_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
+    "gnani_test_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
     "default_agent_voice_id": ControlHint(kind="entity_picker", source="client_voices"),
     "default_agent_name": ControlHint(placeholder="Anjali"),
     # Options filled from `healer/playbooks.PLAYBOOKS` by `config_controls`.
@@ -2966,6 +2977,8 @@ HIGH_RISK: Final[dict[str, str]] = {
     "from its next call. A wrong name leaves them deaf.",
     "gnani_voices_enabled": "On, clients are offered Gnani's voices. Off, agents on one speak in a "
     "Sarvam voice of the same gender from their next call.",
+    "gnani_test_tenant_ids": "Only accounts you own or that agreed: their agents' words go to "
+    "Gnani, and clients at large have not been told about it yet.",
     "own_stack_studio_tts_model": "Every Studio agent on our own keys speaks with the model you "
     "name, from its next call. A wrong name leaves them silent.",
     "bolna_backup_stt_model": "Every live agent on Bolna is republished. A wrong name is refused "

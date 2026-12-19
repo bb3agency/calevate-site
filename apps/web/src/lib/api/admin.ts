@@ -15,6 +15,7 @@ import { livePoll } from "@/lib/live/liveStatus";
 import { lookup } from "@/lib/lookup";
 import {
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -622,6 +623,19 @@ export function useTenant(tenantId: string): UseQueryResult<TenantSummary> {
     queryKey: ["admin", "tenant", tenantId],
     queryFn: () => apiRequest<TenantSummary>(adminSession(), `/v1/admin/tenants/${tenantId}`),
     enabled: Boolean(tenantId),
+  });
+}
+
+/** The names of these accounts by id, for a screen that holds only their ids. One not read yet,
+ *  or that cannot be, is absent. */
+export function useTenantNames(tenantIds: readonly string[]): Record<string, string> {
+  return useQueries({
+    queries: tenantIds.map((tenantId) => ({
+      queryKey: ["admin", "tenant", tenantId],
+      queryFn: () => apiRequest<TenantSummary>(adminSession(), `/v1/admin/tenants/${tenantId}`),
+    })),
+    combine: (reads) =>
+      Object.fromEntries(reads.flatMap((read) => (read.data ? [[read.data.id, read.data.name]] : []))),
   });
 }
 

@@ -41,6 +41,7 @@ from whyb_shared.languages import find_language, offered_language_tags
 from apps.api.agents.hosted_voices import (
     HostedVoiceRow,
     add_hosted_voice,
+    is_gnani_voice,
     list_hosted_voices,
     parse_hosted_voice_id,
     set_hosted_curation,
@@ -59,6 +60,7 @@ from apps.api.core.stepup import StepUpGate
 from apps.api.engine import engine_named, on_engine
 from apps.api.engine.carriers import callback_address, carrier
 from apps.api.engine.catalogue import HostsVoices
+from apps.api.engine.gnani_voices import gnani_ready, gnani_test_accounts
 from apps.api.engine.loop_health import read_loop_health
 from apps.api.engine.own_stack import KeyHeld, read_bolna_account, read_bolna_keys
 from apps.api.ops import engine_switch as switch
@@ -237,6 +239,9 @@ def _is_clear_here(engine: EngineName, row: HostedVoiceRow) -> bool:
         and row.sold
         and row.withdrawn_at is None
         and speaks_here(engine, row.voice_id)
+        # A Gnani voice is on this screen once it is one every client may be offered; until then
+        # the Voices page has its steps.
+        and (gnani_ready(None) or not is_gnani_voice(row.voice_id))
     )
 
 
@@ -248,7 +253,7 @@ async def _voices(session: AsyncSession, engine: EngineName) -> SetupVoicesOut:
                 label=row.label,
                 gender=row.shelf_gender,
                 language=row.native_language,
-                offered=row.offered,
+                offered=row.offered_to(None),
             )
             for row in await list_hosted_voices(session, scope="all")
             if _is_clear_here(engine, row)
@@ -531,7 +536,10 @@ async def _own_accounts(cfg: Settings) -> list[SetupProbeOut]:
     asked = [
         (key, label)
         for key, label in _OWN_ACCOUNTS
-        if key != "gnani_api_key" or cfg.gnani_voices_enabled or cfg.gnani_api_key
+        if key != "gnani_api_key"
+        or cfg.gnani_api_key
+        or cfg.gnani_voices_enabled
+        or gnani_test_accounts()
     ]
     return list(await asyncio.gather(*(ask(key, label) for key, label in asked)))
 

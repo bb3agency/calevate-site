@@ -228,7 +228,8 @@ async def _audition(tenant_id: UUID, agent_id: UUID, voice_id: str) -> _Words:
     the first of those with words. The agent's saved speed and emotion are kept, so it sounds
     as it would once chosen."""
     async with untenanted_session() as session:
-        offered = {row.voice_id: row for row in await offered_hosted_voices(session)}
+        rows = await offered_hosted_voices(session, tenant_id=tenant_id)
+        offered = {row.voice_id: row for row in rows}
     row = offered.get(voice_id)
     if row is None:
         raise ProblemError.not_found("Voice")

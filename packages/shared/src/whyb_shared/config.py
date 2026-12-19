@@ -503,7 +503,7 @@ class Settings(BaseSettings):
     #: one is handed to Bolna to hold.
     sarvam_voice_api_key: str | None = None
     #: A Gnani key (app.gnani.ai), for the Clear voices our own call loop speaks on it. Used only
-    #: while `gnani_voices_enabled`.
+    #: while `gnani_voices_enabled`, or by the accounts of `gnani_test_tenant_ids`.
     gnani_api_key: str | None = None
     #: Clients may be offered Gnani's voices and calls may speak on them. Off until an operator has
     #: the key, the price, a voice and the founder's word on the disclosure. Turned off with agents
@@ -512,6 +512,11 @@ class Settings(BaseSettings):
     #: Clients have been told that Gnani will be sent what their agents say (DPA clause 5), as an
     #: operator records it. `gnani_voices_enabled` cannot be switched on before.
     gnani_disclosed: bool = False
+    #: The accounts that may choose and speak with Gnani's voices before they are on for every
+    #: client, so that somebody can hear them on a real phone: comma-separated ids, ours or ones
+    #: that agreed, because clients at large have not been told yet. A string for
+    #: `retrieval_shadow_tenant_ids`' reason; a malformed id is dropped.
+    gnani_test_tenant_ids: str | None = Field(default=None, max_length=2000)
     #: How many Gnani sockets our account may hold at once (20 on their Free and Pay as you go
     #: plans: docs.gnani.ai `resources/limits-and-billing`, read 19 Dec 2026; an Enterprise contract
     #: states its own), and how many of them are left free: a caller who cuts in is given a new

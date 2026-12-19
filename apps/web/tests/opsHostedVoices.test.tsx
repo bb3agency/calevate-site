@@ -28,10 +28,12 @@ import {
   type HostedVoices,
   type StudioVoices,
 } from "@/lib/api/opsHostedVoices";
+import type { ConfigField } from "@/lib/api/opsConfig";
 import { OPS_VOICES_REFRESH_PATH } from "@/lib/api/opsVoices";
 import { OPS_PREVIEW_PATH, previewUrl } from "@/lib/api/voicePreview";
 
 import { expectNoA11yViolations } from "./a11y";
+import { SELF_SERVE_PRICE_META, control, placed } from "./fixtures/opsConfig";
 import { HOSTED_VOICES_PROBE_PATH, NOT_HOSTED } from "./fixtures/sharedReads";
 import { problem, renderAdminPage, type Routes } from "./harness";
 
@@ -220,6 +222,31 @@ const GNANI_OFF: GnaniVoices = {
   missing: ["Attest what Gnani's voice costs."],
   live_calls: 0,
   places: 18,
+  can_test: false,
+  test_accounts: [],
+  agents_to_change: [],
+};
+
+const TEST_ACCOUNTS_FIELD: ConfigField = {
+  key: "gnani_test_tenant_ids",
+  env_var: "GNANI_TEST_TENANT_IDS",
+  value: null,
+  source: "default",
+  default: null,
+  has_default: true,
+  kind: "string",
+  options: [],
+  editable: true,
+  applies: "live",
+  caveat: null,
+  etag: '"0"',
+  updated_by: null,
+  updated_at: null,
+  note: null,
+  ...SELF_SERVE_PRICE_META,
+  nullable: true,
+  control: control("entity_picker", { source: "tenants", multiple: true, risk: "high" }),
+  ...placed("voice-engine", "own-loop", "Test Gnani on chosen accounts"),
 };
 
 const ALL_PATH = `${OPS_HOSTED_PATH}?scope=all`;
@@ -872,6 +899,43 @@ describe("Gnani voices", () => {
     const gnani = within(await card());
     expect(gnani.getByText("On")).toBeTruthy();
     expect(gnani.getByText("3 of 18 calls at once in use")).toBeTruthy();
+  });
+
+  it("lets named accounts test it before clients are told, picked by name", async () => {
+    const ours = "0192f0aa-1111-7000-8000-000000000001";
+    const ready = { ...GNANI_OFF, price_inr_per_kchar: "2.124", voices_on: 1, can_test: true };
+    const page = renderAdminPage(
+      <VoicesPage />,
+      routes({
+        [OPS_GNANI_VOICES_PATH]: ready,
+        "/v1/ops/config": { fields: [TEST_ACCOUNTS_FIELD], sections: [], config_version: 1 },
+        "/v1/admin/tenants?sort=name": { total: 1, rows: [{ id: ours, name: "Sri Stores", slug: "sri" }] },
+        [`PUT /v1/ops/config/${TEST_ACCOUNTS_FIELD.key}`]: { field: TEST_ACCOUNTS_FIELD, previous: null, recorded: true },
+      }),
+    );
+    const gnani = within(await card());
+    expect(gnani.getByText(/Only accounts you own or that agreed/)).toBeTruthy();
+    fireEvent.click(gnani.getByRole("button", { name: "Choose accounts" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Sri Stores/ }));
+    fireEvent.change(screen.getByLabelText("Why are you changing it?"), { target: { value: "Hear it" } });
+    fireEvent.change(screen.getByLabelText(/Type/), { target: { value: "1 selected" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() => {
+      const sent = page.calls.find((call) => call.method === "PUT");
+      expect(JSON.parse(sent?.body ?? "{}")).toEqual({ value: ours, reason: "Hear it" });
+      expect(sent?.headers["X-Confirm-Action"]).toBe("set_config:gnani_test_tenant_ids");
+    });
+  });
+
+  it("waits for the steps before testing, and names the agents left on the stand-in", async () => {
+    const agent = {
+      tenant_id: "t1", tenant_name: "Ravi Motors", agent_id: "a1", agent_name: "Meera", status: "live", use: "live" as const,
+    };
+    renderAdminPage(<VoicesPage />, routes({ [OPS_GNANI_VOICES_PATH]: { ...GNANI_OFF, agents_to_change: [agent] } }));
+    const gnani = within(await card());
+    expect(gnani.getByText("Do the steps above first, except telling clients.")).toBeTruthy();
+    expect(gnani.getByText("1 agent needs another voice")).toBeTruthy();
+    expect(gnani.getByRole("link", { name: "Meera" }).getAttribute("href")).toBe("/admin/tenants/t1/agents");
   });
 
   it("names the company behind each voice for an operator", () => {

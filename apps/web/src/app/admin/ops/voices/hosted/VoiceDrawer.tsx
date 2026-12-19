@@ -192,6 +192,13 @@ function ListenSection({ voice }: { voice: HostedVoice }) {
   );
 }
 
+/** Why an enabled voice is on no client's list, when the server named no ground of its own. */
+function notOfferedWhy(voice: HostedVoice): string {
+  return voice.withdrawn_at === null && voice.company === "Gnani"
+    ? "Gnani voices are not on for every client"
+    : "it is not on the platform any more";
+}
+
 function OfferSection({ voice }: { voice: HostedVoice }) {
   const add = useAddHostedVoice();
   const setState = useSetHostedState();
@@ -245,7 +252,7 @@ function OfferSection({ voice }: { voice: HostedVoice }) {
             label={state?.label ?? voice.state}
             hint={
               enabledNotOffered
-                ? `Switched on, but not offered: ${voice.clone_blocker ?? blocked ?? "it is not on the platform any more"}.`
+                ? `Switched on, but not offered: ${voice.clone_blocker ?? blocked ?? notOfferedWhy(voice)}.`
                 : blocked && voice.state !== "enabled"
                   ? `${state?.meaning ?? ""} ${blocked}.`
                   : state?.meaning

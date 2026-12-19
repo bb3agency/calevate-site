@@ -139,7 +139,7 @@ def nearest(
 
 
 async def choose_voice_here(
-    session: AsyncSession, *, agent_id: UUID, voice_id: str, language: str
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, voice_id: str, language: str
 ) -> str:
     """The voice to give an agent that speaks `voice_id` on an engine that cannot: the one it
     was paired with last time, while it is still usable, else the nearest one on offer. Reads
@@ -152,7 +152,7 @@ async def choose_voice_here(
         return paired
     found = nearest(
         rank_voices(
-            await offered_hosted_voices(session),
+            await offered_hosted_voices(session, tenant_id=tenant_id),
             rung="clear",
             engine=engine,
             language=language,
@@ -189,7 +189,7 @@ async def settle_voice(
     ):
         return voice_id
     chosen = await choose_voice_here(
-        session, agent_id=agent_id, voice_id=voice_id, language=language
+        session, tenant_id=tenant_id, agent_id=agent_id, voice_id=voice_id, language=language
     )
     await record_voice_move(
         session, tenant_id=tenant_id, agent_id=agent_id, from_voice=voice_id, to_voice=chosen

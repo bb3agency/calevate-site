@@ -153,7 +153,7 @@ async def test_a_voice_of_the_agents_own_language_comes_before_a_matching_tone(
     telugu = await _add(voices, _sarvam("te"), gender="male", tones=("warm",), accent="te")
     on_offer = {telugu}
 
-    async def offered(session: Any) -> list[Any]:
+    async def offered(session: Any, **_: Any) -> list[Any]:
         rows = await list_hosted_voices(session, scope="all")
         return [row for row in rows if row.voice_id in on_offer]
 
@@ -197,7 +197,7 @@ async def test_a_stand_in_the_next_engine_lacks_is_replaced_and_its_own_voice_co
             [{"v": own, "e": "bolna"}, {"v": on_bolna, "e": "pipecat"}],
         )
 
-    async def offered(session: Any) -> list[Any]:
+    async def offered(session: Any, **_: Any) -> list[Any]:
         rows = await list_hosted_voices(session, scope="all")
         return [r for r in rows if r.voice_id in {on_bolna} and r.withdrawn_at is None]
 
@@ -318,7 +318,9 @@ async def test_only_voices_this_engine_speaks_are_offered(voices: CatalogueRows)
     for engine in ("bolna", "pipecat"):
         with on_engine(engine):  # type: ignore[arg-type]
             async with untenanted_session() as session:
-                offered = {row.voice_id for row in await offered_hosted_voices(session)}
+                offered = {
+                    row.voice_id for row in await offered_hosted_voices(session, tenant_id=None)
+                }
         assert offered & {old, sarvam, studio} == {sarvam, studio}
     assert speaks_here("pipecat", sarvam) and not speaks_here("pipecat", old)
 
