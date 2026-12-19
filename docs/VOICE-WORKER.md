@@ -38,6 +38,8 @@ carrier in -> hearing -> Ear -> caller's turns -> Turns -> model -> SpokenGuard 
 | `voice_worker/carrier.py` | The two carriers' first message, our claim, the framing |
 | `voice_worker/api_client.py` | Our API: open, report, hand-over, tools, the recording |
 | `voice_worker/providers.py` | Sarvam, Gemini and Cartesia, and where Pipecat's own services are overridden |
+| `voice_worker/gemini_turns.py` | A request to Gemini in the shape Google takes, and the second one beside a slow answer |
+| `voice_worker/shapes.py` | Asks the real model whether it takes every request a call can make |
 | `voice_worker/stages.py` | The three points where a call is watched |
 | `voice_worker/turn_taking.py` | Has the caller finished, are they only listening, is it the agent's own voice |
 | `voice_worker/manners.py` | When it opens, waits, asks, recovers and hangs up: one clock |
@@ -101,9 +103,18 @@ before a release", says what it covers.
 - **Goodbye.** `end_call` closes the line 1.5 seconds after the goodbye
   (`own_loop_goodbye_wait_ms`), unless the caller speaks.
 - **A question nobody answered** is asked once more after `reask_after_ms`, in other words, by the
-  model. The quiet is counted from the first time of asking.
+  model. The quiet is counted from the first time of asking. An opening's question counts also when
+  the recording notice follows it.
+- **The waiting line of a business's own action** is in the transcript and not in the conversation,
+  as a filler is: after the action's answer the model reads it as a reply already begun.
 - **A wait** is covered by one of the client's filler lines after `filler_after_ms`, and by another
-  `filler_repeat_ms` after the first, while a tool runs too.
+  `filler_repeat_ms` after the first. It is one wait however many steps the answer takes: a tool that
+  starts or ends does not begin it again. An answer that is being looked up takes the model twice, so
+  it is covered sooner, `own_loop_lookup_filler_ms` (2,200) after the caller's last sound: half a
+  second past an ordinary reply, which never has a line this early.
+- **Something done while the caller talked** (a booking, a message sent) is told at the next quiet
+  moment, unless a reply asked for since then has told it. What a search found is not: they have gone
+  on from that question.
 - **Background sound** runs under the whole call when the client chose one. Only the agent's own
   sound counts as speech, and the recording holds both.
 - **Silence.** The nudge comes after `nudge_after_s` of quiet, up to `nudge_count` times; the line
@@ -181,8 +192,8 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 
 | What fails | What the caller hears |
 |---|---|
-| Gemini is slow | The filler line; a second request after 3 seconds |
-| Gemini errors or answers nothing | A second try at once; then "could you say it again?"; twice in a row, an apology and the end |
+| Gemini is slow | Nothing, most times: the same question is asked again beside the first after 1.2 seconds and whichever speaks first is said ("A second request", below). Else the filler line |
+| Gemini errors or answers nothing | A second try at once, of another model where one is chosen; then "could you say it again?"; twice in a row, an apology and the end |
 | Sarvam's hearing drops | Nothing: it reopens, and up to 8 seconds spoken meanwhile are heard |
 | Hearing cannot be reached | An apology and the end |
 | The voice drops or makes no sound | The sentence again, on a new socket |
@@ -203,6 +214,34 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | The business already has its share of the places | The same, for that caller |
 | The process is down when we would place a call | Nobody is rung; the person is tried again once it answers |
 | The process hangs | A thread ends it after half a minute, and the row above applies |
+
+### A second request
+
+Most answers begin in about a second and one in ten takes much longer. With no word by
+`own_loop_second_request_ms` (1,200; 0 is off) the question is asked again beside the first, and the
+other is dropped when one speaks, before anything of it is read: nothing is said twice and no action
+runs twice. Off, or with none left, a slow answer is given up after three seconds and asked again.
+
+- **Which model.** `own_loop_second_model`, another Gemini model on the same key, where one is chosen;
+  else the same. It is also asked at once when the first fails with a 5xx or a 429, because Google's
+  limits are each model's own. Saving it is refused until its price is attested, and a price taken
+  away later stops it on the next call. What it answers is metered at its own price
+  (`CallReport.second_model`, `CallSpend.second_model_*`).
+- **The limit.** At most `own_loop_second_request_share_pct` (25) for each hundred answers, over the
+  whole process, and none for half a minute after a 429. On Pipecat Cloud a process is one call.
+- **The cost.** Google bills nothing for a request dropped before its first piece, and may bill one
+  dropped later up to that piece (aistudio.google.com/docs/billing, read 19 Dec 2026), so what is
+  counted of a dropped one is what Google had counted.
+- The report says how often it was asked and how often it spoke first (`second_requests`,
+  `second_requests_won`).
+
+### What Google refuses
+
+Google checks a whole request before it answers any of it, and one fault in it ends the call: Pipecat
+takes a 400 for permanent. So a tool that takes nothing is declared without its empty object
+(`gemini_turns.GeminiTurns`), and the agent's words and the tool it then calls go as one turn. The
+doubles refuse what Google is known to (`doubles.refused_by_google`, each rule with its source), and
+`python -m voice_worker.measure --shapes` asks the real model about every request a call can make.
 
 ### A Gnani voice
 
@@ -304,7 +343,7 @@ they always did.
 - `spoken_characters` is every character sent to a voice, the spaces between sentences, fillers and
   words nobody heard included, because that is what is billed. `heard_seconds` is the audio sent to
   Sarvam. `input_tokens` includes `cached_input_tokens`. A model request abandoned before its first
-  words counts nothing, though Google may bill its input.
+  piece counts nothing, and Google bills nothing for it.
 - The recording is 16-bit stereo WAV at 8 kHz, the caller left and the agent right, about 2 MB a
   minute, sent with `Content-Type: audio/wav`. An address signed for another type refuses it.
 - `prompt_sha256` is of the text the model service holds, read back from it.

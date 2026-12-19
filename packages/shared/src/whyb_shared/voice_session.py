@@ -136,6 +136,14 @@ class ThinkingConfig(BaseModel):
     model: str
     temperature: float = Field(ge=0, le=2)
     max_tokens: int = Field(ge=50, le=4000)
+    #: With no word of an answer by now the same question is asked again beside the first, and the
+    #: one that speaks first is said. 0, which an API that does not say means, never.
+    second_after_ms: int = Field(default=0, ge=0, le=3000)
+    #: The most of those for each hundred answers, over the whole process.
+    second_share_pct: int = Field(default=25, ge=0, le=100)
+    #: Another model of the same key, asked in the first one's place where it is slow or fails.
+    #: None asks the same model.
+    second_model: str | None = None
 
 
 class StandInVoice(BaseModel):
@@ -182,6 +190,13 @@ class SessionKeys(BaseModel):
 END_CALL: Final = "end_call"
 VOICEMAIL: Final = "voicemail_reached"
 HAND_OVER: Final = "transfer_call_to_team"
+#: What the model is told of the first, on a call and in the practice chat.
+END_CALL_ASK: Final = (
+    "Hang up. Call it in the same reply as your goodbye, once the person has what they need or "
+    "asks to stop. Never call it without a goodbye."
+)
+#: What it is answered when it hangs up without one.
+END_CALL_NO_GOODBYE: Final = "Say a short goodbye now. The line closes after it."
 LINE_TOOLS: Final = frozenset({END_CALL, VOICEMAIL, HAND_OVER})
 
 
@@ -197,7 +212,8 @@ class SessionTool(BaseModel):
     required: list[str]
     url: str
     headers: dict[str, SecretStr]
-    #: Said while it runs, when the tool may take longer than a breath.
+    #: Said while it runs, when the tool may take longer than a breath. A waiting line: in the
+    #: transcript, and not among the model's own words.
     say_before: str | None = None
 
 
@@ -248,6 +264,10 @@ class CallManners(BaseModel):
     filler_after_ms: int = Field(ge=200, le=10_000)
     #: The quiet after one filler before the next.
     filler_repeat_ms: int = Field(default=2500, ge=500, le=20_000)
+    #: How long after the caller's last sound a filler covers a turn in which something is looked
+    #: up, which takes the model twice. None, or longer than `filler_after_ms` makes it, waits as
+    #: any other turn does.
+    lookup_filler_after_ms: int | None = Field(default=None, ge=500, le=10_000)
     leave_on_voicemail: bool = False
     #: With `leave_on_voicemail`, the opening (and the notices in it) is held until the other side
     #: is known to be a person, so a mailbox never records it. Off, the model alone decides.
@@ -388,6 +408,9 @@ class MeasureRequest(BaseModel):
     #: Our catalogue id of a voice clients are offered.
     voice_id: str | None = Field(default=None, max_length=200)
     language: str | None = Field(default=None, max_length=16, pattern=r"^[a-z]{2}-[A-Z]{2}$")
+    #: The session with every tool an agent can hold, for the check of the request's shape
+    #: (`voice_worker/shapes`). None, and not False, so an API from before it is never sent it.
+    tools: Literal[True] | None = None
 
 
 #: The most the founder's edited word lists may add to a session, as JSON. The whole shipped file is
@@ -445,6 +468,11 @@ class CallSpend(BaseModel):
     #: Characters said by the stand-in voice after the agent's own failed (`spoken_characters`
     #: holds none of them): another provider on another price, metered as its own leg.
     stand_in_characters: int = Field(default=0, ge=0)
+    #: What `CallReport.second_model` used (the counts above hold none of it): another model on
+    #: another price, metered as its own leg.
+    second_model_input_tokens: int = Field(default=0, ge=0)
+    second_model_cached_tokens: int = Field(default=0, ge=0)
+    second_model_output_tokens: int = Field(default=0, ge=0)
 
 
 class ServiceTiming(BaseModel):
@@ -524,6 +552,11 @@ class CallReport(BaseModel):
     #: that answer was the one said.
     second_answers_asked: int = Field(default=0, ge=0)
     second_answers_said: int = Field(default=0, ge=0)
+    #: How often the model was asked again because it was slow or failed, how often that answer came
+    #: first, and the other model it was asked of; empty when it was the same one.
+    second_requests: int = Field(default=0, ge=0)
+    second_requests_won: int = Field(default=0, ge=0)
+    second_model: str = Field(default="", max_length=100)
     #: The thinking lines said on the call, each once: the client's own lines, which are in the
     #: turns and are no habit of the agent's.
     fillers: list[Annotated[str, Field(max_length=500)]] = Field(
@@ -534,6 +567,8 @@ class CallReport(BaseModel):
 __all__ = [
     "EDITED_WORDS_MAX",
     "END_CALL",
+    "END_CALL_ASK",
+    "END_CALL_NO_GOODBYE",
     "HAND_OVER",
     "HAND_OVER_REASON",
     "HAND_OVER_REASON_ASK",

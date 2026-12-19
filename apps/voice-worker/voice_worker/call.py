@@ -512,6 +512,9 @@ class Call:
             stand_in_why=self.ledger.stand_in_why,
             speech_stops=self._watch.stops(),
             fillers=self.ledger.fillers(),
+            second_requests=self.ledger.second_requests,
+            second_requests_won=self.ledger.second_requests_won,
+            second_model=self._session.thinking.second_model or "",
             second_answers_asked=self._guard.asked_again if self._guard is not None else 0,
             second_answers_said=self._guard.said_again if self._guard is not None else 0,
         )

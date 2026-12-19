@@ -335,6 +335,19 @@ def in_call_model(cfg: AgentConfig) -> str:
     return cfg.engine_own_model or get_settings().in_call_model_default
 
 
+def second_model(cfg: AgentConfig) -> str | None:
+    """The other model asked where the agent's own is slow or fails: the console's choice, while
+    it may still run on our key and costs what somebody attested (hard rule 7). None asks the
+    agent's own again."""
+    # Imported here: `agents` reads this package.
+    from apps.api.agents.own_model import second_model_refused
+
+    chosen = get_settings().own_loop_second_model
+    if chosen is None or chosen == in_call_model(cfg) or second_model_refused(chosen) is not None:
+        return None
+    return chosen
+
+
 def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]:
     """Every value a dial fills into the prompt, each platform field present.
 
@@ -382,6 +395,7 @@ __all__ = [
     "preview_line",
     "ran_on",
     "read_bolna_keys",
+    "second_model",
     "spoken_voice",
     "with_call_frame",
 ]

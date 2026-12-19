@@ -539,8 +539,8 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
     # --- THE GOOGLE LEG: TWO DURABLE AND SAFE, TWO REFUSED ON A TRAP ------------------
     #
     # ⚠ **NEITHER GA ROW CARRIES 2026-10-16, AND NOTHING MAY PUT IT BACK.** That date is a
-    # dated PREVIEW snapshot's (`gemini-2.5-flash-preview-09-25`), never the GA identifier's;
-    # Google's deprecations page lists both GA ids with no shutdown date. It sat here once on
+    # dated PREVIEW snapshot's (`gemini-2.5-flash-preview-09-25`), never the GA identifier's.
+    # Flash was shut down on 2026-12-01; Flash-Lite has no date. The wrong date sat here once on
     # REPORTED evidence, was read back out of this file as if it were fact, and reached an
     # evidence doc and a lane brief as the premise for withdrawing the whole Google leg —
     # the laundering-by-repetition hard rule 11 forbids.
@@ -548,34 +548,21 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
         model="gemini-2.5-flash",
         provider="google",
         version="2.5 GA",
-        retires_on=None,
-        retirement_stance="none-announced",
-        stage="GA, restricted to prior users",
+        retires_on=date(2026, 12, 1),
+        retirement_stance="dated",
+        stage="Shut down; requests are answered by gemini-3.5-flash-lite",
         access_restriction=_GOOGLE_25_PRIOR_USERS_ONLY,
-        # NO REPLACEMENT IS NAMED, because there is no successor anything could be
-        # configured onto: every `gemini-3.*` model is refused in `LLM_MODELS` on the
-        # vendor's own "do not support full thinking-off", and `gemini-3.6-flash` — the
-        # obvious candidate — is not on the engine's published supported-model list at all,
-        # only in its OSS thinking map. `None` means this model needs no replacement and
-        # none exists today.
-        replacement=None,
+        replacement="gemini-3.5-flash-lite",
         offered_in_region=frozenset(),
         retirement=Evidence(
-            source="ai.google.dev/gemini-api/docs/deprecations (page updated 2026-10-12 UTC)",
-            read_on=_GOOGLE_READ_ON,
+            source="aistudio.google.com/docs/deprecations (ai.google.dev redirects there)",
+            read_on=date(2026, 12, 19),
             verified=True,
             note=(
-                "VENDOR-PUBLISHED: Google's own deprecations page lists the GA identifier "
-                "with NO shutdown date, 'not deprecated' and served 'until further notice' "
-                "(read 2026-10-15; first founder-relayed 2026-08-23). ⚠ IT SUPERSEDES A WRONG "
-                "DATE THAT WAS IN THIS FILE — 2026-10-16, REPORTED from search summaries, "
-                "which conflated the GA id with dated preview snapshots "
-                "(`gemini-2.5-flash-preview-05-20` shut 2025-11-18, "
-                "`gemini-2.5-flash-preview-09-25` shuts 2026-02-17). Google's shutdown dates "
-                "are also published as the EARLIEST possible retirement rather than a "
-                "commitment, so 'none announced' is the strongest state this identifier can "
-                "be in and is not a guarantee of longevity. ai.google.dev is egress-blocked "
-                f"here, so CI cannot re-check this line. {_FOUNDER}."
+                "VENDOR-PUBLISHED: released 2025-06-17, shutdown 2026-12-01, replacement "
+                "gemini-3.5-flash-lite. 'Effective December 1, 2026, the endpoint automatically "
+                "routes API requests to gemini-3.5-flash-lite', at that model's rates. The page "
+                "had no date for it when read on 2026-10-15."
             ),
         ),
         availability=Evidence(

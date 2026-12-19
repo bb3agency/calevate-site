@@ -128,8 +128,8 @@ def test_the_screen_frame_follows_the_device_the_steps_name() -> None:
 
 def test_letters_rules_follow_the_agents_languages() -> None:
     english = _layers(_cfg(language_primary="en-IN"))["how_to_speak"]
-    assert "a few words never switch." in english
-    telugu = _layers(_cfg())["how_to_speak"]
+    assert "Speak only English" in english and WRITTEN_FORM_RULE not in english
+    telugu = _layers(_cfg(languages_extra=["en-IN"]))["how_to_speak"]
     assert WRITTEN_FORM_RULE in telugu
     assert "your language in English letters never switch" in telugu
     mixed = _layers(_cfg(language_primary="en-IN", languages_extra=["hi-IN"]))["how_to_speak"]

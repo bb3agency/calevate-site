@@ -342,3 +342,24 @@ async def test_a_tool_that_answers_after_the_last_line_is_not_spoken_over_it(
     assert report["end_reason"] == "shut_down"
     sent = VoiceSession.model_validate(call.session)
     assert said_by(report, "agent") == [OPENING, line_for("trouble", sent)]
+
+
+async def test_a_booking_that_finishes_late_is_told_without_being_asked_for(stand: Stand) -> None:
+    key, call = with_tools(
+        stand,
+        Reply(calls=[("book_visit", {"day": "Friday"})]),
+        "In the morning, then.",
+        "Your visit is booked.",
+        words=("come on friday", "in the morning please"),
+    )
+    call.tool_wait_s = 4.0
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await asyncio.sleep(1.5)
+    phone.say(0.6)
+    await phone.until_agent_stops(quiet_s=3.0)
+    await phone.hang_up()
+    report = await report_of(call)
+    assert said_by(report, "agent")[-1].endswith("Your visit is booked.")
+    assert len(call.tools) == 1 and len(call.asked) == 3

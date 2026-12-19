@@ -103,10 +103,9 @@ _LEAD_CLOSE_INSTRUCTION: Final = (
     "Read back once: weekday, date, time and place. Then the true next step: noted for the "
     "team to confirm, unless your booking tool booked it. Then close."
 )
-#: The close of a call that booked nothing: there is no weekday, date or place to read back.
-_AGREED_CLOSE_INSTRUCTION: Final = (
-    "Read back once what was agreed and what happens next. Then close."
-)
+#: The close of a call that booked nothing: there is no weekday, date or place to read back, and the
+#: platform's own rule is one line and no recap (`whyb_shared.engine._CLOSE_BULLET`).
+_AGREED_CLOSE_INSTRUCTION: Final = "Say in one line what happens next. Then close."
 #: The value step (D-945): what it says is a fact of the business, so it has no example line
 #: even where the business writes the others.
 VALUE_STEP_TITLE: Final = "Say one thing that fits"

@@ -115,13 +115,20 @@ def test_the_defaults_are_assistant_models_and_stay_refused_on_calls() -> None:
         assert entry.retirement.verified
 
 
-def test_the_25_models_stay_selectable_and_carry_googles_restriction() -> None:
-    """D-786 records the restriction and moves nothing on the 2.5 entries; the in-call
-    default left them (D-817, `own_model_call_cache_test`)."""
-    for model in (GEMINI_25_FLASH_LITE, "gemini-2.5-flash"):
-        assert model in SELECTABLE_LLM_MODELS
-        restriction = MODEL_LIFECYCLE[model].access_restriction
-        assert restriction and "actively used them in the past" in restriction
+def test_25_flash_lite_stays_selectable_and_carries_googles_restriction() -> None:
+    """D-786 records the restriction and moves nothing on the entry; the in-call default left it
+    (D-817, `own_model_call_cache_test`)."""
+    assert GEMINI_25_FLASH_LITE in SELECTABLE_LLM_MODELS
+    restriction = MODEL_LIFECYCLE[GEMINI_25_FLASH_LITE].access_restriction
+    assert restriction and "actively used them in the past" in restriction
+
+
+def test_25_flash_is_withdrawn_since_google_shut_it_down() -> None:
+    """Google answers for it with another model at another price, so a call priced on it would be
+    metered wrong."""
+    entry = MODEL_LIFECYCLE["gemini-2.5-flash"]
+    assert (entry.retires_on, entry.replacement) == (date(2026, 12, 1), "gemini-3.5-flash-lite")
+    assert "gemini-2.5-flash" not in OFF_CALL_LLM_MODELS | SELECTABLE_LLM_MODELS
 
 
 def test_off_call_only_needs_a_model_that_is_not_selectable() -> None:

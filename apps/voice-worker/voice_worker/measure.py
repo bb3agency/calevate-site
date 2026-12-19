@@ -3,6 +3,9 @@
 
     python -m voice_worker.measure          shows what a run would spend, and spends nothing
     python -m voice_worker.measure --yes    runs it: the table on stderr, the JSON on stdout
+    python -m voice_worker.measure --shapes --yes
+                                            no call: asks whether Google takes every request a call
+                                            can make (`shapes`)
     python -m voice_worker.measure --yes --remote <Pipecat Cloud generic WebSocket address>
                                             the same, run inside a Pipecat Cloud session
 
@@ -81,6 +84,7 @@ from voice_worker.providers import (
     stand_in_link,
 )
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings, settings
+from voice_worker.shapes import check_shapes, requests_made, shapes_report, shapes_table
 from voice_worker.voice_links import VoiceLink
 
 #: One frame of the carrier's stream: 20 ms (`plivo/.../audio-streaming-reference.md`, `media`:
@@ -750,6 +754,7 @@ class Options:
     where: str = "unstated"
     confirmed: bool = False
     network: bool = True
+    shapes: bool = False
 
 
 def machine(where: str) -> dict[str, Any]:
@@ -770,6 +775,8 @@ async def measure(cfg: WorkerSettings, options: Options, say: Say) -> dict[str, 
     """One run. Says what it will spend; with `confirmed` runs it and returns the report, else
     returns None having spent nothing."""
     session = await fetch_session(cfg, options.request)
+    if options.shapes:
+        return await measure_shapes(cfg, session, options, say)
     lines = caller_lines(session.speaking.language)
     prompt_tokens = await count_prompt(session, cfg)
     spend = spend_before(session, lines, options.turns, prompt_tokens)
@@ -841,8 +848,29 @@ async def measure(cfg: WorkerSettings, options: Options, say: Say) -> dict[str, 
     )
 
 
+async def measure_shapes(
+    cfg: WorkerSettings, session: VoiceSession, options: Options, say: Say
+) -> dict[str, Any] | None:
+    count = requests_made(session)
+    await say(
+        f"This asks {session.thinking.model} {count} short questions on our own key, one for each "
+        "model with the whole instructions, and nothing of the voice or the hearing."
+    )
+    if not session.tools:
+        await say(
+            "Our API sent none of the business's tools: it is older than this check, so only the "
+            "loop's own are asked about."
+        )
+    if not options.confirmed:
+        await say("Nothing was spent. Run it again with --yes to ask.")
+        return None
+    return shapes_report(await check_shapes(cfg, session))
+
+
 def summary(result: Mapping[str, Any]) -> str:
     """The table, with what it ran on and what it spent above it."""
+    if "shapes" in result:
+        return shapes_table(dict(result))
     from voice_worker.latency import Figures
 
     providers, spend = result["providers"], result["spend"]
@@ -893,6 +921,7 @@ def options_of(asked: Mapping[str, Any]) -> Options:
         request=MeasureRequest.model_validate(asked.get("request") or {}),
         where=str(asked.get("where") or "pipecat-cloud"),
         confirmed=bool(asked.get("confirmed")),
+        shapes=bool(asked.get("shapes")),
         network=bool(asked.get("network", True)),
     )
 
@@ -935,6 +964,7 @@ def remote_address(url: str, options: Options) -> str:
             "request": options.request.model_dump(mode="json", exclude_none=True),
             "where": options.where,
             "confirmed": options.confirmed,
+            "shapes": options.shapes,
             "network": options.network,
         }
     }
@@ -977,6 +1007,9 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--out", default="-", help="the JSON report's file; - is standard output")
     parser.add_argument("--no-network", action="store_true", help="skip the connection times")
     parser.add_argument("--remote", help="a Pipecat Cloud generic WebSocket address to run it in")
+    parser.add_argument(
+        "--shapes", action="store_true", help="only ask whether Google takes our requests"
+    )
     parser.add_argument("--yes", action="store_true", help="spend what it says and run it")
     found = parser.parse_args(argv)
     if not 1 <= found.turns <= TURNS_MOST:
@@ -989,7 +1022,13 @@ async def _main(argv: Sequence[str] | None) -> int:
     cfg = settings()
     options = Options(
         turns=args.turns,
-        request=MeasureRequest(rung=args.rung, voice_id=args.voice, language=args.language),
+        request=MeasureRequest(
+            rung=args.rung,
+            voice_id=args.voice,
+            language=args.language,
+            tools=True if args.shapes else None,
+        ),
+        shapes=args.shapes,
         where=args.where,
         confirmed=args.yes,
         network=not args.no_network,
@@ -1009,13 +1048,14 @@ async def _main(argv: Sequence[str] | None) -> int:
     if result is None:
         return 0
     print(summary(result), file=sys.stderr)
+    refused = int(result.get("refused", 0))
     written = json.dumps(result, ensure_ascii=False, indent=2)
     if args.out == "-":
         print(written)
     else:
         await asyncio.to_thread(Path(args.out).write_text, written + "\n", encoding="utf-8")
         print(f"report written to {args.out}", file=sys.stderr)
-    return 0
+    return 1 if refused else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
@@ -53,8 +53,16 @@ from apps.api.db.session import untenanted_session
 from apps.api.engine import engine_named, gnani_voices
 from apps.api.engine.acting import on_engine
 from apps.api.engine.hosted_platform import engine_platform_label
+from apps.api.engine.in_call_actions import ActionDefinition
+from apps.api.engine.pipecat_actions import held
 from apps.api.engine.voice_records import ENGINE, HeldAgent, agent_ref
 from apps.api.engine.voice_sessions import SessionCall, build_session
+from apps.api.reliability.engine_actions import (
+    WHATSAPP_CONSENT_PARAMS,
+    client_action_url,
+    definitions,
+    knowledge_definition,
+)
 
 log = get_logger(__name__)
 
@@ -178,6 +186,34 @@ def _agent_row(voice_id: str, language: str) -> AgentRow:
     }
 
 
+def _every_tool() -> tuple[dict[str, Any], ...]:
+    """Every tool of ours an agent can hold, as publishing one writes them, and a client's action
+    of each shape: with the two values a WhatsApp asks for, and with none. They are declared to the
+    model and never called."""
+    ref = f"{ENGINE}:{_TENANT}:{_AGENT}"
+    plain = ActionDefinition(
+        name="send_price_list",
+        description="Send the price list when the caller asks for it.",
+        url=client_action_url(ENGINE, ref, "send_price_list"),
+        parameters=(),
+        client=True,
+    )
+    return tuple(
+        held(definition, enabled=True)
+        for definition in (
+            *definitions(ENGINE, ref),
+            knowledge_definition(ENGINE, ref),
+            plain,
+            replace(
+                plain,
+                name="send_on_whatsapp",
+                url=client_action_url(ENGINE, ref, "send_on_whatsapp"),
+                parameters=WHATSAPP_CONSENT_PARAMS,
+            ),
+        )
+    )
+
+
 async def measure_session(request: MeasureRequest) -> VoiceSession:
     """The session a call to the made-up business's agent would open now. Refused while the
     console's switch is off."""
@@ -204,7 +240,7 @@ async def measure_session(request: MeasureRequest) -> VoiceSession:
                 config=config,
                 override=None,
                 forward=None,
-                tools=(),
+                tools=_every_tool() if request.tools else (),
                 updated_at=datetime.now(UTC),
             ),
             SessionCall(
@@ -215,6 +251,8 @@ async def measure_session(request: MeasureRequest) -> VoiceSession:
                 opening=starter_opening(
                     made.vertical, made.job, business=made.name, language=language
                 ),
+                # No agent's: the tools of the made-up one reach nobody.
+                secret="measure" if request.tools else None,
             ),
         )
     log.info(

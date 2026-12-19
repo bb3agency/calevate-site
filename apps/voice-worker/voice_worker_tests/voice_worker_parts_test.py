@@ -22,7 +22,7 @@ from pipecat.services.tts_service import TTSService
 from voice_worker import api_client, logs, providers
 from voice_worker import recorder as recorder_module
 from voice_worker.carrier import read_claim
-from voice_worker.guard import LeakCheck, said_aloud
+from voice_worker.guard import LeakCheck
 from voice_worker.ledger import CallLedger
 from voice_worker.lines import line_for, stand_in_voice
 from voice_worker.manners import HAND_OVER_S, Conductor
@@ -41,6 +41,7 @@ from whyb_shared.engine import (
     quoted_client_words,
 )
 from whyb_shared.languages import offered_language_tags, staged_language_tags
+from whyb_shared.said_aloud import said_aloud
 from whyb_shared.voice_session import HearingConfig, OpenSession, RefusedSession, VoiceSession
 
 from voice_worker_tests.conftest import session_for, worker_settings
@@ -451,6 +452,8 @@ async def test_a_last_line_the_stand_in_said_is_counted_as_the_stand_ins(
     assert said is not None and said.stand_in
 
     class Queue:
+        asked_at, asked_twice = 0.0, False
+
         async def queue_frame(self, _frame: Any) -> None:
             """Played."""
 

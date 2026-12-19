@@ -34,7 +34,8 @@ _LIVE_WORDS: Final[dict[str, str]] = {
 }
 
 
-def _held(definition: ActionDefinition, *, enabled: bool) -> dict[str, Any]:
+def held(definition: ActionDefinition, *, enabled: bool) -> dict[str, Any]:
+    """A tool as an agent's record keeps it, and a session is built from."""
     return {
         "name": definition.name,
         "description": definition.description,
@@ -79,7 +80,7 @@ class PipecatActions:
         self, agent_ref: str, definition: ActionDefinition, *, secret: str
     ) -> VendorAction:
         assert_action_acceptable(definition)
-        row = _held(definition, enabled=False)
+        row = held(definition, enabled=False)
 
         def put(tools: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], None]:
             return [*(t for t in tools if t["name"] != definition.name), row], None
@@ -106,7 +107,7 @@ class PipecatActions:
                     continue
                 on = bool(row["enabled"]) if enabled is None else enabled
                 tools[index] = (
-                    _held(definition, enabled=on)
+                    held(definition, enabled=on)
                     if definition is not None
                     else {**row, "enabled": on}
                 )
@@ -176,4 +177,4 @@ def pipecat_actions() -> PipecatActions:
     return _DEFAULT
 
 
-__all__ = ["PipecatActions", "pipecat_actions"]
+__all__ = ["PipecatActions", "held", "pipecat_actions"]

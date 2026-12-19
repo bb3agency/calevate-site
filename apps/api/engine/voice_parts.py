@@ -139,6 +139,11 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
             "speech_stops": summed(stop for report in ordered for stop in report.speech_stops),
             "second_answers_asked": sum(report.second_answers_asked for report in ordered),
             "second_answers_said": sum(report.second_answers_said for report in ordered),
+            "second_requests": sum(report.second_requests for report in ordered),
+            "second_requests_won": sum(report.second_requests_won for report in ordered),
+            "second_model": next(
+                (report.second_model for report in reversed(ordered) if report.second_model), ""
+            ),
             "fillers": list(dict.fromkeys(f for report in ordered for f in report.fillers))[:20],
         }
     )

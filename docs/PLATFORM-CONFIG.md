@@ -323,6 +323,10 @@ hello starts; `own_loop_goodbye_wait_ms` (1,500, 500 to 10,000), `own_loop_nudge
 `own_loop_ask_again` (on), `own_loop_ask_again_limit_ms` (2,000, 500 to 6,000) and
 `own_loop_ask_again_filler_ms` (700, 200 to 5,000) are the second answer it asks for when nothing in
 a reply could be said (`docs/VOICE-WORKER.md`, "Mistakes it stops").
+`own_loop_second_request_ms` (1,200, 0 to 2,900, 0 off), `own_loop_second_request_share_pct` (25, 0 to
+100) and `own_loop_second_model` (unset; refused until its price is attested) are the second request
+beside a slow answer, and `own_loop_lookup_filler_ms` (2,200, 1,000 to 10,000) is when a waiting line
+covers an answer being looked up (all live, D-1147; `docs/VOICE-WORKER.md`, "A second request").
 `own_loop_reconnects` (2, 0 to 3, live) is how many times a caller whose line to our own loop broke is
 connected to it again in one call, each after about two seconds of silence; after that the business's
 own phone is rung or the call ends, and `voice_reconnects_used_up` is raised (`docs/VOICE-WORKER.md`,

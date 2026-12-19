@@ -781,6 +781,22 @@ class Settings(BaseSettings):
     own_loop_ask_again: bool = True
     own_loop_ask_again_limit_ms: int = Field(default=2000, ge=500, le=6000, multiple_of=100)
     own_loop_ask_again_filler_ms: int = Field(default=700, ge=200, le=5000, multiple_of=100)
+    #: With no word of an answer after this long the same question is asked again beside the first,
+    #: and whichever speaks first is said (`voice_worker/gemini_turns`). Our answers begin in about
+    #: a second and one in ten takes much longer. 0 is off: a slow answer is then given up and asked
+    #: again after three seconds. The share is the most of those for each hundred answers, so a
+    #: Google that is slow for everybody is not asked twice as much.
+    own_loop_second_request_ms: int = Field(default=1200, ge=0, le=2900, multiple_of=100)
+    own_loop_second_request_share_pct: int = Field(default=25, ge=0, le=100)
+    #: Another model of our Google key, asked where the agent's own is slow, busy or failing. Unset,
+    #: the same model is asked again. Saving it is refused until its price is attested
+    #: (`agents/own_model.assert_second_model_offerable`).
+    own_loop_second_model: GoogleDirectModel | None = None
+    #: How long after the caller's last sound a waiting line covers an answer that is being looked
+    #: up, which asks the model twice. An ordinary reply is heard in about 1.7 seconds (ESTIMATE,
+    #: the call audit of 19 Dec 2026), and a line before one of those is what the founder heard too
+    #: often (D-1061), so this is half a second past it.
+    own_loop_lookup_filler_ms: int = Field(default=2200, ge=1000, le=10_000, multiple_of=100)
     #: Earlier calls with a caller an agent that remembers them is told about, where the engine
     #: keeps no memory of its own (`crm/caller_lookup.earlier_calls`, D-1098). Each is read on
     #: every turn of the call.

@@ -58,6 +58,7 @@ from apps.api.engine.own_stack import (
     hearing_terms,
     in_call_model,
     nudge_line,
+    second_model,
     spoken_voice,
     with_call_frame,
 )
@@ -211,6 +212,7 @@ def _manners(
         filler_lines=list(cfg.filler_lines)[:20],
         filler_after_ms=cfg.thinking_delay_ms,
         filler_repeat_ms=cfg.thinking_repeat_ms,
+        lookup_filler_after_ms=settings.own_loop_lookup_filler_ms,
         reask_after_ms=cfg.reask_after_ms or None,
         background_sound=cast(_OfficeSound | None, cfg.ambience),
         background_volume_pct=cfg.ambience_volume_pct,
@@ -227,7 +229,8 @@ def _manners(
     )
 
 
-def _speech(prompt: str) -> SpeechRules:
+def speech_rules(prompt: str) -> SpeechRules:
+    """Which mistakes of an agent on these instructions are stopped before they are heard."""
     settings = get_settings()
     return SpeechRules(
         repeats=settings.own_loop_stop_repeats,
@@ -345,6 +348,9 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             model=in_call_model(cfg),
             temperature=call_temperature(cfg),
             max_tokens=cfg.max_reply_tokens,
+            second_after_ms=settings.own_loop_second_request_ms,
+            second_share_pct=settings.own_loop_second_request_share_pct,
+            second_model=second_model(cfg),
         ),
         speaking=speaking,
         keys=SessionKeys(
@@ -382,7 +388,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             voice_failover=settings.own_loop_voice_failover,
             first_sound_ms=settings.own_loop_first_sound_ms,
         ),
-        speech=_speech(prompt),
+        speech=speech_rules(prompt),
         edited_words=_edited_words(),
         word_swaps=_word_swaps(cfg),
     )
@@ -395,4 +401,5 @@ __all__ = [
     "first_words",
     "prompt_digest",
     "session_tools",
+    "speech_rules",
 ]

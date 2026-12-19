@@ -11,6 +11,13 @@ import pytest
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 from apps.api.main import app
+from apps.api.reliability.engine_actions import (
+    ACTION_NAMES,
+    CALLBACK,
+    CALLBACK_CANCEL,
+    KNOWLEDGE_ACTION_NAME,
+    OPT_OUT,
+)
 from apps.api.worker import voice_measure
 from sqlalchemy import text
 from tests.own_loop_fakes import LOOP_SETTINGS
@@ -92,6 +99,29 @@ async def test_the_session_is_a_published_agents_and_leaves_no_call_behind(
     assert session.engine_call_id.startswith("measure-")
     assert session.recording_url is None and not session.tools
     assert await _calls() == before
+
+
+async def test_the_check_of_our_requests_is_given_every_tool_an_agent_can_hold(
+    keys: None,
+    clear_voice: None,
+    loop: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.example.test")
+    answered = await loop.post(MEASURE_PATH, json={"language": "te-IN", "tools": True})
+    assert answered.status_code == 200, answered.text
+    tools = {tool.name: tool for tool in VoiceSession.model_validate(answered.json()).tools}
+    assert tools.keys() == {
+        ACTION_NAMES[OPT_OUT],
+        ACTION_NAMES[CALLBACK],
+        ACTION_NAMES[CALLBACK_CANCEL],
+        KNOWLEDGE_ACTION_NAME,
+        "send_price_list",
+        "send_on_whatsapp",
+    }
+    # The shape Google refuses is among them, in ours and in a client's.
+    assert not tools[ACTION_NAMES[CALLBACK_CANCEL]].properties
+    assert not tools["send_price_list"].properties
 
 
 async def test_a_body_with_a_field_it_does_not_know_is_still_answered(

@@ -761,6 +761,10 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
         from apps.api.agents.own_model import assert_own_model_default_offerable
 
         await assert_own_model_default_offerable(stored)
+    if key == "own_loop_second_model":
+        from apps.api.agents.own_model import assert_second_model_offerable
+
+        await assert_second_model_offerable(stored)
     return stored
 
 

@@ -766,6 +766,41 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "An early answer is dropped if the turn runs past this.",
         _OWN_LOOP,
     ),
+    "own_loop_second_request_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Ask the model again beside a slow answer",
+        "With no word after this long the question is asked again. The first to speak is said.",
+        _OWN_LOOP,
+        details="Google bills nothing for a request dropped before its first word. 0 is off: a "
+        "slow answer is then given up and asked again after three seconds.",
+    ),
+    "own_loop_second_request_share_pct": _m(
+        "voice-engine",
+        "own-loop",
+        "Most of those second requests",
+        "For each 100 answers, at most this many are asked twice.",
+        _OWN_LOOP,
+        details="Keeps us from doubling our requests when Google is slow for everybody. None are "
+        "made for half a minute after Google says we ask too much.",
+    ),
+    "own_loop_second_model": _m(
+        "voice-engine",
+        "own-loop",
+        "Another model where ours is slow or fails",
+        "A second Gemini model on the same key. Unset, the same model is asked again.",
+        _OWN_LOOP,
+        details="Needs an attested price. What it answers is metered at its own price.",
+    ),
+    "own_loop_lookup_filler_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Cover a look-up after",
+        "A waiting line is said when an answer being looked up takes longer than this.",
+        _OWN_LOOP,
+        details="Counted from the caller's last sound. Uses the agent's own waiting lines. An "
+        "ordinary reply never has one this early.",
+    ),
     "own_loop_idle_seconds": _m(
         "voice-engine",
         "own-loop",
@@ -2986,6 +3021,13 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     ),
     "own_loop_ask_again_filler_ms": ControlHint(
         kind="duration", unit="milliseconds", help="200 to 5,000."
+    ),
+    "own_loop_second_request_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="0 to 2,900. 0 is off."
+    ),
+    "own_loop_second_request_share_pct": ControlHint(unit="percent", help="0 to 100."),
+    "own_loop_lookup_filler_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="1,000 to 10,000."
     ),
     "own_loop_idle_seconds": ControlHint(
         kind="duration", unit="seconds", help="0 to 7,200. 0 never."
