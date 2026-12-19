@@ -192,7 +192,16 @@ stopped, so the loop takes that word's arrival less the quiet it waits for. How 
 come is in no figure of ours and cannot be read from the call; the delay measure knows when its own
 caller stopped and prints it ("loop's caller stop less the real one").
 
-On 19 Dec 2026 against the same doubles, BEFORE_AFTER_HERE
+On 19 Dec 2026, 12 calls each against doubles told to take 250 ms for our API, 150 for the hearing's
+and Cartesia's sockets, 300 for the spare voice's and 180 to a voice's first sound (a busy laptop, so
+read them as about right):
+
+| Median, ms | Before D-1145 | After |
+|---|---|---|
+| The phone's stream to the first word, opening spoken live | 1005 | 768 and 835 (two runs) |
+| The same, opening made ahead | | 457 |
+| The answer, from the caller's last sound (model 1 s) | 1492 | 1500 |
+| The answer with `own_loop_ask_after_quiet_ms` at 120 | | 1318 |
 
 What is left is the model and the voice. What is ours in it is under 20 ms. The first sentence takes
 as long as the model takes to write it, so a short first sentence is the cheapest way to a quicker
