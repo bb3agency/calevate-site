@@ -37,6 +37,7 @@ from apps.api.engine.pipecat_cloud import (
 )
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.main import app
+from apps.api.ops import engine_setup_routes
 from apps.api.ops import pipecat_cloud_routes as routes
 from apps.api.reliability import loop_reading
 from apps.workers import pipecat_cloud_secrets
@@ -423,6 +424,68 @@ async def test_a_sync_that_gives_up_raises_the_alarm(
     monkeypatch.setattr(pipecat_cloud_secrets, "job_try", lambda _ctx: 99)
     assert await pipecat_cloud_secrets.push_pipecat_cloud_secrets({}, {}) == "failed"
     assert raised == ["pipecat_cloud_secret_not_synced"]
+
+
+@pytest.fixture
+def syncing(hosted: Cloud, monkeypatch: pytest.MonkeyPatch) -> tuple[Cloud, list[str], list[str]]:
+    """A set that takes the secret, the last try of the job, and what it raised and cleared."""
+    hosted.answers["PUT /v1/secrets/whyb-voice-worker-secrets"] = httpx.Response(202, json={})
+    hosted.answers["GET /v1/secrets/whyb-voice-worker-secrets"] = {"status": "ready"}
+    raised: list[str] = []
+    cleared: list[str] = []
+    monkeypatch.setattr(pipecat_cloud_secrets, "alert", lambda _s, code, **_: raised.append(code))
+    monkeypatch.setattr(
+        pipecat_cloud_secrets, "resolve_alert", lambda _s, code, **_: cleared.append(code)
+    )
+    monkeypatch.setattr(pipecat_cloud_secrets, "job_try", lambda _ctx: 99)
+    return hosted, raised, cleared
+
+
+_MISSING = httpx.Response(404, json={"error": "Agent not found", "code": "404"})
+
+
+async def test_a_secret_saved_before_the_agent_is_made_is_done_and_alarms_nobody(
+    syncing: tuple[Cloud, list[str], list[str]],
+) -> None:
+    hosted, raised, cleared = syncing
+    hosted.answers[f"POST /v1/agents/{AGENT}"] = _MISSING
+    hosted.answers[f"GET /v1/agents/{AGENT}"] = _MISSING
+    assert await pipecat_cloud_secrets.push_pipecat_cloud_secrets({}, {}) == "synced_no_agent"
+    assert raised == []
+    assert set(cleared) == {"pipecat_cloud_secret_not_synced", "pipecat_cloud_loop_not_restarted"}
+
+
+@pytest.mark.parametrize("refusal", [_MISSING, httpx.Response(400, json={"error": "bad"})])
+async def test_a_secret_written_for_a_loop_that_would_not_restart_says_so(
+    syncing: tuple[Cloud, list[str], list[str]], refusal: httpx.Response
+) -> None:
+    """Their 404 also means a secret the agent names is missing: the agent is there."""
+    hosted, raised, cleared = syncing
+    hosted.answers[f"POST /v1/agents/{AGENT}"] = refusal
+    hosted.answers[f"GET /v1/agents/{AGENT}"] = _agent()
+    assert await pipecat_cloud_secrets.push_pipecat_cloud_secrets({}, {}) == "not_restarted"
+    assert raised == ["pipecat_cloud_loop_not_restarted"]
+    assert cleared == ["pipecat_cloud_secret_not_synced"]
+
+
+async def test_the_set_up_page_says_what_pipecat_cloud_is_missing(
+    hosted: Cloud, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def said() -> tuple[bool, str]:
+        found = await engine_setup_routes._loop_health(get_settings())
+        return found.ok, found.said
+
+    hosted.answers[f"GET /v1/agents/{AGENT}"] = _MISSING
+    ok, words = await said()
+    assert not ok and "has not been created" in words and "private key" not in words
+    health = await loop_health.read_loop_health(get_settings())
+    assert health.state == "absent" and loop_health.standing_of(health) == "down"
+    hosted.answers[f"GET /v1/agents/{AGENT}"] = httpx.Response(401, json={"error": "no"})
+    assert "refused our private key" in (await said())[1]
+    hosted.answers[f"GET /v1/agents/{AGENT}"] = httpx.Response(500, json={"error": "no"})
+    assert (await said())[0] is False
+    monkeypatch.setattr(get_settings(), "pipecat_cloud_private_key", "")
+    assert "private key is not saved" in (await said())[1]
 
 
 # --- money ---------------------------------------------------------------------------------------

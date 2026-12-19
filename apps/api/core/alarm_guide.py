@@ -268,7 +268,12 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "pipecat_cloud_secret_not_synced": _s(
         "Our call loop's secret did not reach Pipecat Cloud",
-        "Every client whose calls run on Pipecat Cloud. Each call is refused as it connects.",
+        "Every client whose calls run on Pipecat Cloud, if the loop holds another secret: each "
+        "call is refused as it connects.",
+    ),
+    "pipecat_cloud_loop_not_restarted": _s(
+        "Our call loop was not restarted with its new secret",
+        "Every client whose calls run on Pipecat Cloud. Each call is refused until it restarts.",
     ),
     "bolna_keys_not_installed": _s(
         "Our keys did not reach the Bolna account",

@@ -170,6 +170,13 @@ _SET_TOOLS_SQL: Final = (
     "UPDATE pipecat_agents SET tools = CAST(:value AS jsonb), "
     "updated_at = clock_timestamp() WHERE engine_agent_ref = :ref"
 )
+_SET_CONFIG_SQL: Final = (
+    "UPDATE pipecat_agents SET resolved_config = CAST(:value AS jsonb), "
+    "updated_at = clock_timestamp() WHERE engine_agent_ref = :ref"
+)
+_LOCK_CONFIG_SQL: Final = (
+    "SELECT resolved_config FROM pipecat_agents WHERE engine_agent_ref = :ref FOR UPDATE"
+)
 _LOCK_TOOLS_SQL: Final = "SELECT tools FROM pipecat_agents WHERE engine_agent_ref = :ref FOR UPDATE"
 
 
@@ -184,6 +191,20 @@ async def set_override(
     if forward is not None:
         value["forward"] = forward.model_dump(mode="json")
     await _update_agent(ref, _SET_OVERRIDE_SQL, value)
+
+
+async def change_config(ref: EngineAgentRef, change: Callable[[AgentConfig], AgentConfig]) -> None:
+    """Rewrite the agent's settings as `change` makes them of the ones held, under the row's
+    lock, as `change_tools` does. Unlike a publish it leaves a stopped agent stopped."""
+    tenant_id = tenant_of_pipecat_ref(ref)
+    if tenant_id is None:
+        raise absent()
+    async with joined_tenant_session(tenant_id) as session:
+        held = (await session.execute(text(_LOCK_CONFIG_SQL), {"ref": ref})).first()
+        if held is None:
+            raise absent()
+        wanted = json.dumps(dump_config(change(load_config(held[0]))))
+        await session.execute(text(_SET_CONFIG_SQL), {"value": wanted, "ref": ref})
 
 
 async def change_tools[T](
@@ -653,6 +674,7 @@ __all__ = [
     "absent",
     "agent_ref",
     "call_ref",
+    "change_config",
     "change_tools",
     "dump_config",
     "find_call",

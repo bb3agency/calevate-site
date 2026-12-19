@@ -15,6 +15,7 @@ from sqlalchemy import text
 from apps.api.core.alerting import alert
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
+from apps.api.engine.health import count_engine_failure
 from apps.api.engine.loop_health import LoopHealth, read_loop_health, take_reading
 
 #: Every odd minute, between the sweeps of its calls.
@@ -24,9 +25,12 @@ WATCH_MINUTES: Final = set(range(1, 60, 2))
 SECOND_LOOK_S: Final = 20.0
 
 
-async def _in_use() -> bool:
-    if get_settings().engine == "pipecat":
-        return True
+async def loop_in_use() -> bool:
+    """Is our loop the engine in use, or does anything of ours work on it?"""
+    return get_settings().engine == "pipecat" or await _carries_agents()
+
+
+async def _carries_agents() -> bool:
     async with untenanted_session() as session:
         row = await session.execute(
             text(
@@ -37,13 +41,18 @@ async def _in_use() -> bool:
         return bool(row.scalar_one())
 
 
-Trouble = Literal["down", "secret", "full"]
+Trouble = Literal["down", "secret", "full", "unread"]
+#: Pipecat Cloud holds our loop and does not answer our questions about it. The loop may be well
+#: (`loop_health`), so calls go on; but one that stopped would be seen only by its callers.
+PIPECAT_CLOUD_UNREAD: Final = "pipecat_cloud_unread"
 
 
 def trouble(health: LoopHealth) -> Trouble | None:
     """What this reading calls for an alarm about. A loop with no address has an alarm of its own
-    (`voice_worker_not_configured`), and Pipecat Cloud has nothing to ask."""
-    if health.state in ("unreachable", "stopping"):
+    (`voice_worker_not_configured`)."""
+    if health.state == "hosted":
+        return "unread"
+    if health.state in ("unreachable", "stopping", "absent"):
         return "down"
     if health.state != "running":
         return None
@@ -73,6 +82,14 @@ def _raise(found: Trouble, health: LoopHealth) -> None:
             detail="our call loop holds another secret than the one saved in the console, so every "
             "call is refused. Put the console's value in .env.voice and restart the loop.",
         )
+    elif found == "unread":
+        alert(
+            "WORKER_STALL",
+            "pipecat_cloud_unread",
+            detail="Pipecat Cloud does not answer our questions about our call loop, so one "
+            "that stopped, or is full, would not be seen before its callers. Calls are not held "
+            "for it. Check the private key in the Pipecat Cloud panel of the engine's set-up page.",
+        )
     else:
         alert(
             "WORKER_STALL",
@@ -84,10 +101,15 @@ def _raise(found: Trouble, health: LoopHealth) -> None:
 
 async def watch_voice_loop(ctx: dict[str, Any]) -> str:
     del ctx
-    if not await _in_use():
+    if not await loop_in_use():
         return "not_in_use"
-    found = trouble(await read_loop_health(get_settings()))
-    if found is None:
+    health = await read_loop_health(get_settings())
+    found = trouble(health)
+    if health.state == "absent" and not await _carries_agents():
+        # Not made yet, and nobody to miss it; `own_loop_heal` says what is left to do.
+        return "not_made"
+    if found is None or (found == "unread" and not get_settings().pipecat_cloud_private_key):
+        # With no key saved there is nobody to ask; `own_loop_heal` says the key is missing.
         return "ok"
     await asyncio.sleep(SECOND_LOOK_S)
     health = await read_loop_health(get_settings())
@@ -128,14 +150,25 @@ async def read_voice_loop(ctx: dict[str, Any]) -> str:
     if reading.standing == "down":
         await asyncio.sleep(AGAIN_S)
         reading = await take_reading(get_settings())
+    if (
+        reading.standing == "down"
+        and get_settings().voice_worker_stream_url
+        and await _carries_agents()
+    ):
+        # A loop that is down fails every call and answers no request we could count, so each
+        # look counts as one: what opens its outage, and what keeps its lines from being given
+        # back to it (`workers/healer._engine_failures`).
+        await count_engine_failure("pipecat", kind="unreachable")
     return reading.standing
 
 
 __all__ = [
     "AGAIN_S",
+    "PIPECAT_CLOUD_UNREAD",
     "READ_SECONDS",
     "SECOND_LOOK_S",
     "WATCH_MINUTES",
+    "loop_in_use",
     "read_voice_loop",
     "trouble",
     "watch_voice_loop",

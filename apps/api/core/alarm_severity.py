@@ -528,9 +528,11 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "bolna_keys_not_installed": "page",
     # The loop on Pipecat Cloud holds a secret our API no longer takes: every call is refused.
     "pipecat_cloud_secret_not_synced": "page",
+    "pipecat_cloud_loop_not_restarted": "page",
     # Pipecat Cloud cannot be asked: the loop still takes calls (its capacity is then unread)
     # and the ops page says what is missing.
     "pipecat_cloud_key_missing": "attention",
+    "pipecat_cloud_unread": "attention",
     "pipecat_cloud_not_configured": "attention",
     # Inside a secret sync, which retries and raises `pipecat_cloud_secret_not_synced` itself.
     "pipecat_cloud_secret_pending": "record",

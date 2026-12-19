@@ -78,6 +78,7 @@ from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.carriers import Carrier, PlivoCarrier, carrier, line_of_number, plus
 from apps.api.engine.gnani_voices import gnani_ready
+from apps.api.engine.health import count_engine_failure
 from apps.api.engine.own_stack import GNANI_PROVIDER, call_variables, gnani_voice_of
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
@@ -211,6 +212,9 @@ async def open_session(request: OpenSession) -> VoiceSession | RefusedSession:
                 episode=f"{refused.reason}:{refused.ids.get('agent_id', '')}",
                 **ids,
             )
+        if refused.reason == "not_set_up":
+            # A key or a voice of ours is missing, so every call on the loop ends like this one.
+            await count_engine_failure(records.ENGINE, kind="server_error")
         return RefusedSession(reason=refused.reason)
     except TimeoutError:
         raise ProblemError(

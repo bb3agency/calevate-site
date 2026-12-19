@@ -90,10 +90,11 @@ failed (`agent_voice_failed`, `apps/workers/engine_signals.py`), or a silent ans
 own figures (`agent_silent_call`: no turn at all, or only the caller's words on the transcript; a call
 with no figures is not counted). The playbook:
 
-1. Studio agent (our Cartesia key): speaks one short probe line on our key (the first words
-   of the agent's own greeting, at most `healer_voice_probe_max_chars`) and reads
-   status.cartesia.ai; a failed probe pages `voice_probe_failed`. Clear agent: no probe
-   exists, so the call is the evidence.
+1. Speaks one short line in the failed voice on our key for it (the first words of the agent's
+   own greeting, at most `healer_voice_probe_max_chars`), and for a Studio voice reads
+   status.cartesia.ai. A failed probe pages `voice_probe_failed`. A Clear voice that Sarvam
+   refuses for our key or an empty balance (402, 403) is handed to you, not switched: Sarvam
+   also hears every caller, so an agent on a Studio voice would not hear anybody.
 2. Moves the agent to its last working voice outside the failed voice's domain (a Studio
    agent goes to Clear; every Clear voice speaks on our one Sarvam key, so a Clear agent goes
    to Studio), else to a voice
@@ -106,10 +107,8 @@ with no figures is not counted). The playbook:
    and pages `voice_switch_breaker`. Nothing to move to pages `voice_switch_no_fallback`.
 4. Every `healer_voice_probe_minutes` it checks the failed voice. Studio:
    `healer_voice_restore_probes` passing probes in a row, Cartesia not reporting a fault.
-   Clear: the platform reporting calls working, `healer_voice_clear_recovery_minutes` on the
-   backup, no failure on any agent of that voice since, and
-   `healer_voice_clear_recovery_calls` clean calls on other agents of it (or, with no other
-   agent on it, `healer_voice_clear_blind_restore_minutes`). Then the own voice goes back
+   Clear: the same passing probes, `healer_voice_clear_recovery_minutes` on the backup, and no
+   failure on any agent of that voice in that time. Then the own voice goes back
    and is watched for `healer_voice_watch_minutes`; a failure in the watch puts the backup
    back, holds it and pages `voice_switch_relapsed`.
 5. The owner choosing a voice at any time stands the healer down for that agent.
@@ -186,6 +185,61 @@ engine (`engine_outage:platform`) is read as the engine selected when it opened.
 What you do: confirm with that engine's own status, and keep the status page title
 honest: on `/admin/ops/healer`, the outage problem's **Change what the public reads** (or **Take it off the status page**). Do not resolve it by hand while the
 platform is still failing: the holds would be lifted onto a dead platform.
+
+### 3a. The same engine, when it is our own call loop
+
+A loop that is down fails no request we could count, so every look at it that finds it down
+(`read_voice_loop`, six a minute) counts as one failure of `pipecat`, as does a call it never took,
+a call refused for want of a key, and a finished call whose hearing or model company failed. So:
+
+- twenty of those in ten minutes (about three and a half minutes of a dead loop) open
+  `engine_outage:pipecat` at the next scoring;
+- no line is given back, by line protection or by the outage, until fifteen minutes pass without
+  one. An agent on our loop always reads back (its record is ours), so this is the check that
+  counts.
+
+Nothing is counted while no agent is on the loop or its address is not saved. Callers do not wait
+for any of this: while the loop is down the phone company rings the business's backup phone or
+gives a busy line at once, and dials are held (`runbooks/voice-worker.md`).
+
+### 3b. Our own call service (`own_call_service`)
+
+Every five minutes (`watch_own_call_service`, `apps/workers/own_loop_heal.py`) the healer reads what
+only our own loop can fail at and keeps one problem open for each, closed when the thing itself is
+right. It pages nobody: each has its own alarm.
+
+| Problem | Read from | What the healer does | What you do |
+|---|---|---|---|
+| A key is not saved | the console's settings | Names it and waits | Save it under Credentials and keys |
+| A key is refused | the company itself, only while calls on it fail | Names it and waits | Save a working key; if it is accepted, look at the company's status and our balance there |
+| The service is down or full | its `/healthz`, or Pipecat Cloud | Section 3a | `scripts/voice-loop-check.sh`, or the Pipecat Cloud panel |
+| The service holds the wrong secret | its `/healthz`; on Pipecat Cloud, calls it did not take while our API refused a secret | On Pipecat Cloud sends it the saved one, which restarts it, at most twice, half an hour apart. On our own server nothing | On our own server put the console's value in `.env.voice` and restart the loop |
+| It says it is well and takes no calls | `voice_loop_did_not_answer` in the last fifteen minutes | Section 3a | Suspect the last release: redeploy the image before it (`runbooks/voice-worker.md`) |
+| Pipecat Cloud does not answer us | `pipecat_cloud_unread` | Nothing; calls go on | Check its private key, then its status |
+| Plivo's balance is low | the five-minute reading | Nothing | Add money in Plivo's console |
+| Plivo refuses our dials | `engine_dial_setup_refused` | Nothing | `runbooks/carriers.md`, Plivo |
+| Every line is in use | `carrier_lines_busy` | Nothing: waiting calls go out as lines come free | Nothing |
+
+"Check again now" has no effect on these: the next five-minute look is the check. Pause it with
+`healer_paused_playbooks=own_call_service`.
+
+Plivo's numbers are checked daily by a playbook of their own (`carrier_account`): one whose agent
+answers and that something pointed elsewhere is pointed back. The "Phone number check"
+(`number_reconcile`) only compares lists and alarms.
+
+### 3c. What only a real account can prove
+
+Do these once on production with an agent of our own, and write the date beside each.
+
+| Gate | Do | Passes when |
+|---|---|---|
+| L-1 | On our own agent's Plivo number, save a backup phone, hold the line (make five calls that end inside ten seconds) and ring it | The backup phone rings within a few seconds, showing the number called, and the person and caller hear each other |
+| L-2 | After it is given back, ring again | The agent answers |
+| L-3 | Hold with no backup phone and ring | The polite line is heard, then the call ends |
+| L-4 | Stop the loop for five minutes and ring | The backup phone rings or the line is busy, never silence; the outage opens, and closes fifteen minutes after the loop is back |
+| L-5 | Save a wrong Cartesia key, then call a Studio agent | The caller hears the stand-in voice; the agent moves to a Clear voice; with the right key saved it goes back |
+| L-6 | Save a wrong loop secret in the Pipecat Cloud secret set and ring | The problem opens within five minutes, the healer sends the right one, and the next call is answered |
+| L-7 | On Bolna, hold a line whose number is on our Plivo account | Plivo rings the backup phone; after the restore the number is on Bolna's application again |
 
 ## 4. An incident needs a person (`healer_needs_person`)
 

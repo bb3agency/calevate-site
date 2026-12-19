@@ -2,7 +2,7 @@
 
 Every automatic repair on this platform is a row here: what wakes it, what it does, how it
 proves the repair worked, how often it may try, what undoes it, and how far a mistake
-could reach. The seven repair sweeps that each ran on their own clock are rows too
+could reach. The repair sweeps that each run on their own clock are rows too
 (`job`), so there is one place that answers "what fixes itself", one kill switch per row
 (`Settings.healer_paused_playbooks`) and one global (`Settings.healer_enabled`), and one
 ledger (`heal_actions`) of everything any of them did.
@@ -60,6 +60,12 @@ AGENT_REPEAT_HANGUPS: Final = "agent_repeat_hangups"
 #: Failures callers heard on several agents of one voice or voice provider (D-987).
 VOICE_DOMAIN_OUTAGE: Final = "voice_domain_outage"
 VOICE_DOMAIN_FAILING: Final = "voice_domain_failing"
+#: The playbook for what only our own call loop can fail at: its keys, its server, its phone
+#: company's account. Its job opens and closes its incidents (`workers/own_loop_heal`).
+OWN_CALL_SERVICE: Final = "own_call_service"
+#: A speaking mistake its prevention during the call did not stop; its own hourly watch opens and
+#: closes these, one per kind of mistake.
+CALL_MISTAKE_REACHING: Final = "call_mistake_reaching"
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,7 +94,7 @@ class Playbook:
 
 
 PLAYBOOKS: Final[tuple[Playbook, ...]] = (
-    # ---- the seven repair sweeps, absorbed -----------------------------------------
+    # ---- the repair sweeps, absorbed -----------------------------------------
     Playbook(
         key="engine_drift",
         title="Agent settings check",
@@ -109,14 +115,45 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         key="number_reconcile",
         title="Phone number check",
         triggers=(),
-        action="Put each number's agent back where the platform moved it; alarm on numbers "
-        "rented but unrecorded.",
+        action="Compare the numbers our phone companies and voice platform hold for us with our "
+        "records; alarm on one rented but unrecorded, recorded but not held, or on a phone "
+        "company whose keys are gone. Changes nothing.",
         verify="The sweep finished its walk.",
-        undo="None needed: the attachment our records name is the right one.",
+        undo="Not applicable.",
         max_attempts=1,
         cooldown_s=24 * 60 * 60,
         blast_radius="tenant",
         job="reconcile_engine_numbers",
+    ),
+    Playbook(
+        key="carrier_account",
+        title="Plivo account check",
+        triggers=(),
+        action="Point each client number whose agent answers back at our own answering "
+        "application on Plivo where something moved it; label it; delete hold applications no "
+        "number uses. Never deletes an application we did not make.",
+        verify="The next daily read of the account finds the number on our application.",
+        undo="None needed: a number the healer holds for a client is left on its hold.",
+        max_attempts=1,
+        cooldown_s=24 * 60 * 60,
+        blast_radius="tenant",
+        job="sweep_plivo_account",
+    ),
+    Playbook(
+        key=OWN_CALL_SERVICE,
+        title="Our own call service",
+        triggers=(),
+        action="Open one problem for each thing that stops calls on our own call service: a key "
+        "not saved or refused, the service down, full or holding the wrong secret, Pipecat Cloud "
+        "not answering, Plivo's balance low or its account refusing dials. On Pipecat Cloud, "
+        "send a service with the wrong secret the right one. Everything else is handed over.",
+        verify="Every five minutes the thing itself is read again: the key, the service, the "
+        "balance. The problem closes once it is right.",
+        undo="None needed: the secret sent is the one saved in the console.",
+        max_attempts=2,
+        cooldown_s=30 * 60,
+        blast_radius="platform",
+        job="watch_own_call_service",
     ),
     # ---- woken by an alarm ------------------------------------------------------------
     Playbook(
@@ -186,10 +223,9 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         action="Move the agent to its last working voice (Clear or Studio), or else a voice "
         "added for clients of the same gender and language, with a verified publish; tell "
         "the owner. Never the script, the opening or the notices.",
-        verify="Studio: passing probes of the failed voice on our key, and the voice "
-        "provider not reporting a fault. Clear: the platform reporting calls working, time on "
-        "the backup, and clean calls on other agents of that voice. Then the voice goes back "
-        "and is watched.",
+        verify="Passing probes of the failed voice on our key; for Studio the voice provider not "
+        "reporting a fault, for Clear time on the backup and no call on that voice failing "
+        "in it. Then the voice goes back and is watched.",
         undo="Put the agent back on its own voice with a verified publish; a relapse in the "
         "watch puts the backup voice back and pages. The owner choosing a voice stands it down.",
         # The step reads the console's `healer_voice_*` settings instead (`effective_limits`).
@@ -208,6 +244,19 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         undo="Not applicable.",
         max_attempts=0,
         cooldown_s=15 * 60,
+        blast_radius="platform",
+        automatic=False,
+    ),
+    Playbook(
+        key=CALL_MISTAKE_REACHING,
+        title="A speaking mistake still reaches callers",
+        triggers=(),
+        action="Tell a person that one kind of speaking mistake still reaches callers although "
+        "it is meant to be stopped during the call. Repairs nothing.",
+        verify="The hourly check closes it once calls stop showing that mistake.",
+        undo="Not applicable.",
+        max_attempts=0,
+        cooldown_s=60 * 60,
         blast_radius="platform",
         automatic=False,
     ),
@@ -319,8 +368,10 @@ __all__ = [
     "AGENT_SILENT_CALL",
     "AGENT_VOICE_FAILED",
     "CALL_MISTAKE_FIX",
+    "CALL_MISTAKE_REACHING",
     "CALL_MISTAKE_SEEN",
     "ENGINE_PLATFORM_OUTAGE",
+    "OWN_CALL_SERVICE",
     "PLAYBOOKS",
     "PLAYBOOK_BY_JOB",
     "PLAYBOOK_BY_KEY",

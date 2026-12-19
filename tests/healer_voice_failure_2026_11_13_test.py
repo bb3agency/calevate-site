@@ -45,7 +45,7 @@ pytestmark = [pytest.mark.rls]
 
 STUDIO = "byok:studio-voice-a"
 STUDIO_B = "byok:studio-voice-b"
-CLEAR = "engine:clear-voice-a"
+CLEAR = "engine:sarvam-v4-clear-a"
 CLEAR_B = "engine:clear-voice-b"
 
 
@@ -225,6 +225,7 @@ def _settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "healer_voice_restore_probes", 2)
     monkeypatch.setattr(settings, "healer_voice_breaker_agents", 1000)
     monkeypatch.setattr(settings, "healer_voice_watch_minutes", 120)
+    _probe(monkeypatch, ok=True)
 
 
 def _backups(monkeypatch: pytest.MonkeyPatch, found: list[str]) -> None:
@@ -241,7 +242,7 @@ def _probe(monkeypatch: pytest.MonkeyPatch, *, ok: bool) -> None:
     async def status(*_: Any, **__: Any) -> VoiceProviderStatus:
         return VoiceProviderStatus(reachable=True, operational=True, indicator="none")
 
-    monkeypatch.setattr(voices, "probe_studio_voice", fake)
+    monkeypatch.setattr(voices, "probe_voice", fake)
     monkeypatch.setattr(voice_fallback, "own_voice_provider_status", status)
 
 
@@ -711,7 +712,7 @@ def test_a_backup_is_never_in_the_failed_voices_domain() -> None:
     assert voices.failure_domain(CLEAR) != voices.failure_domain(CLEAR_B)
     on_our_key = voices.failure_domain("engine:sarvam-v3-priya")
     assert on_our_key == voices.failure_domain("engine:sarvam-v2-anushka")
-    assert on_our_key not in {voices.failure_domain(STUDIO), voices.failure_domain(CLEAR)}
+    assert on_our_key not in {voices.failure_domain(STUDIO), voices.failure_domain(CLEAR_B)}
 
 
 async def test_a_voice_failure_a_finished_calls_record_names_opens_the_playbook_once(

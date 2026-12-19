@@ -190,13 +190,25 @@ def call_check_params() -> dict[str, Any]:
     }
 
 
+#: A call that met no agent of the client's: its line was held by the healer or stopped for
+#: want of credit, so the caller heard one sentence and was let go. Counted, every such call reads
+#: as a caller giving up in ten seconds: a held line goes on looking broken, an account out of
+#: credit is said to have a broken agent, and three of them read as an engine's outage.
+TURNED_AWAY_SQL: Final = (
+    "(c.direction = 'inbound' AND (EXISTS (SELECT 1 FROM agents s WHERE s.id = c.agent_id"
+    " AND s.inbound_silence_reason IS NOT NULL AND c.created_at >= s.inbound_silenced_at)"
+    " OR EXISTS (SELECT 1 FROM heal_client_incidents h WHERE h.agent_id = c.agent_id"
+    " AND h.protection <> 'none' AND c.created_at >= h.protected_at"
+    " AND c.created_at < coalesce(h.resolved_at, 'infinity'))))"
+)
+
 _COUNTS = text(
     "WITH c AS ("
     " SELECT c.id, c.agent_id, c.engine_call_id, c.status, c.duration_s, c.outcome_tag,"
     " c.engine_quality, c.forwarded_to_phone, c.updated_at, c.ended_before_agent"
     " FROM calls c WHERE c.created_at >= :start AND c.created_at < :end"
     " AND NOT c.trial_call AND c.status IN ('completed', 'failed')"
-    " AND (CAST(:aid AS uuid) IS NULL OR c.agent_id = :aid))"
+    " AND NOT " + TURNED_AWAY_SQL + " AND (CAST(:aid AS uuid) IS NULL OR c.agent_id = :aid))"
     " SELECT a.id, count(c.id),"
     " count(c.id) FILTER (WHERE c.status = 'completed' AND coalesce(c.duration_s, 0) < :short"
     "   AND NOT " + SILENT_CALL_SQL + "),"
@@ -424,6 +436,7 @@ __all__ = [
     "SILENT_CALL_SQL",
     "SPOKE_SQL",
     "SUSTAINED_WINDOWS",
+    "TURNED_AWAY_SQL",
     "WINDOW",
     "Verdict",
     "WindowCounts",

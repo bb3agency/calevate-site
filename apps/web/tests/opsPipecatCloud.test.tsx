@@ -104,6 +104,17 @@ describe("PipecatCloudPanel", () => {
     expect(screen.getByText("whyb-voice-worker:0.12.0")).toBeTruthy();
   });
 
+  it.each([
+    [HOSTED.agent!, "ready", "Syncing redeploys the loop. Sync between calls."],
+    [null, "ready", "Saved. It takes effect when the loop is created."],
+    [null, "pending", "The loop reads this when it is created."],
+  ])("says what a synced secret does, with a loop and before one (%#)", async (agent, status, words) => {
+    renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+      [PIPECAT_CLOUD_PATH]: { ...HOSTED, agent, secret_set: { ...HOSTED.secret_set!, status } },
+    });
+    expect(await screen.findByText(words)).toBeTruthy();
+  });
+
   it("saves the instances, stops a session and syncs the secret, each under its step-up", async () => {
     const { calls } = renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
       [PIPECAT_CLOUD_PATH]: HOSTED,
