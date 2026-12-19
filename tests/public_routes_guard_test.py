@@ -265,8 +265,12 @@ class TestWiring:
 
         RAISED 69 -> 70 for `POST /v1/worker/voice/server` (D-1140): the call loop's own server
         saying how it stands. The same `verify_loop` and 401 as its other routes; it writes one
-        Redis key and names no call and no client."""
-        assert len(exempt) <= 70, sorted(exempt)
+        Redis key and names no call and no client.
+
+        RAISED 70 -> 71 for `POST /v1/worker/voice/{engine_call_id}/cannot-begin` (D-1144): our
+        own loop saying it could not begin a call. The same `verify_loop` and 401 as `/leaving`;
+        it acts only on a live call our own id names, and answers nothing about it."""
+        assert len(exempt) <= 71, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------
