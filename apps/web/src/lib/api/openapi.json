@@ -31719,6 +31719,10 @@
               }
             ],
             "title": "Version Before"
+          },
+          "with_team": {
+            "title": "With Team",
+            "type": "boolean"
           }
         },
         "required": [
@@ -31739,7 +31743,8 @@
           "found_by",
           "times",
           "first_opened_at",
-          "still_heard"
+          "still_heard",
+          "with_team"
         ],
         "title": "FleetFixOut",
         "type": "object"

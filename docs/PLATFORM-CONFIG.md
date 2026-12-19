@@ -280,7 +280,7 @@ a key no playbook has; `healer_founder_whatsapp` (optional, E.164) is where alar
 WhatsApp, and is messaged only when it was set here, which is the founder's opt-in record.
 D-985 (12 Nov 2026) adds these under Auto-healer, Fixing mistakes in scripts, all live, read
 by the `call_mistake_fix` playbook (`apps/workers/mistake_fix.py`):
-`call_mistake_fix_max_attempts` (default 2) drafts per agent and mistake;
+`call_mistake_fix_max_attempts` (default 2) rewrites per agent and mistake;
 `call_mistake_fix_wait_minutes` (30) between looks while a fix waits; and
 `call_mistake_fix_max_waits` (48) looks at a hand-written script before a person is asked. D-1089 (2 Dec 2026) adds
 these under Auto-healer, Fixing speech habits in agents, all live, read by the

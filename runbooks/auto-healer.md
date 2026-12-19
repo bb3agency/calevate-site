@@ -46,7 +46,8 @@ An open problem is one of three things:
   engine in use, the engine's keys, the owner to keep or discard a draft, the client's AI
   allowance, or the carrier's keys. It is checked when that changes (within minutes), else every
   `healer_waiting_recheck_minutes`.
-- **It is yours** (`escalated`).
+- **It is yours** (`escalated`). A key our own call service needs is both: it waits for the key,
+  and it is yours because nobody else can save one.
 
 One with no progress for `healer_overdue_hours` is emailed once (`healer_overdue`), with what it
 waits for.
@@ -98,7 +99,7 @@ client can also press "Turn line back on" on their Line protection screen.
 Line protection never touches the agent's script. If the cause is the script, the client
 has a proposal to restore the previous version (`heal_proposals`); read it with them.
 
-### 2a. A mistake on real calls, fixed as a draft on its line or campaign (`call_mistake_fix`, D-985, D-1005)
+### 2a. A mistake on real calls, fixed in its line's or campaign's script (`call_mistake_fix`, D-985, D-1038)
 
 A real call showed a mistake kind (Training tab, "Mistakes on real calls"); the pipeline
 opened a fix for that agent and kind (`call_mistake_seen`, `record`). The playbook:
@@ -129,7 +130,8 @@ script can be after all (never after its repairs were spent, which the client pa
 What you do when it is handed to you: fix the line's or campaign's script with the owner
 (view-as). Then "Mark as handled". Fixes the healer put live
 on an agent's own script before D-1005 still show, and the owner can still Undo them. Every
-fix is on `/admin/ops/call-mistakes` under "Script fixes". Pause it with the kill switch
+fix is on `/admin/ops/call-mistakes` under "Script fixes": "With our team" only while its problem
+here is open, "No script fix" once it closed with nothing in the script to change. Pause it with the kill switch
 `healer_paused_playbooks=call_mistake_fix`.
 
 ### 2b. Callers cannot hear an agent (`voice_fallback`, D-987)
@@ -225,7 +227,7 @@ blocks already in force as they are.
 use; nothing pressed there moves one. Every hour (`watch_call_mistakes`, :47) a kind still heard
 on `call_mistake_item_min_calls` calls gets ONE item for our team, however many clients, agents
 and calls show it. Its ledger row names the kind, how many calls, what was tried (stopped on
-calls, agent rules, script drafts) and the newest calls. The item's link is
+calls, agent rules, script fixes) and the newest calls. The item's link is
 `/admin/ops/call-mistakes#<kind>`.
 
 What you do: open the calls from the kind's row, change the rule named under "Why?", and note
@@ -289,7 +291,8 @@ right. It pages nobody: each has its own alarm.
 | Plivo refuses our dials | `engine_dial_setup_refused` | Nothing | `runbooks/carriers.md`, Plivo |
 | Every line is in use | `carrier_lines_busy` | Nothing: waiting calls go out as lines come free | Nothing |
 
-"Check again now" has no effect on these: the next five-minute look is the check. Pause it with
+A saved key is looked at within the next five minutes; "Check again now" looks at all of them
+within one. Pause it with
 `healer_paused_playbooks=own_call_service`.
 
 Plivo's numbers are checked daily by a playbook of their own (`carrier_account`): one whose agent

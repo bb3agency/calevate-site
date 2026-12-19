@@ -2076,8 +2076,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "script-fixes",
         "Fixes per mistake before a person is asked",
-        "Drafts Pip may write for one mistake before it goes to our team.",
-        details="A draft that could not be written, or changed nothing, is tried again.",
+        "Times Pip may rewrite the lines behind one mistake before it goes to our team.",
+        details="Tried again when the check still finds the mistake.",
     ),
     "call_mistake_fix_wait_minutes": _m(
         "healer",

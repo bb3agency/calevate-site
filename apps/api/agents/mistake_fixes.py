@@ -235,6 +235,22 @@ async def _scripts_changed_since(session: AsyncSession, agent_id: UUID, at: date
     return row is not None
 
 
+async def handed_over(session: AsyncSession, fixes: Iterable[MistakeFix]) -> set[UUID]:
+    """The fixes a person has to act on now: stopped short, with their healer item still open.
+    An item closed without a fix (no line causes it, an operator handled it) is nobody's."""
+    stopped = {f.incident_id: f.id for f in fixes if f.state == "needs_person" and f.incident_id}
+    if not stopped:
+        return set()
+    rows = await session.execute(
+        text(
+            "SELECT id FROM heal_incidents WHERE id = ANY(CAST(:ids AS uuid[])) "
+            "AND resolved_at IS NULL"
+        ),
+        {"ids": [str(i) for i in stopped]},
+    )
+    return {stopped[i] for i in rows.scalars()}
+
+
 async def _last_seen(session: AsyncSession, agent_id: UUID, kind: str) -> datetime | None:
     """When the agent's newest call showing `kind` started."""
     value = (
@@ -575,6 +591,8 @@ class FleetFix:
     settled_at: datetime | None
     created_at: datetime
     found_by: MistakeFixFoundBy
+    #: Handed to our team, with its healer item still open.
+    with_team: bool = False
 
 
 async def fleet_fixes(session: AsyncSession, *, since: datetime, limit: int) -> list[FleetFix]:
@@ -586,11 +604,14 @@ async def fleet_fixes(session: AsyncSession, *, since: datetime, limit: int) -> 
             text(
                 "SELECT s.fix_id, o.slug, s.agent_id, s.agent_name, s.kind, s.state, "
                 "s.ended_because, s.attempts, s.version_before, s.version_after, s.live_at, "
-                "s.settled_at, s.created_at, s.found_by FROM agent_mistake_fix_scan(:since) s "
+                "s.settled_at, s.created_at, s.found_by, s.state = 'needs_person' AND EXISTS ("
+                "SELECT 1 FROM heal_incidents i WHERE i.resolved_at IS NULL AND i.dedupe_key = "
+                "CAST(:item AS text) || s.agent_id || ':' || s.kind) "
+                "FROM agent_mistake_fix_scan(:since) s "
                 "JOIN organizations o ON o.id = s.scanned_tenant_id "
                 "ORDER BY (s.state IN ('fixing', 'live')) DESC, s.created_at DESC LIMIT :n"
             ),
-            {"since": since, "n": limit},
+            {"since": since, "n": limit, "item": f"{PLAYBOOK}:"},
         )
     ).all()
     return [
@@ -609,6 +630,7 @@ async def fleet_fixes(session: AsyncSession, *, since: datetime, limit: int) -> 
             settled_at=r[11],
             created_at=r[12],
             found_by=r[13],
+            with_team=bool(r[14]),
         )
         for r in rows
     ]
@@ -632,6 +654,7 @@ __all__ = [
     "fix_for_incident",
     "fix_paths",
     "fleet_fixes",
+    "handed_over",
     "holder_of_latest_call",
     "holder_table",
     "latest_fixes",

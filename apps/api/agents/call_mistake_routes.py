@@ -80,11 +80,11 @@ class AgentMistakeOut(Strict):
     #: Read from its calls where the healer has no fix of it: `fixing` (its calls still show
     #: it), `fixed` (enough calls since did not; `clean_calls`), `back` (seen after that),
     #: `earlier` (only calls from before the engine in use showed it). Else its fix's (D-985,
-    #: D-1005): `script_fixing` (being written or waiting), `script_proposed`
-    #: (Pip's draft is on `fix_holder`), `no_job` (the call was on no Inbound line or
-    #: campaign, so there is no script to fix), `with_team` (no line of the script causes
-    #: it, or the healer handed it to our team). A fix the healer put live itself before
-    #: D-1005: `script_live`, `script_fixed` (held), `script_rolled_back`, `script_undone`.
+    #: D-1005): `script_fixing` (being written or waiting), `script_fixed` (in the script and on
+    #: its calls), `script_proposed` (a draft from before that still waits on `fix_holder`),
+    #: `no_job` (the call was on no Inbound line or campaign, so there is no script to fix),
+    #: `with_team` (handed to our team, whose item is open). A fix the healer put live in the
+    #: agent's own script before D-1005: `script_live`, `script_rolled_back`, `script_undone`.
     #: A speech habit no script fix holds is fixed in the agent's own call rules (D-1089):
     #: `agent_pending` (not on enough calls yet), `agent_fixing` (the next hourly run writes
     #: it), `agent_watching` (in since `fixed_at`, the next calls watched), `agent_fixed`
@@ -145,7 +145,7 @@ class PlatformMistakeOut(Strict):
     #: Calls of another engine, or older than the window, that showed it: history.
     earlier_calls: int
     earlier_example: MistakeExampleOut | None
-    #: Who fixes it: `script` (a draft the owner keeps or not), `agent` (the healer writes a
+    #: Who fixes it: `script` (Pip rewrites the line that causes it), `agent` (the healer writes a
     #: rule into the agent's call rules) or `platform` (our own rules).
     fixed_in: mistake_board.FixedIn
     drafts: int
@@ -314,6 +314,8 @@ class FleetFixOut(Strict):
     #: A call on the engine in use showed the kind on this agent. False is history: nothing
     #: says callers hear it now.
     still_heard: bool
+    #: It waits for our team: handed over, with its healer item still open.
+    with_team: bool
 
 
 class FleetFixesOut(Strict):
@@ -366,6 +368,7 @@ async def list_fleet_fixes(
                 times=len(tries[f.agent_id, f.kind]),
                 first_opened_at=min(t.created_at for t in tries[f.agent_id, f.kind]),
                 still_heard=(f.agent_id, f.kind) in live,
+                with_team=f.with_team,
             )
             for f in [group[0] for group in tries.values()][:limit]
         ],

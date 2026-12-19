@@ -133,13 +133,13 @@ describe("the admin sidebar's groups", () => {
   it("fold the rare groups and open them from their heading", async () => {
     await renderShell();
     expect(reachable("Running the platform")).toContain("Operations");
-    expect(reachable("How agents speak")).toEqual([]);
+    expect(reachable("Voices and words")).toEqual([]);
 
-    const button = heading("How agents speak");
+    const button = heading("Voices and words");
     expect(button?.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(button!);
-    expect(heading("How agents speak")?.getAttribute("aria-expanded")).toBe("true");
-    expect(reachable("How agents speak")).toContain("Voices");
+    expect(heading("Voices and words")?.getAttribute("aria-expanded")).toBe("true");
+    expect(reachable("Voices and words")).toContain("Voices");
   });
 
   it("start folded where this account may use nothing, with the reasons one press away", async () => {
@@ -181,14 +181,14 @@ describe("the admin sidebar's groups", () => {
   it("keep the current page's group open, with nothing to fold it away", async () => {
     pathname = "/admin/ops/how-agents-speak";
     await renderShell();
-    expect(reachable("How agents speak")).toContain("How agents speak");
-    expect(heading("How agents speak")).toBeNull();
+    expect(reachable("Voices and words")).toContain("How agents speak");
+    expect(heading("Voices and words")).toBeNull();
   });
 
   it("show every screen on the collapsed rail, which has no headings to press", async () => {
     await renderShell();
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
-    expect(reachable("How agents speak")).toContain("Voices");
-    expect(heading("How agents speak")).toBeNull();
+    expect(reachable("Voices and words")).toContain("Voices");
+    expect(heading("Voices and words")).toBeNull();
   });
 });

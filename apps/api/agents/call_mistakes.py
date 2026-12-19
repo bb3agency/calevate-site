@@ -6,8 +6,8 @@ never rewrites its own instructions from its own reading of its calls, which rep
 own wrong lessons ("Memory Reward Inflation in Self-Improving LLM Agents", arXiv 2608.00017;
 "Governing Evolving Memory in LLM Agents", arXiv 2603.11768). What these checks find is
 fixed in two places: the platform prompt decides every kind (`turn_checks.SOUND_KINDS`,
-`JOB_KINDS`), and where a line of a script causes it, the healer writes Pip's fix of that
-line as a draft on the Inbound line or campaign the call was on (D-985, D-1005,
+`JOB_KINDS`), and where a line of a script causes it, the healer has Pip rewrite that line in
+the script of the Inbound line or campaign the call was on (D-985, D-1005,
 `agents/mistake_fixes`). So:
 
 1. `mistakes_in` runs `turn_checks` over a real call's turns: the same code that judges a
@@ -815,14 +815,15 @@ async def recheck_call_mistakes(tenant_id: UUID) -> int:
 #: Where one agent's mistake stands. Read from its calls where the healer has no fix of it:
 #: still showing (`fixing`), gone for enough calls (`fixed`), showing again after that (`back`),
 #: or seen only on calls of another engine or before the window's checked ones (`earlier`),
-#: which says nothing about its calls today. Else the fix's (D-985, D-1005): being written, a
-#: draft waiting on the line or campaign for the owner (`script_proposed`), the call was on
-#: neither so there is no script to fix (`no_job`), or with our team (no line of the script
-#: causes it, or the fix could not be made). A fix the healer put live itself before D-1005
-#: reads live, held, put back or undone by the owner. A speech habit no script fix holds is the
-#: agent's own fix (D-1089, `agents/speech_heal`): waiting for it to show on enough calls
-#: (`agent_pending`), about to be written (`agent_fixing`), in the agent's call rules and
-#: watched (`agent_watching`), held (`agent_fixed`), or put back because it did not hold
+#: which says nothing about its calls today. Else the fix's (D-985, D-1005): being written, in
+#: the script (`script_fixed`), a draft from before Pip saved its repairs itself that still waits
+#: for the owner (`script_proposed`), the call was on no line or campaign so there is no script
+#: to fix (`no_job`), or with our team (`with_team`) while its healer item is open: once that
+#: closed without a fix, its calls say where the mistake stands. A fix the healer put live in the
+#: agent's own script before D-1005 reads live, held, put back or undone by the owner. A speech
+#: habit no script fix holds is the agent's own fix (D-1089, `agents/speech_heal`):
+#: waiting for it to show on enough calls (`agent_pending`), about to be written
+#: (`agent_fixing`), in the agent's call rules and watched (`agent_watching`), held (`agent_fixed`), or put back because it did not hold
 #: (`agent_rolled_back`).
 AgentState = Literal[
     "fixing",
@@ -927,7 +928,7 @@ def _from_calls(run: KindRun | None, enough: int) -> AgentState:
 
 
 def _agent_state(
-    fix: mistake_fixes.MistakeFix | None, run: KindRun | None, enough: int
+    fix: mistake_fixes.MistakeFix | None, run: KindRun | None, enough: int, *, handed_over: bool
 ) -> AgentState:
     if fix is None:
         return _from_calls(run, enough)
@@ -935,6 +936,8 @@ def _agent_state(
         return "script_undone" if fix.ended_because == "owner" else "script_rolled_back"
     if fix.ended_because == "no_job":
         return "no_job"
+    if fix.state == "needs_person" and not handed_over:
+        return _from_calls(run, enough)
     return _SCRIPT_STATES[fix.state]
 
 
@@ -1047,6 +1050,7 @@ async def agent_mistakes(
     }
     own = {kind: fix for kind, fix in own.items() if kind in seen or kind in early}
     current = await mistake_fixes.live_version(session, agent_id) if own else (None, None)
+    handed_over = await mistake_fixes.handed_over(session, own.values())
     heals = (
         await speech_heal.heals_of(session, agent_id, since=since)
         if speech_heal.HABIT_KINDS & seen.keys()
@@ -1062,7 +1066,9 @@ async def agent_mistakes(
         fixed_at = script_fixed_at
         last_call, last_seen = calls[0] if calls else (None, None)
         holder, holder_name, waiting = await _fix_holder(session, fix)
-        state = _agent_state(fix, run, enough)
+        state = _agent_state(
+            fix, run, enough, handed_over=fix is not None and fix.id in handed_over
+        )
         clean = (
             await _clean_calls(session, agent_id, kind, script_fixed_at)
             if script_fixed_at is not None

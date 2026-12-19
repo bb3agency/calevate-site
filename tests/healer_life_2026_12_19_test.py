@@ -498,8 +498,17 @@ async def _handed_over(
 async def test_a_mistake_only_a_retired_engines_calls_showed_closes(on_bolna: None) -> None:
     """FAILS IF: one of the founder's thirteen stays handed to him."""
     tenant_id, agent_id, line_id, incident_id = await _handed_over(
-        "liferetired", "no_script_cause", ref="old_"
+        "liferetired", "no_script_cause", ref="bolna:"
     )
+    # A call of a removed engine opens nothing, so this one was made while its engine was in use.
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET engine_call_id = replace(engine_call_id, 'bolna:', 'old_') "
+                "WHERE agent_id = :a"
+            ),
+            {"a": agent_id},
+        )
     await _step(tenant_id, agent_id)
     after = await _read(incident_id)
     assert (after.state, after.closed_reason) == ("resolved", "retired_engine")

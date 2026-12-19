@@ -53,8 +53,8 @@ function doing(row: PlatformMistake): string {
     return `${formatCountOf(row.drafts_waiting, "script fix waits", "script fixes wait")} for the owner to keep or discard.`;
   }
   return row.drafts > 0
-    ? `Pip drafted ${formatCountOf(row.drafts, "script fix", "script fixes")}, and callers still hear it.`
-    : "The healer looks for the script line that causes it and drafts a fix for the owner.";
+    ? `Pip fixed it in ${formatCountOf(row.drafts, "script")}, and callers still hear it.`
+    : "The healer looks for the script line that causes it, and Pip rewrites it.";
 }
 
 /** The page's one sentence: what is true today, and why nothing is claimed where nothing can be. */

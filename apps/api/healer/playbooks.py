@@ -10,10 +10,10 @@ ledger (`heal_actions`) of everything any of them did.
 Behaviour has THREE automatic playbooks. `voice_fallback` (D-987, amending D-701's "voice
 changes are only proposed") moves an agent off a voice callers cannot hear to its last
 working voice and back, with the owner told and free to choose another. `call_mistake_fix`
-(D-985, amending D-701 clause 6):
-a mistake on real calls that a line of the agent's own script causes is fixed in those
-lines, checked by the same script check, put live, watched and put back automatically if it
-does not hold, with the owner told and able to undo it. `speech_habit_fix` (D-1089) writes
+(D-985, D-1005, amending D-701 clause 6): a mistake on real calls that a line of the script it
+was spoken from causes is rewritten by Pip in that line, saved and put on that Inbound line's or
+campaign's calls at once, then checked by the same script check. It is a version of the script,
+so the owner can put back the one before it. `speech_habit_fix` (D-1089) writes
 a habit the agent's own calls show and no script line causes (the same opening words, a
 line said twice, a textbook word) into its call rules as one block, watches the next calls
 and puts the block before it back if they do not improve. Everything else that changes how
@@ -184,13 +184,13 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         title="Fix a mistake on real calls in its line's or campaign's script",
         triggers=(CALL_MISTAKE_SEEN,),
         action="Find the lines of the script of the Inbound line or campaign the call was on "
-        "that cause the mistake, and have Pip rewrite them as a draft there for the owner "
-        "(billed to the client's AI allowance); wait while a draft is already open or the "
-        "allowance is used up. A call on neither has no script to fix.",
-        verify="The draft is written and changes the named lines; the owner keeps or "
-        "discards it on the line's or campaign's page.",
-        undo="None needed: nothing reaches a caller until the owner keeps the draft and puts "
-        "it live.",
+        "that cause the mistake, and have Pip rewrite only those, save the script and put it on "
+        "calls at once (billed to the client's AI allowance); wait while one of Pip's drafts is "
+        "open there or the allowance is used up. Closes when no line causes it: how the agent "
+        "talks is the speech rules' to fix.",
+        verify="The script check that named the lines finds none of them any more.",
+        undo="The repair is a version of the script, so the owner can put back the one before it "
+        "on the line's or campaign's page.",
         # The step reads the console's `call_mistake_fix_*` settings instead
         # (`effective_limits`); these two are the registry's shape only.
         max_attempts=2,

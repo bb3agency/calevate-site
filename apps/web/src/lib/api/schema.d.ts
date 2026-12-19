@@ -28828,6 +28828,8 @@ export interface components {
             version_after: number | null;
             /** Version Before */
             version_before: number | null;
+            /** With Team */
+            with_team: boolean;
         };
         /** FleetFixesOut */
         FleetFixesOut: {

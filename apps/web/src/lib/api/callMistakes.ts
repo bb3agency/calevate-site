@@ -164,9 +164,9 @@ export function useUndoMistakeFix(session: Session, agentId: string) {
  * first call showing a kind alerts our team (`call_mistake_new`) and a kind that comes back
  * alerts it again (`call_mistake_back`); "fixed" once enough calls in a row did not show it;
  * "earlier" where only calls from before the engine in use did, with no provider named. The
- * `script_*` ones are the healer's fix: written as a draft on the line or campaign the call
- * was on for the owner to review (D-1005, `waiting` while it is still there), or, made before
- * that, live, held, put back or undone in the agent's own script (D-985). The `agent_*` ones
+ * `script_*` ones are the healer's fix: made by Pip in the script of the line or campaign the
+ * call was on (D-1038), a draft from before that for the owner to review (`waiting` while it is
+ * still there), or, older still, live, put back or undone in the agent's own script (D-985). The `agent_*` ones
  * are a speech habit fixed in the agent's own call rules (D-1089): waiting for more calls,
  * about to be written, in and watched, held, or taken out because it did not hold.
  */
@@ -193,7 +193,7 @@ export function clientStateLine(
     case "script_live":
       return fixedOn ? `Fixed in your script on ${fixedOn} · watching the next calls` : "Fixed in your script · watching the next calls";
     case "script_fixed":
-      return `Fixed in your script · not seen in ${callsWord(cleanCalls)}`;
+      return cleanCalls === 0 ? "Fixed in your script" : `Fixed in your script · not seen in ${callsWord(cleanCalls)}`;
     case "script_rolled_back":
       return "Came back · we put your script back";
     case "script_undone":

@@ -28,7 +28,7 @@ from alembic.operations import Operations
 from apps.api.agents import call_mistakes, mistake_fixes, script_builder
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.healer import incidents, notices, playbooks
 from apps.api.healer.incidents import Incident
 from apps.api.inbound import lines
@@ -364,6 +364,22 @@ async def test_a_hand_written_script_is_handed_to_our_team_after_its_looks() -> 
     assert (await _incident(fix)).state == "escalated"
     await _step(tenant_id, agent_id)
     assert (await _incident(fix)).state == "escalated"
+    assert fix.incident_id is not None
+    assert await _standing(tenant_id, agent_id, fix.id) == ("with_team", True)
+    async with untenanted_session() as session:
+        await incidents.close_by_person(session, fix.incident_id)
+    assert await _standing(tenant_id, agent_id, fix.id) == ("fixing", False)
+
+
+async def _standing(tenant_id: UUID, agent_id: UUID, fix_id: UUID) -> tuple[str, bool]:
+    """What the owner's page says of the agent's one mistake, and the operator's of its fix."""
+    async with tenant_session(tenant_id) as session:
+        [mistake] = await call_mistakes.agent_mistakes(session, agent_id)
+    async with admin_session() as session:
+        fixes = await mistake_fixes.fleet_fixes(
+            session, since=datetime.now(UTC) - timedelta(days=1), limit=1_000_000
+        )
+    return mistake.state, next(f.with_team for f in fixes if f.id == fix_id)
 
 
 async def test_an_empty_ai_allowance_waits_and_tells_the_owner(
@@ -404,7 +420,8 @@ async def test_a_kind_no_line_causes_is_closed_and_not_handed_to_a_person() -> N
     assert closed.escalated_at is None
     async with tenant_session(tenant_id) as session:
         mistakes = await call_mistakes.agent_mistakes(session, agent_id)
-    assert [(m.kind, m.state) for m in mistakes] == [("wrong_language", "with_team")]
+    # Nobody was handed it, so it is not "with our team": the agent's calls say where it stands.
+    assert [(m.kind, m.state) for m in mistakes] == [("wrong_language", "fixing")]
 
 
 def test_a_fix_never_names_the_openings_or_their_notices() -> None:

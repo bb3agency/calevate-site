@@ -22,6 +22,7 @@ from apps.api.agents.mistake_states import CheckedCalls, KindRun, Sighting, live
 from apps.api.agents.speech_stops import speech_stops_by_kind
 from apps.api.core.settings import get_settings
 from apps.api.healer import incidents
+from apps.api.healer.playbooks import CALL_MISTAKE_REACHING
 
 #: - `reaching`: callers hear it on the engine in use.
 #: - `back`: the same, after it had been gone for enough calls.
@@ -40,15 +41,15 @@ _ORDER: Final[dict[BoardState, int]] = {
     "never_seen": 4,
 }
 
-#: Where a kind is fixed: `script` (Pip drafts it on the line or campaign, the owner keeps
-#: it), `agent` (the healer writes a rule into the agent's own call rules) or `platform` (a
+#: Where a kind is fixed: `script` (Pip repairs the line that causes it, on its Inbound line
+#: or campaign), `agent` (the healer writes a rule into the agent's own call rules) or `platform` (a
 #: rule of ours; nobody else can fix it).
 FixedIn = Literal["script", "agent", "platform"]
 
 #: The healer item of a kind that still reaches callers: one per kind, for our team. Its key
 #: ends in the kind, which is how the healer page links to the kind on the board.
-ITEM_PLAYBOOK: Final = "call_mistake_reaching"
-ITEM_TRIGGER: Final = "call_mistake_reaching"
+ITEM_PLAYBOOK: Final = CALL_MISTAKE_REACHING
+ITEM_TRIGGER: Final = CALL_MISTAKE_REACHING
 
 #: Script fixes read for the board's counts and the grouped list; the scan returns one row per
 #: agent, kind and repeat in the window.
@@ -144,7 +145,8 @@ class Earlier:
 class Tried:
     """What was done about a kind in the window."""
 
-    #: Pip's script drafts, and how many still wait for their owner.
+    #: Pip's script fixes, and how many are drafts from before it saved them itself (D-1038)
+    #: that still wait for their owner.
     drafts: int = 0
     drafts_waiting: int = 0
     #: Rules written into an agent's own call rules, and how many were taken out again.

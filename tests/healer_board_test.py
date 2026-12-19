@@ -272,7 +272,7 @@ _PLACE = board.Place("campaign", uuid.uuid4(), "Visits", archived=False, has_scr
             {"playbook": CALL_MISTAKE_FIX},
             Facts(mistake="said_again", ended_because="no_script_cause", place=_PLACE),
             None,
-            "open_mistakes",
+            "open_script",
         ),
         (
             {"playbook": CALL_MISTAKE_FIX, "state": "mitigated"},

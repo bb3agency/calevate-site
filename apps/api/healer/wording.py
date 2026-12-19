@@ -24,15 +24,12 @@ from apps.api.healer.playbooks import (
     AGENT_REPEAT_HANGUPS,
     AGENT_SILENT_CALL,
     AGENT_VOICE_FAILED,
+    CALL_MISTAKE_REACHING,
     CALL_MISTAKE_SEEN,
     ENGINE_PLATFORM_OUTAGE,
     STATUS_POST,
     VOICE_DOMAIN_FAILING,
 )
-
-#: A kind of speaking mistake that still reaches callers although its prevention during the
-#: call is on. One problem per kind for the whole platform: it names no client or agent.
-CALL_MISTAKE_REACHING: Final = "call_mistake_reaching"
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,12 +73,11 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         "the healer gives its lines back after 15 quiet minutes.",
     ),
     CALL_MISTAKE_SEEN: IncidentKind(
-        title="A mistake on real calls, drafted as a fix for the owner",
+        title="A mistake on real calls, being fixed in the script",
         meaning="A real call showed a mistake that the script it was spoken from can cause. "
-        "The healer has Pip rewrite those lines as a draft on that Inbound line or campaign, "
-        "and the owner keeps it or not there. A call on neither has no script to fix.",
-        next_step="If it is handed to you, change the platform rule for the mistake, or fix "
-        "the script with the owner.",
+        "Pip rewrites the lines that cause it and puts them on that Inbound line's or campaign's "
+        "calls at once. It closes when no line causes it.",
+        next_step="If it is handed to you, fix the script with the owner.",
     ),
     CALL_MISTAKE_REACHING: IncidentKind(
         title="A speaking mistake still reaches callers",
@@ -115,6 +111,94 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         "once had calls callers could not hear. One incident for all of them.",
         next_step="Check Cartesia's status and our key (Studio) or Sarvam's status "
         "(Clear). It closes itself once the calls are clean again.",
+    ),
+    "carrier_not_configured": IncidentKind(
+        title="A phone company key is missing",
+        meaning="A key our own call service needs from the phone company is not saved, so no "
+        "call can be made or answered on it.",
+        next_step="Save it under Credentials and keys.",
+    ),
+    "voice_worker_not_configured": IncidentKind(
+        title="Our own call service is not set up",
+        meaning="It is not made yet, or a key or its address is not saved, so no call can run "
+        "on it.",
+        next_step="Finish its set-up on the voice engine's page.",
+    ),
+    "voice_provider_failed": IncidentKind(
+        title="Hearing, answering or speaking failed on a call",
+        meaning="The company that hears, answers or speaks on our calls failed during one: "
+        "Sarvam, Gemini or Cartesia.",
+        next_step="If our key was refused, save a working one. Otherwise check that company's "
+        "status and our balance there.",
+    ),
+    "carrier_balance_unread": IncidentKind(
+        title="Plivo's balance cannot be read",
+        meaning="Plivo did not give our balance twice in a row, so money running out would not "
+        "be seen.",
+        next_step="Press Check now in the call service's set-up, and fix the Plivo keys if they "
+        "are refused.",
+    ),
+    "carrier_balance_low": IncidentKind(
+        title="Plivo's balance is low",
+        meaning="It is below the warning you set. At nothing, every call stops.",
+        next_step="Add money in Plivo's console. It is never topped up by itself.",
+    ),
+    "carrier_balance_critical": IncidentKind(
+        title="Plivo's balance is nearly gone",
+        meaning="Every call stops when it reaches nothing.",
+        next_step="Add money in Plivo's console now.",
+    ),
+    "voice_loop_down": IncidentKind(
+        title="Our own call service is down",
+        meaning="It does not answer or takes no calls. Callers get the business's backup phone "
+        "or a busy line, and outgoing calls wait.",
+        next_step="Look at it in its set-up, then follow the voice worker runbook.",
+    ),
+    "voice_loop_secret_refused": IncidentKind(
+        title="Our call service holds the wrong secret",
+        meaning="We refuse every call it opens. On Pipecat Cloud the healer sends it the saved "
+        "secret, twice at most.",
+        next_step="If it is handed to you, put the saved secret in the service and restart it.",
+    ),
+    "voice_loop_full": IncidentKind(
+        title="Our call service has no room for more calls",
+        meaning="It is carrying as many calls as it can at once.",
+        next_step="Raise how many calls it carries in its set-up.",
+    ),
+    "voice_loop_did_not_answer": IncidentKind(
+        title="Our call service does not take calls",
+        meaning="It says it is well, but calls connect to it and it never takes them.",
+        next_step="Suspect the last release: put the one before it back.",
+    ),
+    "pipecat_cloud_unread": IncidentKind(
+        title="Pipecat Cloud does not answer us",
+        meaning="Calls go on, but if our call service stopped there we would not see it.",
+        next_step="Check the Pipecat Cloud key in the call service's set-up, then Pipecat "
+        "Cloud's own status.",
+    ),
+    "pipecat_cloud_secret_not_synced": IncidentKind(
+        title="The new secret did not reach Pipecat Cloud",
+        meaning="Our call service there still holds the old one, so every call it opens is "
+        "refused.",
+        next_step="Press Sync secret in the Pipecat Cloud panel.",
+    ),
+    "pipecat_cloud_loop_not_restarted": IncidentKind(
+        title="Our call service did not restart with its new secret",
+        meaning="The new secret is saved on Pipecat Cloud, but the service still runs on the "
+        "old one and every call it opens is refused.",
+        next_step="Press Sync secret again, or redeploy it on Pipecat Cloud.",
+    ),
+    "engine_dial_setup_refused": IncidentKind(
+        title="The phone company refuses our outgoing calls",
+        meaning="It refuses them because of our account with it, not the person called. Nothing "
+        "rings until that is fixed.",
+        next_step="Read the reason in the steps, then fix it in the phone company's console.",
+    ),
+    "carrier_lines_busy": IncidentKind(
+        title="Every line is in use",
+        meaning="Outgoing calls wait for a free line and go out as lines come free.",
+        next_step="Nothing, unless it stays: then raise Simultaneous calls on the voice "
+        "engine's page.",
     ),
     STATUS_POST: IncidentKind(
         title="A notice posted on the status page",
@@ -181,6 +265,8 @@ def progress(
             if attempts == 0:
                 return "Fixed automatically"
             return f"Fixed automatically after {_tries(attempts)}"
+        if outcome == "no_longer_judged":
+            return "Closed: too few calls on the voice engine in use to say it still happens"
         if outcome == "no_job":
             return "Closed: the call was on no line or campaign, so there was no script to fix"
         if outcome == "reviewed":
@@ -210,7 +296,7 @@ def progress(
         return "Just found; the automatic fix runs on the next minute's check"
     # mitigated: the healer has acted and is waiting to see whether it worked.
     if outcome == "fix_requested":
-        return "Writing the fix as a draft on its line or campaign"
+        return "Pip is rewriting the lines that cause it"
     if outcome == "fix_proposed":
         return "Fix drafted on its line or campaign; waiting for the owner to look at it"
     if outcome == "fix_live":
@@ -227,6 +313,8 @@ def progress(
         return _HELD.get(outcome.removeprefix("held:"), "Line held") + "; checking every 15 minutes"
     if outcome == "probation":
         return "Line given back; watching it for two hours"
+    if outcome == "passing":
+        return "Clears by itself; nothing for you to do"
     if outcome == "repaired":
         return "Repaired; checking that calls work again"
     if outcome == "act_failed":
@@ -273,7 +361,7 @@ CLOSED: Final[Mapping[str, str]] = {
 
 #: Why a script fix was handed to a person (`agent_mistake_fixes.ended_because`).
 _STOPPED: Final[Mapping[str, str]] = {
-    "no_script_cause": "No line of the script causes it, so our own call rule has to change.",
+    "no_script_cause": "Only the opening or its notices cause it, and Pip never changes those.",
     "came_back": "The fix went in and the mistake came back.",
     "worse": "Other mistakes rose after the fix, so the old script was put back.",
     "owner": "The owner undid the fix.",
@@ -286,6 +374,19 @@ _STOPPED: Final[Mapping[str, str]] = {
 def waiting_words(code: str) -> str:
     """What a problem waits for. A code this build does not know still reads as a wait."""
     return WAITING.get(code, "Waiting for something outside the healer.")
+
+
+def own_service_why(waits: str | None, note: str | None) -> str | None:
+    """Why a problem of our own call service is a person's, from what the healer found
+    (`workers/own_loop_heal.Trouble.detail`)."""
+    if not note:
+        return None
+    if note.startswith("refused: "):
+        return "A key saved for it is refused. Save a working one."
+    if waits and note.startswith("not saved: "):
+        return waiting_words(waits)
+    said = note.replace("_", " ")
+    return f"{said[0].upper()}{said[1:]}."
 
 
 def waiting_code(note: str | None) -> str:
@@ -413,6 +514,7 @@ __all__ = [
     "failure_words",
     "incident_kind",
     "may_be_missing_keys",
+    "own_service_why",
     "progress",
     "repaired_words",
     "stopped_words",

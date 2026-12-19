@@ -23,6 +23,13 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **How agents speak is one page**: spoken style, call words and call lines are together, and a
   language is checked one item at a time, by key or thumb, the words real calls used first. Nothing
   reaches callers until Publish. Hear a line, or ask for other wordings, for a few paise.
+- **The auto-healer says what is wrong and whose it is.** Each problem names the client, the agent
+  and the script line, has one button, and closes by itself when it can no longer happen. Our own
+  call service has its own problems there: a missing or refused key, the service down, full or not
+  taking calls, Plivo's balance (D-1135).
+- **Call mistakes are judged from calls.** The page lists only what callers still hear on the voice
+  engine in use. A mistake a script causes is rewritten by Pip and put on calls at once; "with our
+  team" is said only while somebody has it.
 - **It cannot go live by accident**: the database step refuses until the server has been moved to
   the new names, and the website build refuses until the Udyam certificate shows the new name.
 

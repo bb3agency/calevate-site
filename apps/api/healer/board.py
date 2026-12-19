@@ -19,6 +19,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.core.platform_config import is_secret_key
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.healer import incidents, wording
@@ -27,6 +28,8 @@ from apps.api.healer.playbooks import (
     AGENT_LINE_BROKEN,
     AGENT_REPEAT_HANGUPS,
     CALL_MISTAKE_FIX,
+    CALL_MISTAKE_REACHING,
+    OWN_CALL_SERVICE,
     PLAYBOOK_BY_KEY,
     PLAYBOOKS,
     SPEECH_HABIT_FIX,
@@ -132,7 +135,7 @@ class Action:
 
     kind: ActionKind
     label: str
-    #: The stored key, the setting or the mistake to open, where the kind takes one.
+    #: The stored key, the setting, the mistake or the engine to open, where the kind takes one.
     target: str | None = None
 
 
@@ -377,8 +380,8 @@ async def facts_of(session: AsyncSession, rows: Sequence[Incident]) -> dict[UUID
     lives = await life_cycles(session, [i.id for i in rows])
     notes: dict[UUID, str] = {}
     paths: dict[UUID, tuple[str, ...]] = {}
-    fixes = [str(i.id) for i in rows if i.playbook == CALL_MISTAKE_FIX]
-    if fixes:
+    told = {i.id: i.playbook for i in rows if i.playbook in (CALL_MISTAKE_FIX, OWN_CALL_SERVICE)}
+    if told:
         steps = (
             await session.execute(
                 text(
@@ -386,11 +389,12 @@ async def facts_of(session: AsyncSession, rows: Sequence[Incident]) -> dict[UUID
                     "WHERE incident_id = ANY(CAST(:ids AS uuid[])) AND detail IS NOT NULL "
                     "ORDER BY at DESC, id DESC"
                 ),
-                {"ids": fixes},
+                {"ids": [str(i) for i in told]},
             )
         ).all()
         for incident_id, step, outcome, detail in steps:
-            if step == "escalate" or outcome == "skipped":
+            waited = outcome == "skipped" and told[incident_id] == CALL_MISTAKE_FIX
+            if step == "escalate" or waited:
                 notes.setdefault(incident_id, str(detail))
             named = _PATHS.search(str(detail))
             if named:
@@ -413,7 +417,10 @@ async def facts_of(session: AsyncSession, rows: Sequence[Incident]) -> dict[UUID
         ]
     )
     return {
-        i.id: replace(found.get(i.id, Facts()), life=lives.get(i.id, LifeCycle())) for i in rows
+        i.id: replace(
+            found.get(i.id, Facts(note=notes.get(i.id))), life=lives.get(i.id, LifeCycle())
+        )
+        for i in rows
     }
 
 
@@ -469,7 +476,7 @@ def mistake_words(kind: str) -> str:
 def _reaching(incident: Incident) -> str | None:
     """The mistake a platform-wide `call_mistake_reaching` problem is about, from the end of
     its key (`call_mistake_reaching:<kind>`)."""
-    if incident.trigger_code != wording.CALL_MISTAKE_REACHING:
+    if incident.trigger_code != CALL_MISTAKE_REACHING:
         return None
     return incident.dedupe_key.partition(":")[2] or None
 
@@ -487,8 +494,12 @@ def why(incident: Incident, facts: Facts, *, waits: str | None) -> str:
     """Why it stopped, waits or closed, in a sentence or two."""
     if incident.resolved_at is not None and facts.life.closed_reason:
         return wording.closed_words(facts.life.closed_reason)
-    if incident.resolved_at is None and incident.trigger_code == wording.CALL_MISTAKE_REACHING:
+    if incident.resolved_at is None and incident.trigger_code == CALL_MISTAKE_REACHING:
         return "Our own call rule has to change, not a client's script."
+    if incident.state == "escalated" and incident.playbook == OWN_CALL_SERVICE:
+        found = wording.own_service_why(waits, facts.note)
+        if found is not None:
+            return found
     if incident.state == "escalated" and facts.mistake is not None and facts.ended_because:
         return wording.stopped_words(facts.ended_because, attempts=facts.attempts, note=facts.note)
     if waits:
@@ -527,6 +538,20 @@ def _key_action(waits: str) -> Action:
     return Action("open_credential", "Open Credentials and keys", target=_unset(names))
 
 
+#: The key at fault, in the healer's own note beside a problem of our call service.
+_KEY_NAMED: Final = re.compile(r"^(?:not saved|refused): (\w+)")
+
+
+def _own_service_action(note: str | None) -> Action:
+    """Open the key at fault where it is one kept under Credentials, else the service's set-up,
+    which holds its address, its state, Pipecat Cloud and Plivo's balance."""
+    named = _KEY_NAMED.match(note or "")
+    key = named[1].lower() if named else ""
+    if is_secret_key(key):
+        return Action("open_credential", "Open Credentials and keys", target=key)
+    return Action("open_engine", "Open the call service's set-up", target="pipecat")
+
+
 _PLATFORM_ACTIONS: Final[dict[str, Action]] = {
     "outbox_replay": Action("open_jobs", "Open failed jobs"),
     "engine_outage": Action("open_engine", "Open the voice engine"),
@@ -547,8 +572,10 @@ def main_action(incident: Incident, facts: Facts, *, waits: str | None) -> Actio
         return None
     if incident.playbook == STATUS_POST:
         return Action("close", "Mark as handled")
-    if incident.trigger_code == wording.CALL_MISTAKE_REACHING:
+    if incident.trigger_code == CALL_MISTAKE_REACHING:
         return Action("open_mistakes", "Open Call mistakes", target=_reaching(incident))
+    if incident.playbook == OWN_CALL_SERVICE:
+        return _own_service_action(facts.note) if incident.state == "escalated" else None
     if facts.agent_gone:
         return Action("close", "Close")
     script = facts.place is not None and facts.place.has_script and not facts.place.archived
@@ -561,8 +588,6 @@ def main_action(incident: Incident, facts: Facts, *, waits: str | None) -> Actio
     if waits in ("agent_not_live", "line_held"):
         return Action("open_agent", "Open the agent")
     if incident.playbook == CALL_MISTAKE_FIX:
-        if facts.ended_because == "no_script_cause":
-            return Action("open_mistakes", "Open Call mistakes", target=facts.mistake)
         if facts.place is not None and script:
             kind = "campaign" if facts.place.kind == "campaign" else "line"
             return Action("open_script", f"Open the {kind}")

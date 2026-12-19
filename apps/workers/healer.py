@@ -68,8 +68,10 @@ from apps.api.healer.playbooks import (
     AGENT_SILENT_CALL,
     AGENT_VOICE_FAILED,
     CALL_MISTAKE_FIX,
+    CALL_MISTAKE_REACHING,
     CALL_MISTAKE_SEEN,
     ENGINE_PLATFORM_OUTAGE,
+    OWN_CALL_SERVICE,
     PLAYBOOK_BY_JOB,
     PLAYBOOK_BY_KEY,
     PLAYBOOK_BY_TRIGGER,
@@ -82,7 +84,7 @@ from apps.api.healer.playbooks import (
 from apps.api.ops.maintenance import read_open_window
 from apps.api.reliability.engine_actions import check_agent_actions
 from apps.api.reliability.service import read_dead_letter_queue, replay_dead_letters
-from apps.workers import healer_watch, mistake_fix, voice_fallback
+from apps.workers import healer_watch, mistake_fix, own_loop_heal, voice_fallback
 from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk, rotating_page
 
 log = get_logger(__name__)
@@ -1165,7 +1167,7 @@ async def _escalate_only(incident: Incident) -> None:
 
 
 async def _wait_for_person(incident: Incident) -> None:
-    """A status post an operator wrote: nothing to do and nobody to page."""
+    """Closed by a person or by the watch that opened it: nothing to do and nobody to page."""
     await _advance(incident, state=incident.state, next_in_s=ESCALATED_RECHECK_S)  # type: ignore[arg-type]
 
 
@@ -1778,7 +1780,7 @@ async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UU
 
 _STEPS: Final[dict[str, Callable[[Incident], Awaitable[None]]]] = {
     # Opened and closed by the call-mistakes board's own hourly watch, one per kind.
-    "call_mistake_reaching": _wait_for_person,
+    CALL_MISTAKE_REACHING: _wait_for_person,
     "outbox_replay": _generic(_act_replay, _verify_dlq_empty),
     "agent_repair": _agent_repair,
     CALL_MISTAKE_FIX: mistake_fix.call_mistake_fix,
@@ -1787,6 +1789,7 @@ _STEPS: Final[dict[str, Callable[[Incident], Awaitable[None]]]] = {
     "line_protection": _line_protection,
     "engine_outage": _engine_outage,
     "status_post": _wait_for_person,
+    OWN_CALL_SERVICE: own_loop_heal.look_again,
 }
 
 

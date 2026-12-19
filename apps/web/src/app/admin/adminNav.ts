@@ -284,7 +284,7 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   {
-    heading: "How agents speak",
+    heading: "Voices and words",
     startsFolded: true,
     items: [
       {

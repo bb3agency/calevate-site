@@ -279,13 +279,14 @@ async def wait_for(
     *,
     waiting_for: WaitingFor,
     outcome: str | None = None,
-    state: Literal["open", "mitigated"] | None = None,
+    state: Literal["open", "mitigated", "escalated"] | None = None,
+    next_in_s: int | None = None,
 ) -> bool:
-    """Park an open incident on something outside the healer. Its next look is
-    `healer_waiting_recheck_minutes` away, sooner when what it waits for changes
+    """Park an open incident on something outside the healer. Its next look is `next_in_s`, or
+    `healer_waiting_recheck_minutes`, away, sooner when what it waits for changes
     (`workers/healer._wake_changed`). Its state and last outcome stay unless given, because a
-    playbook resumes from them. One ledger row when the wait starts, none for later looks.
-    False when the incident is closed."""
+    playbook resumes from them; `escalated` is a wait only a person can end. One ledger row
+    when the wait starts, none for later looks. False when the incident is closed."""
     row = (
         await session.execute(
             text(
@@ -294,8 +295,10 @@ async def wait_for(
                 "waiting_for = :waiting, state = COALESCE(CAST(:state AS text), i.state), "
                 "mitigated_at = CASE WHEN CAST(:state AS text) = 'mitigated' "
                 "THEN COALESCE(i.mitigated_at, now()) ELSE i.mitigated_at END, "
+                "escalated_at = CASE WHEN CAST(:state AS text) = 'escalated' "
+                "THEN COALESCE(i.escalated_at, now()) ELSE i.escalated_at END, "
                 "last_outcome = COALESCE(CAST(:outcome AS text), i.last_outcome), "
-                "next_attempt_at = now() + make_interval(mins => :mins), updated_at = now() "
+                "next_attempt_at = now() + make_interval(secs => :next_s), updated_at = now() "
                 "FROM was WHERE i.id = was.id RETURNING was.waiting_for, i.playbook, i.tenant_id, "
                 "i.agent_id, i.trigger_code, i.attempts"
             ),
@@ -304,7 +307,9 @@ async def wait_for(
                 "waiting": waiting_for,
                 "state": state,
                 "outcome": outcome,
-                "mins": get_settings().healer_waiting_recheck_minutes,
+                "next_s": get_settings().healer_waiting_recheck_minutes * 60
+                if next_in_s is None
+                else next_in_s,
             },
         )
     ).first()

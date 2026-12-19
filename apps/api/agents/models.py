@@ -2208,7 +2208,7 @@ class PlatformMistakeFix(PKMixin, Base):
 
 #: `agent_mistake_fixes.state` (D-985, D-1005): the healer is writing or waiting to write the
 #: fix; the fix is live and being watched (before D-1005 only); it held; it was put back; a
-#: person must look; Pip's fix waits as a draft on the line or campaign for the owner.
+#: person must look; a draft from before Pip saved its repairs itself waits for the owner.
 MISTAKE_FIX_STATES: Final = ("fixing", "live", "fixed", "rolled_back", "needs_person", "proposed")
 #: Why a fix stopped, where it stopped short of `fixed`.
 MISTAKE_FIX_ENDINGS: Final = (

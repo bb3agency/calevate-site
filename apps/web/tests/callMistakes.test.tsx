@@ -407,6 +407,7 @@ function fleetFix(over: Partial<FleetFix> = {}): FleetFix {
     times: 1,
     first_opened_at: "2026-11-12T09:50:00Z",
     still_heard: true,
+    with_team: false,
     ...over,
   };
 }
@@ -448,7 +449,8 @@ describe("Ops > Call mistakes", () => {
       <CallMistakesPage />,
       adminRoutes({
         [FIXES]: { window_days: 30, items: [
-            fleetFix({ state: "needs_person", ended_because: "no_script_cause" }),
+            fleetFix({ state: "needs_person", ended_because: "no_script_cause", with_team: true }),
+            fleetFix({ id: "fix-3", agent_id: "agent-3", state: "needs_person", ended_because: "no_script_cause" }),
             fleetFix({ id: "fix-2", agent_id: "agent-2", state: "needs_person", still_heard: false }),
           ] },
         [HEALS]: problem(500, { title: "Something went wrong" }),
@@ -572,6 +574,24 @@ describe("Ops > Call mistakes", () => {
     expect(screen.queryByText(/with our team/)).toBeNull();
   });
 
+  it("does not say our team has a fix whose script causes nothing", async () => {
+    renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({
+        [FIXES]: {
+          window_days: 30,
+          items: [fleetFix({ state: "needs_person", ended_because: "no_script_cause", version_before: null })],
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Script fixes" }));
+    const table = await screen.findByRole("table", { name: "Script fixes by agent and mistake" });
+    const fix = within(table).getAllByRole("row")[1]!;
+    expect(fix.textContent).toContain("No script fix");
+    expect(fix.textContent).toContain("No line of the script causes it");
+    expect(screen.queryByText(/with our team$/)).toBeNull();
+  });
+
   it("says there is nothing to judge before the first call on the engine in use", async () => {
     renderAdminPage(
       <CallMistakesPage />,
@@ -632,8 +652,8 @@ describe("Ops > Call mistakes", () => {
 
   it.each([
     [{ drafts: 2, drafts_waiting: 1 }, "1 script fix waits for the owner to keep or discard."],
-    [{ drafts: 2 }, "Pip drafted 2 script fixes, and callers still hear it."],
-    [{}, "The healer looks for the script line that causes it and drafts a fix for the owner."],
+    [{ drafts: 2 }, "Pip fixed it in 2 scripts, and callers still hear it."],
+    [{}, "The healer looks for the script line that causes it, and Pip rewrites it."],
     [{ fixed_in: "agent" as const }, "The healer adds a rule to the agent if it shows on more of its calls."],
     [{ fixed_in: "agent" as const, agent_rules: 2 }, "The healer added 2 rules to agents' call rules, and callers still hear it."],
   ])("says what is being done: %o", (over, words) => {

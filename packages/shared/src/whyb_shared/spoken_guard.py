@@ -280,7 +280,7 @@ def own_script_problem(
 _ENGLISH_WORDS: Final = _Live(lambda: frozenset(_words("spoken_guard._ENGLISH_WORDS")))
 #: Telugu and Hindi grammar words as STT and models romanise them. None is an English word,
 #: and nouns are left out on purpose: a code-mixed Indian summary is mostly English nouns.
-#: The key keeps the name it was saved under on Ops > Call words.
+#: The key keeps the name founders' edits were first saved under; Ops > How agents speak reads it.
 _ROMANISED_WORDS: Final = _Live(lambda: frozenset(_words("call_language._ROMANISED_WORDS")))
 
 

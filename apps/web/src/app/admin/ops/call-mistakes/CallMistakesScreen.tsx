@@ -283,6 +283,15 @@ const FIX_TONES: Record<FleetFix["state"], NoticeTone> = {
 /** A fix nobody can act on now: only calls from before the engine in use showed the mistake. */
 const isHistory = (row: FleetFix) => row.state === "needs_person" && !row.still_heard;
 
+/** Closed with nothing in a script to change, though calls still show the mistake: our call rules have it. */
+const notInScript = (row: FleetFix) => row.state === "needs_person" && row.still_heard && !row.with_team;
+
+function standing(row: FleetFix): { words: string; tone: NoticeTone } {
+  if (isHistory(row)) return { words: "Waiting for calls", tone: "neutral" };
+  if (notInScript(row)) return { words: "No script fix", tone: "neutral" };
+  return { words: FIX_STATE_WORDS[row.state], tone: FIX_TONES[row.state] };
+}
+
 /** Why it stands there: what stopped it, or the script versions a fix moved between. */
 function fixStory(row: FleetFix): string {
   const reason = row.ended_because ? (lookup(FIX_ENDED_WORDS, row.ended_because) ?? row.ended_because) : null;
@@ -296,8 +305,8 @@ function fixStory(row: FleetFix): string {
 }
 
 /**
- * Script fixes (D-985, D-1005): the healer's `call_mistake_fix` playbook has Pip draft a fix of
- * the script line that causes a mistake, on the Inbound line or campaign of the call. One row
+ * Script fixes (D-985, D-1038): the healer's `call_mistake_fix` playbook has Pip rewrite the
+ * script line that causes a mistake, on the Inbound line or campaign of the call. One row
  * per agent and mistake: a fix opened again is the same work, so the row counts the tries. In
  * progress first, then newest. The incident and its steps are on Ops > Healer.
  */
@@ -336,9 +345,7 @@ function ScriptFixes() {
       card: "block",
       cell: (row) => (
         <span>
-          <StatusPill tone={isHistory(row) ? "neutral" : FIX_TONES[row.state]}>
-            {isHistory(row) ? "Waiting for calls" : FIX_STATE_WORDS[row.state]}
-          </StatusPill>
+          <StatusPill tone={standing(row).tone}>{standing(row).words}</StatusPill>
           <span className="block text-meta text-ink-muted [overflow-wrap:anywhere] sm:w-64">{fixStory(row)}</span>
         </span>
       ),
@@ -358,7 +365,7 @@ function ScriptFixes() {
       sort: { value: (row) => row.created_at, kind: "time", first: "desc" },
     },
   ];
-  const ours = fixes.data?.items.filter((row) => row.state === "needs_person" && row.still_heard).length ?? 0;
+  const ours = fixes.data?.items.filter((row) => row.with_team && row.still_heard).length ?? 0;
   return (
     <FixLogFold
       title="Script fixes"
@@ -367,8 +374,8 @@ function ScriptFixes() {
       owed={ours > 0 ? <StatusPill tone="stop">{formatCount(ours)} with our team</StatusPill> : null}
       info={
         <p>
-          Pip drafts a fix of the script line that causes a mistake, and the owner keeps or discards it. One with our
-          team has no such line, or the draft could not be made.
+          Pip rewrites the script line that causes a mistake and puts it on calls at once. One with our team is in an
+          opening or a hand-written script, which Pip never changes, or the fix did not pass its check.
         </p>
       }
     >
