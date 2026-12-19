@@ -104,6 +104,9 @@ class CallLedger:
     _token_at: int | None = None
     _measured_chars: float = 0.0
     _measured_seconds: float = 0.0
+    #: Why the agent's own voice gave way to the stand-in on this call (`voice_links.Why`); empty
+    #: while it has not.
+    stand_in_why: str = ""
 
     def now_ms(self) -> int:
         return int((time.monotonic() - self._began) * 1000)
@@ -199,15 +202,13 @@ class CallLedger:
         interruptible: bool,
         stand_in: bool = False,
         side: bool = False,
+        charged: bool = True,
     ) -> None:
-        """`text` was handed to the voice, which bills for it whether or not it is heard. The
-        stand-in's characters are counted apart: they are another provider's, at its price.
-        `side`: handed over outside the Pipecat voice service, which therefore never counted it."""
-        for spend in (self.spend, self.side_spend) if side else (self.spend,):
-            if stand_in:
-                spend.stand_in_characters += len(text)
-            else:
-                spend.spoken_characters += len(text)
+        """`text` was handed to the voice, which bills for it whether or not it is heard.
+        `side`: handed over outside the Pipecat voice service, which therefore never counted it.
+        Not `charged`: the voice asks its provider itself, and says so then (`charged`)."""
+        if charged:
+            self.charged(len(text), stand_in=stand_in, side=side)
         said = self._speech.get(key)
         if said is None:
             said = Utterance(kind=kind, interruptible=interruptible, anchor=anchor)
@@ -223,6 +224,15 @@ class CallLedger:
             messages.insert(min(anchor, len(messages)), said.message)
         else:
             said.message["content"] = said.text
+
+    def charged(self, characters: int, *, stand_in: bool, side: bool = False) -> None:
+        """A provider was sent this much to say. The stand-in's characters are counted apart: they
+        are another provider's, at its price."""
+        for spend in (self.spend, self.side_spend) if side else (self.spend,):
+            if stand_in:
+                spend.stand_in_characters += characters
+            else:
+                spend.spoken_characters += characters
 
     def received(self, key: str | None, size: int) -> None:
         said = self._speech.get(key or "")
@@ -344,17 +354,18 @@ class CallLedger:
                 break
         said.message = None
 
+    def pace(self) -> float:
+        """Characters the voice says in a second, from this call once it has said enough."""
+        if self._measured_seconds >= 1:
+            return self._measured_chars / self._measured_seconds
+        return _CHARS_PER_SECOND
+
     def _reached(self, said: Utterance, played: int) -> int:
         """How far into its text a piece of speech is once `played` of its sound has been."""
         if said.complete and said.received:
             total = float(said.received)
         else:
-            rate = (
-                self._measured_chars / self._measured_seconds
-                if self._measured_seconds >= 1
-                else _CHARS_PER_SECOND
-            )
-            total = max(float(said.received), len(said.text) / rate * BYTES_PER_SECOND)
+            total = max(float(said.received), len(said.text) / self.pace() * BYTES_PER_SECOND)
         return min(len(said.text), int(len(said.text) * played / total))
 
     def _heard_part(self, said: Utterance) -> str:

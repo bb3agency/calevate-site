@@ -43,6 +43,7 @@ from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
 from websockets.protocol import State
+from whyb_shared import gnani_speech
 from whyb_shared.voice_session import HearingConfig, SpeakingConfig, VoiceSession
 
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
@@ -70,6 +71,8 @@ NEXT_WORDS_S: Final = 4.0
 _VOICE_QUIET_S: Final = 3.0
 #: The least text Sarvam gathers before it speaks (`sarvam/text-to-speech_web-socket.md`).
 _SARVAM_MIN_BUFFER: Final = 30
+#: The most it speaks in one go, its own default.
+_SARVAM_MAX_CHUNK: Final = 150
 #: `sarvam/text-to-speech_web-socket.md`, "config": pace and loudness.
 _SARVAM_SPEED: Final = (0.5, 2.0)
 _SARVAM_VOLUME: Final = (0.1, 2.5)
@@ -312,14 +315,19 @@ class Line(TTSSpeakFrame):
     anchor: int | None = None
 
 
-def _without_lead_in(sound: bytes) -> bytes:
-    """`sound` from just before its first sample that can be heard; empty when none can."""
+def _without_lead_in(sound: bytes, keep: int | None = None) -> bytes:
+    """`sound` from just before its first sample that can be heard; empty when none can. `keep`
+    is how much of the silence in front of it stays, when not the ordinary moment."""
     if len(sound) % 2:
         return sound
     samples = np.frombuffer(sound, dtype=np.int16)
     # Wider than the samples, whose lowest has no positive.
     heard = np.flatnonzero(np.abs(samples.astype(np.int32)) >= _SILENT_BELOW)
-    return sound[max(0, int(heard[0]) * 2 - _KEPT_BYTES) :] if heard.size else b""
+    return (
+        sound[max(0, int(heard[0]) * 2 - (_KEPT_BYTES if keep is None else keep)) :]
+        if heard.size
+        else b""
+    )
 
 
 class _Accounted(TTSService):
@@ -374,7 +382,7 @@ class _Accounted(TTSService):
         self._ledger.language = self._spoken_in[context_id]
         return self._spoken_in[context_id]
 
-    def _account(self, text: str, context_id: str) -> None:
+    def _account(self, text: str, context_id: str, *, charged: bool = True) -> None:
         line = self._line
         if line is None:
             self._ledger.sent(
@@ -384,6 +392,7 @@ class _Accounted(TTSService):
                 anchor=self._anchor,
                 interruptible=True,
                 stand_in=self._stand_in,
+                charged=charged,
             )
             return
         anchor = line.anchor if line.anchor is not None else self._ledger.anchor()
@@ -394,6 +403,7 @@ class _Accounted(TTSService):
             anchor=anchor,
             interruptible=line.interruptible,
             stand_in=self._stand_in,
+            charged=charged,
         )
 
     async def append_to_audio_context(self, context_id: str | None, frame: Any) -> None:
@@ -411,6 +421,21 @@ class _Accounted(TTSService):
     async def on_audio_context_completed(self, context_id: str) -> None:
         self._ledger.synthesis_done(context_id)
         await super().on_audio_context_completed(context_id)
+
+
+def sarvam_config(language: str, *, speaker: str, pace: float = 1.0) -> dict[str, Any]:
+    """What a Sarvam speech socket is told before its first text
+    (`sarvam/text-to-speech_web-socket.md`, "config")."""
+    return {
+        "language_code": _sarvam_language(language),
+        "speaker": speaker,
+        "speech_sample_rate": str(SAMPLE_RATE),
+        "output_audio_codec": "linear16",
+        "enable_preprocessing": True,
+        "min_buffer_size": _SARVAM_MIN_BUFFER,
+        "max_chunk_length": _SARVAM_MAX_CHUNK,
+        "pace": pace,
+    }
 
 
 class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
@@ -438,16 +463,9 @@ class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
         if not self._websocket:
             raise ConnectionError("no voice socket")
         held: Any = self._settings
-        data: dict[str, Any] = {
-            "language_code": _sarvam_language(self._told_language),
-            "speaker": held.voice,
-            "speech_sample_rate": self._speech_sample_rate,
-            "output_audio_codec": "linear16",
-            "enable_preprocessing": True,
-            "min_buffer_size": held.min_buffer_size,
-            "max_chunk_length": held.max_chunk_length,
-            "pace": held.pace,
-        }
+        data = sarvam_config(self._told_language, speaker=held.voice, pace=held.pace)
+        data["min_buffer_size"] = held.min_buffer_size
+        data["max_chunk_length"] = held.max_chunk_length
         if isinstance(held.loudness, int | float):
             data["loudness"] = held.loudness
         if held.dict_id:
@@ -543,7 +561,9 @@ class CartesiaVoice(_SharedTls, _Accounted, CartesiaTTSService):
             yield frame
 
 
-Voice = SarvamVoice | CartesiaVoice
+#: `gnani.GnaniVoice` is the third. It is built on `_Accounted` here, so this module names it only
+#: where it makes one.
+Voice = SarvamVoice | CartesiaVoice | _Accounted
 
 
 def _within(value: float | None, bounds: tuple[float, float]) -> float | None:
@@ -552,6 +572,8 @@ def _within(value: float | None, bounds: tuple[float, float]) -> float | None:
 
 def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) -> Voice:
     speaking = session.speaking
+    if speaking.provider == "gnani":
+        return _build_gnani(cfg, session, ledger)
     common: dict[str, Any] = {
         "sample_rate": SAMPLE_RATE,
         "stop_frame_timeout_s": _VOICE_QUIET_S,
@@ -599,20 +621,65 @@ def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) 
     )
 
 
+def _stand_in(session: VoiceSession) -> tuple[str, str]:
+    """(model, speaker) of the voice that takes over: the one our API chose for this agent, which
+    is of the same gender, or the one in this image."""
+    chosen = session.speaking.stand_in
+    return (chosen.model, chosen.voice) if chosen is not None else stand_in_voice()
+
+
+def _build_gnani(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) -> Voice:
+    from voice_worker.gnani import GnaniVoice
+    from voice_worker.voice_links import GnaniLink, SarvamLink
+
+    speaking = session.speaking
+    if session.keys.gnani is None:
+        raise ValueError("a Gnani voice needs a Gnani key")
+    model, speaker = _stand_in(session)
+    return GnaniVoice(
+        ledger,
+        own=GnaniLink(
+            cfg.gnani_speech_url,
+            session.keys.gnani.get_secret_value(),
+            _tls(),
+            model=speaking.model,
+            voice=speaking.voice,
+            speed=speaking.speed,
+            sample_rate=SAMPLE_RATE,
+        ),
+        stand_in=SarvamLink(
+            cfg.sarvam_speech_url,
+            session.keys.sarvam.get_secret_value(),
+            _tls(),
+            model=model,
+            speaker=speaker,
+            config=lambda language: sarvam_config(language, speaker=speaker),
+            language=speaking.language,
+        )
+        if session.loop.voice_failover
+        else None,
+        first_sound_s=session.loop.first_sound_ms / 1000,
+        languages=(speaking.language, speaking.other_languages),
+        sample_rate=SAMPLE_RATE,
+        stop_frame_timeout_s=_VOICE_QUIET_S,
+    )
+
+
 def stand_in_behind(
     cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger, voice: Voice
 ) -> ServiceSwitcher[ServiceSwitcherStrategyFailover] | None:
     """`voice` with a Sarvam stand-in behind it, which Pipecat's failover speaks through once
     `voice` can no longer work (`is_usable`, `pipecat/pipeline/service_switcher.py:180-245`).
     None for a Sarvam voice: its stand-in would be the same provider on the same key, which fails
-    with it, so the call still ends on the last line said over plain HTTP (`last_words`).
+    with it, so the call still ends on the last line said over plain HTTP (`last_words`). None for
+    a Gnani voice, which holds its stand-in itself (`gnani.GnaniVoice`).
 
     The stand-in is the voice a last line is said in when the agent's cannot speak, and it is the
     only second provider the loop holds a key for: the hearing and the model have none."""
     if not isinstance(voice, CartesiaVoice) or not session.loop.voice_failover:
         return None
     speaking = session.speaking
-    model, speaker = stand_in_voice()
+    model, speaker = _stand_in(session)
     stand_in = SarvamVoice(
         ledger,
         api_key=session.keys.sarvam.get_secret_value(),
@@ -670,6 +737,30 @@ async def _cartesia_bytes(
     return answered.content
 
 
+async def _gnani_bytes(
+    http: httpx.AsyncClient,
+    cfg: WorkerSettings,
+    key: str,
+    speaking: SpeakingConfig,
+    language: str,
+    text: str,
+) -> bytes:
+    answered = await http.post(
+        cfg.gnani_speech_http_url,
+        headers={"X-API-Key-ID": key},
+        json=gnani_speech.request(
+            gnani_speech.readable(text),
+            voice=speaking.voice,
+            model=speaking.model,
+            language=language,
+            speed=speaking.speed,
+            audio=gnani_speech.phone_audio(SAMPLE_RATE),
+        ),
+    )
+    answered.raise_for_status()
+    return answered.content
+
+
 async def _sarvam_bytes(
     http: httpx.AsyncClient,
     cfg: WorkerSettings,
@@ -707,6 +798,10 @@ async def in_own_voice(
             return await _cartesia_bytes(
                 http, cfg, keys.cartesia.get_secret_value(), speaking, language, text
             )
+        if speaking.provider == "gnani" and keys.gnani is not None:
+            return await _gnani_bytes(
+                http, cfg, keys.gnani.get_secret_value(), speaking, language, text
+            )
         return await _sarvam_bytes(
             http,
             cfg,
@@ -734,42 +829,43 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> L
     speaking, keys = session.speaking, session.keys
     # The caller may have changed the language since the call began.
     language = language_of(text, speaking.language, speaking.other_languages)
-    sarvam_key = keys.sarvam.get_secret_value()
-    # Sarvam saying a line for a Sarvam voice is the agent's own voice, priced in its minute.
-    for_another = speaking.provider != "sarvam"
     async with httpx.AsyncClient(timeout=LAST_WORDS_TIMEOUT_S / 2, verify=_tls()) as http:
-        try:
+
+        async def own() -> LastWords:
             if speaking.provider == "cartesia" and keys.cartesia is not None:
-                sound = await _cartesia_bytes(
-                    http, cfg, keys.cartesia.get_secret_value(), speaking, language, text
-                )
-                return LastWords(sound, stand_in=False)
-            sound = await _sarvam_bytes(
+                key = keys.cartesia.get_secret_value()
+                sound = await _cartesia_bytes(http, cfg, key, speaking, language, text)
+            elif speaking.provider == "gnani" and keys.gnani is not None:
+                key = keys.gnani.get_secret_value()
+                sound = await _gnani_bytes(http, cfg, key, speaking, language, text)
+            else:
+                sound = await by_sarvam(speaking.model, speaking.voice)
+            return LastWords(sound, stand_in=False)
+
+        async def stand_in() -> LastWords:
+            # Sarvam saying a line for a Sarvam voice is priced in the minute of the agent's own.
+            sound = await by_sarvam(*_stand_in(session))
+            return LastWords(sound, stand_in=speaking.provider != "sarvam")
+
+        async def by_sarvam(model: str, speaker: str) -> bytes:
+            return await _sarvam_bytes(
                 http,
                 cfg,
-                sarvam_key,
-                model=speaking.model,
-                speaker=speaking.voice,
-                language=language,
-                text=text,
-            )
-            return LastWords(sound, stand_in=for_another)
-        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
-            logger.bind(error=type(exc).__name__).warning("last_words_failed")
-        model, speaker = stand_in_voice()
-        try:
-            sound = await _sarvam_bytes(
-                http,
-                cfg,
-                sarvam_key,
+                keys.sarvam.get_secret_value(),
                 model=model,
                 speaker=speaker,
                 language=language,
                 text=text,
             )
-            return LastWords(sound, stand_in=for_another)
-        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
-            logger.bind(error=type(exc).__name__).error("last_words_failed")
+
+        # A Gnani voice that failed has already moved the call to the stand-in's voice.
+        ways = (stand_in, own) if speaking.provider == "gnani" else (own, stand_in)
+        for way in ways:
+            try:
+                return await way()
+            except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+                logger.bind(error=type(exc).__name__).warning("last_words_failed")
+    logger.error("last_words_not_said")
     return None
 
 

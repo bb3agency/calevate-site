@@ -96,6 +96,22 @@ class CallWorld:
     refuse_speech_http: bool = False
     #: Cartesia alone refuses, so a Sarvam voice still speaks.
     refuse_studio: bool = False
+    #: What the Gnani double does, each consumed as it happens: the HTTP status it refuses the next
+    #: sockets with, how long before the first sound of the next pieces (None: never a sound), an
+    #: error in their place, the socket closed after this much of their sound has been sent.
+    gnani_refuses: deque[int] = field(default_factory=deque)
+    gnani_waits: deque[float | None] = field(default_factory=deque)
+    gnani_errors: int = 0
+    gnani_drops: deque[float] = field(default_factory=deque)
+    #: Silence in front of its sound, and how long a socket takes to open.
+    gnani_lead_in_s: float = 0.0
+    gnani_open_wait_s: float = 0.0
+    #: What it was asked, which would-be second request came before `complete`, and its sockets.
+    gnani_asked: list[dict[str, Any]] = field(default_factory=list)
+    gnani_asked_at: list[float] = field(default_factory=list)
+    gnani_overlaps: int = 0
+    gnani_sockets: int = 0
+    gnani_opened_at: list[float] = field(default_factory=list)
     #: A Sarvam voice socket opened again (after the caller cut in) is taken only after this.
     speech_reopen_wait_s: float = 0.0
 
@@ -136,13 +152,21 @@ class World:
         self.measured: str | None = None
         self.measure_asked: list[dict[str, Any]] = []
         self.counted: list[str] = []
+        #: Gnani's limit is the account's, over every call.
+        self.gnani_open = 0
+        self.gnani_limit = 20
 
     def by_key(self, key: str) -> CallWorld:
         return self.calls[key.removeprefix("key-")]
 
 
-def _said(text: str) -> bytes:
-    return tone(max(0.1, len(text) / VOICE_CHARS_PER_S), hertz=500)
+#: Each voice has its own pitch, so a test can tell from the sound who spoke.
+SARVAM_HERTZ = 500
+GNANI_HERTZ = 1000
+
+
+def _said(text: str, hertz: int = SARVAM_HERTZ) -> bytes:
+    return tone(max(0.1, len(text) / VOICE_CHARS_PER_S), hertz=hertz)
 
 
 def build(world: World) -> FastAPI:
@@ -432,6 +456,74 @@ def build(world: World) -> FastAPI:
             return JSONResponse({}, status_code=503)
         call.spoken_http.append(body["text"])
         return JSONResponse({"audios": [base64.b64encode(_said(body["text"])).decode()]})
+
+    # -- Gnani (docs.gnani.ai `api/TTS/tts-websocket`, read 19 Dec 2026) -----------------------
+
+    @app.websocket("/gnani-speech")
+    async def gnani_speech(ws: WebSocket) -> None:
+        call = world.by_key(ws.headers["x-api-key-id"])
+        call.gnani_sockets += 1
+        await asyncio.sleep(call.gnani_open_wait_s)
+        status = call.gnani_refuses.popleft() if call.gnani_refuses else 0
+        if not status and world.gnani_open >= world.gnani_limit:
+            status = 429
+        if status:
+            code = "INVALID_API_KEY" if status == 401 else "RATE_LIMITED"
+            body = {"detail": {"error_code": code, "message": "no", "status_code": status}}
+            await ws.send_denial_response(JSONResponse(body, status_code=status))
+            return
+        await ws.accept()
+        world.gnani_open += 1
+        call.gnani_opened_at.append(time.monotonic())
+        speaking: asyncio.Task[None] | None = None
+
+        async def speak(text: str) -> None:
+            wait = call.gnani_waits.popleft() if call.gnani_waits else 0.0
+            drop = call.gnani_drops.popleft() if call.gnani_drops else None
+            await ws.send_json({"type": "start", "message": "Streaming started"})
+            if call.gnani_errors:
+                call.gnani_errors -= 1
+                await ws.send_json({"type": "error", "message": "technical difficulties"})
+                return
+            await asyncio.sleep(3600 if wait is None else wait)
+            sound = bytes(int(call.gnani_lead_in_s * RATE) * 2) + _said(text, GNANI_HERTZ)
+            # An odd number of bytes: nothing promises whole samples.
+            step, sent = RATE // 5 * 2 - 1, 0
+            for number, at in enumerate(range(0, len(sound), step), 1):
+                piece = sound[at : at + step]
+                data = {"chunk_index": number, "audio": base64.b64encode(piece).decode()}
+                await ws.send_json({"type": "audio", "data": {**data, "is_final": False}})
+                sent += len(piece)
+                if drop is not None and sent >= drop * RATE * 2:
+                    await ws.close(code=1011)
+                    return
+                await asyncio.sleep(_PIECE_S)
+            done = {"chunk_index": 0, "audio": "", "is_final": True}
+            await ws.send_json({"type": "complete", "data": done})
+
+        try:
+            while True:
+                message = await ws.receive_json()
+                if speaking is not None and not speaking.done():
+                    call.gnani_overlaps += 1
+                call.gnani_asked.append(message)
+                call.gnani_asked_at.append(time.monotonic())
+                speaking = asyncio.create_task(speak(message["text"]))
+        except (WebSocketDisconnect, RuntimeError):
+            return
+        finally:
+            world.gnani_open -= 1
+            if speaking is not None:
+                speaking.cancel()
+
+    @app.post("/gnani-speech-http")
+    async def gnani_http(request: Request) -> Response:
+        call = world.by_key(request.headers["x-api-key-id"])
+        body = await request.json()
+        if call.refuse_speech_http:
+            return JSONResponse({"success": False, "message": "no"}, status_code=500)
+        call.spoken_http.append(body["text"])
+        return Response(_said(body["text"], GNANI_HERTZ), media_type="application/octet-stream")
 
     # -- Cartesia ------------------------------------------------------------------------------
 

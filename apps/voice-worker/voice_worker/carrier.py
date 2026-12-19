@@ -14,7 +14,7 @@ import json
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import Any, Final, get_args
 from urllib.parse import parse_qsl
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -23,7 +23,12 @@ from pipecat.serializers.base_serializer import FrameSerializer
 from pipecat.serializers.exotel import ExotelFrameSerializer
 from pipecat.serializers.plivo import PlivoFrameSerializer
 from pydantic import ValidationError
-from whyb_shared.voice_session import CarrierName, CarrierSignature, OpenSession
+from whyb_shared.voice_session import (
+    CarrierName,
+    CarrierSignature,
+    OpenSession,
+    SpeechProvider,
+)
 
 #: A carrier sends `start` as soon as its socket is open. Anything that does not is not one.
 HANDSHAKE_TIMEOUT_S: Final = 5.0
@@ -159,6 +164,7 @@ def open_request(
             to_number=stream.to_number,
             announces=True,
             carrier_signature=signed if stream.carrier == "plivo" else None,
+            voices=list(get_args(SpeechProvider)),
         )
     except ValidationError as exc:
         raise NotACallError from exc
