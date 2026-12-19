@@ -977,6 +977,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "smtp_password": AppliesRule(LIVE),  # core/transport.get_transport(), per send
     # Read inline by the Resend webhook receiver on every delivery (D-1130).
     "resend_webhook_secret": AppliesRule(LIVE),
+    "webhook_refusals_alarm_count": AppliesRule(LIVE),  # workers/webhook_watch, per run
+    "webhook_silence_alarm_hours": AppliesRule(LIVE),
     # D-91's Meta token, `live` because nothing caches a WhatsApp transport:
     # `get_whatsapp_transport()` is called inline at both send sites and builds a fresh
     # `CloudApiWhatsAppTransport` per message, and that object holds no token cache of its

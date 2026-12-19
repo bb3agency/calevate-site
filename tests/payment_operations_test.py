@@ -555,6 +555,7 @@ class FakeApi:
     payments: list[ProviderPayment] = field(default_factory=list)
     refunds: list[ProviderRefundRow] = field(default_factory=list)
     settlements: list[ProviderSettlement] = field(default_factory=list)
+    disputes: list[dict[str, Any]] = field(default_factory=list)
     accepted: list[str] = field(default_factory=list)
     uploads: list[dict[str, Any]] = field(default_factory=list)
     contests: list[dict[str, Any]] = field(default_factory=list)
@@ -581,6 +582,9 @@ class FakeApi:
 
     async def list_settlements(self, **_: Any) -> list[ProviderSettlement]:
         return self.settlements
+
+    async def list_disputes(self, **_: Any) -> list[dict[str, Any]]:
+        return self.disputes
 
     async def accept_dispute(self, dispute_id: str) -> str:
         self.accepted.append(dispute_id)
@@ -622,12 +626,95 @@ async def test_recent_payments_are_read_live_and_matched_to_their_client(
     assert rows[1].tenant_id is None
 
 
+def _listed_dispute(payment_id: str, status: str, **kw: Any) -> dict[str, Any]:
+    """One item of `GET /v1/disputes` (razorpay.com/docs/api/disputes/fetch-all)."""
+    return {
+        "id": kw.pop("dispute_id", None) or _id("disp"),
+        "entity": "dispute",
+        "payment_id": payment_id,
+        "amount": 40000,
+        "currency": "INR",
+        "status": status,
+        "phase": "chargeback",
+        "reason_code": "goods_not_received",
+        "respond_by": int(datetime.now(UTC).timestamp()) + 5 * 86400,
+        "created_at": int(datetime.now(UTC).timestamp()) - 3600,
+        **kw,
+    }
+
+
+async def test_reconciliation_applies_a_dispute_whose_webhook_was_lost(
+    monkeypatch: pytest.MonkeyPatch, alerts: list[str]
+) -> None:
+    tenant_id = await _tenant()
+    payment_id = _id("pay")
+    await _fund(tenant_id, payment_id, "400.00")
+    opened = _listed_dispute(payment_id, "open")
+    api = FakeApi(
+        payments=[
+            _provider_payment(
+                payment_id, amount=40000, notes={payments.NOTES_TENANT_KEY: str(tenant_id)}
+            )
+        ],
+        disputes=[opened],
+    )
+    monkeypatch.setattr(reconciliation, "razorpay_api", lambda: api)
+    report = await reconciliation.reconcile()
+    assert report.disputes_recorded_late == [opened["id"]]
+    assert "payment_dispute_opened" in alerts
+    assert "razorpay_reconciliation_credited" in alerts
+    assert Decimal("-400.0000") in [row[1] for row in await _ledger(tenant_id)]
+
+    # The next morning it is known, so nothing is applied, held or said again.
+    alerts.clear()
+    assert (await reconciliation.reconcile()).disputes_recorded_late == []
+    assert alerts == []
+
+    # Won a month later, with that webhook lost as well: the hold is given back.
+    api.disputes = [{**opened, "status": "won"}]
+    assert (await reconciliation.reconcile()).disputes_recorded_late == [opened["id"]]
+    assert sum(row[1] for row in await _ledger(tenant_id)) == Decimal("400")
+
+    # A listing that lags behind the outcome reopens nothing.
+    api.disputes = [opened]
+    assert (await reconciliation.reconcile()).disputes_recorded_late == []
+    assert sum(row[1] for row in await _ledger(tenant_id)) == Decimal("400")
+
+
+async def test_a_dispute_we_cannot_place_is_reported_while_it_is_new(
+    monkeypatch: pytest.MonkeyPatch, alerts: list[str]
+) -> None:
+    unknown, erased = _id("pay"), _id("pay")
+    old = int(datetime.now(UTC).timestamp()) - 30 * 86400
+    stale = _listed_dispute(unknown, "open", created_at=old)
+    api = FakeApi(
+        payments=[
+            _provider_payment(
+                erased, amount=40000, notes={payments.NOTES_TENANT_KEY: str(uuid.uuid4())}
+            )
+        ],
+        disputes=[
+            fresh := _listed_dispute(unknown, "open"),
+            orphan := _listed_dispute(erased, "open"),
+            foreign := _listed_dispute(unknown, "open", currency="USD"),
+            stale,
+            _listed_dispute(erased, "open", created_at=old),
+            _listed_dispute(unknown, "open", currency="USD", created_at=old),
+        ],
+    )
+    monkeypatch.setattr(reconciliation, "razorpay_api", lambda: api)
+    report = await reconciliation.reconcile()
+    assert report.unexplained[-3:] == [f"dispute:{one['id']}" for one in (fresh, orphan, foreign)]
+    assert report.disputes_recorded_late == []
+
+
 async def test_the_reconcile_route_reports_the_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     async def _report() -> reconciliation.ReconciliationReport:
         return reconciliation.ReconciliationReport(
             window_days=3,
             payments_seen=4,
             credited_late=["pay_a"],
+            disputes_recorded_late=["disp_a"],
             settlements=1,
             settled_inr=Decimal("99.5"),
         )
@@ -642,6 +729,7 @@ async def test_the_reconcile_route_reports_the_pass(monkeypatch: pytest.MonkeyPa
     )
     assert out.window_days == 3 and out.payments_seen == 4
     assert out.credited_late == ["pay_a"]
+    assert out.disputes_recorded_late == ["disp_a"]
     assert out.settled_inr == Decimal("99.50")
     # A hand-run pass can credit wallets, so it is audited like the dispute decisions.
     assert await _platform_audits("payment.reconciliation_run") == before + 1

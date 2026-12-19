@@ -20,7 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from typing import Final
+from typing import Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Request
@@ -35,6 +35,13 @@ from apps.api.db.session import untenanted_session
 from apps.api.ingest import meta
 from apps.api.notifications import svix
 from apps.api.notifications.email_events import slim
+from apps.api.reliability.hook_health import (
+    SELF_TEST_EVENT,
+    carries_any,
+    note_received,
+    note_refused,
+    refuse_unsigned,
+)
 from apps.api.reliability.service import (
     claim_inbox_event,
     mark_inbox_enqueued,
@@ -46,7 +53,7 @@ log = get_logger(__name__)
 router = APIRouter(prefix="/hooks/v1", tags=["notifications"])
 
 EVENT_JOB: Final = "record_email_event"
-INBOX_PROVIDER: Final = "resend"
+INBOX_PROVIDER: Final[Literal["resend"]] = "resend"
 PATH: Final = "/hooks/v1/resend"
 
 
@@ -74,6 +81,8 @@ async def resend_events(request: Request) -> ResendHookAckOut:
             detail="The notification body exceeds the accepted size.",
             status=413,
         )
+    if not carries_any(request.headers, "svix-signature", "svix-id"):
+        raise refuse_unsigned(INBOX_PROVIDER)
     secret = get_settings().resend_webhook_secret
     msg_id = request.headers.get("svix-id")
     verdict = svix.verify(
@@ -85,8 +94,10 @@ async def resend_events(request: Request) -> ResendHookAckOut:
         now=time.time(),
     )
     if verdict == "no_secret":
-        # A 503, which alarms (`resend_webhook_not_configured`): until the secret is installed
-        # every bounce Resend reports is lost, and Resend disables an endpoint that keeps failing.
+        # A 503, which alarms (`resend_webhook_not_configured`, mailed at most once a day):
+        # until the secret is installed every bounce Resend reports is lost, and Resend disables
+        # an endpoint that keeps failing.
+        await note_refused(INBOX_PROVIDER, "no_secret")
         raise ProblemError(
             kind="dependency",
             code="resend_webhook_not_configured",
@@ -99,6 +110,7 @@ async def resend_events(request: Request) -> ResendHookAckOut:
             status=503,
         )
     if verdict != "ok":
+        await note_refused(INBOX_PROVIDER, verdict)
         log.warning("resend_webhook_rejected", extra={"verdict": verdict})
         alert("ROUTE_HANDLER", "resend_webhook_signature_rejected", verdict=verdict)
         raise ProblemError.unauthorized("This notification was not signed by our email provider.")
@@ -113,6 +125,8 @@ async def resend_events(request: Request) -> ResendHookAckOut:
             detail="Only JSON notifications are accepted here.",
         ) from exc
 
+    if not (isinstance(payload, dict) and payload.get("type") == SELF_TEST_EVENT):
+        await note_received(INBOX_PROVIDER)
     event = slim(payload)
     if event is None:
         log.info("resend_hook_ignored")

@@ -16884,6 +16884,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every vendor webhook: address, set up or not, last heard, last refused */
+        get: operations["list_webhooks_v1_ops_webhooks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/webhooks/resend/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make or repair our webhook at Resend and save its secret (step-up, audited)
+         * @description Finds the webhook at our address in the Resend account, or makes it, with exactly the events we act on and switched on, then saves the signing secret Resend answers with. `full_access_key` is used for this request and never stored, logged or returned. Requires `X-Confirm-Action: connect_webhook:resend`.
+         */
+        post: operations["connect_resend_v1_ops_webhooks_resend_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/webhooks/{key}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one signed, empty report to our own public address (audited)
+         * @description No step-up: nothing changes, and the receiver answers a self-test without queueing it.
+         */
+        post: operations["test_webhook_v1_ops_webhooks__key__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organization/call-handling": {
         parameters: {
             query?: never;
@@ -24379,6 +24436,21 @@ export interface components {
         ConnectOut: {
             /** Authorize Url */
             authorize_url: string;
+        };
+        /** ConnectResendIn */
+        ConnectResendIn: {
+            /** Full Access Key */
+            full_access_key?: string | null;
+        };
+        /** ConnectResendOut */
+        ConnectResendOut: {
+            /** Address */
+            address: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "created" | "repaired";
         };
         /**
          * ConnectionsStatusOut
@@ -37962,6 +38034,8 @@ export interface components {
         ReconcileOut: {
             /** Credited Late */
             credited_late: string[];
+            /** Disputes Recorded Late */
+            disputes_recorded_late: string[];
             /** Payments Seen */
             payments_seen: number;
             /** Refunds Recorded Late */
@@ -45672,7 +45746,72 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "credited" | "refunded" | "duplicate" | "failed" | "ignored" | "authorized" | "refund_failed" | "refund_held" | "unattributed" | "mandate" | "dispute" | "fee_paid";
+            status: "credited" | "refunded" | "duplicate" | "failed" | "ignored" | "authorized" | "refund_failed" | "refund_held" | "unattributed" | "mandate" | "dispute" | "fee_paid" | "reconciling";
+        };
+        /** WebhookOut */
+        WebhookOut: {
+            /** Base */
+            base: string | null;
+            /** Events */
+            events: string[];
+            /** Heard Known */
+            heard_known: boolean;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources";
+            /** Last Received At */
+            last_received_at: string | null;
+            /** Last Refused At */
+            last_refused_at: string | null;
+            /** Last Refused Why */
+            last_refused_why: string | null;
+            /** Missing */
+            missing: string[];
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Purpose */
+            purpose: string;
+            /** Quiet Since */
+            quiet_since: string | null;
+            /** Refused In A Row */
+            refused_in_a_row: number;
+            /** Secret Key */
+            secret_key: string | null;
+            /**
+             * Set By
+             * @enum {string}
+             */
+            set_by: "automatic" | "press" | "vendor";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_set_up" | "waiting" | "receiving" | "refusing" | "silent";
+            /** Testable */
+            testable: boolean;
+            /** Where */
+            where: string;
+        };
+        /** WebhookTestOut */
+        WebhookTestOut: {
+            /** Detail */
+            detail: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "ok" | "blocked" | "refused" | "unreachable";
+            /** Status */
+            status: number | null;
+        };
+        /** WebhooksOut */
+        WebhooksOut: {
+            /** Webhooks */
+            webhooks: components["schemas"]["WebhookOut"][];
         };
         /**
          * WeekFiguresOut
@@ -77711,6 +77850,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudioVoicesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_webhooks_v1_ops_webhooks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhooksOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    connect_resend_v1_ops_webhooks_resend_connect_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectResendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectResendOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    test_webhook_v1_ops_webhooks__key__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTestOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

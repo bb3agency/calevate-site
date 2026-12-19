@@ -83,9 +83,14 @@ Dashboard → Accounts & Settings → **Webhooks** → **+ Add New Webhook**
 - **URL**: `https://api.whybvoice.com/hooks/v1/razorpay`. **NOT `hooks.whybvoice.com`**: that
   host is voice-runtime, which answers this path with a 404, so every delivery would be lost
   (pinned by `tests/edge_route_policy_test.py`). Ports 80/443 only.
-- **Secret**: a long random string you generate; install it as `razorpay_webhook_secret`.
-  Changing it later means old retries are signed with the old secret
-  (`webhooks/validate-test.md`).
+- **Secret**: a long random string you generate; install it as `razorpay_webhook_secret`. Razorpay
+  lets you save the webhook without one; then it signs nothing and every event is refused
+  (`razorpay_webhook_no_secret_at_vendor`).
+  Changing it later: save the new one here, then in Razorpay. Razorpay signs retries of older events
+  with the old secret (`webhooks/validate-test.md`); for 25 hours we answer those by asking Razorpay
+  what it holds, so nothing is lost, and never by believing them.
+- **Check**: admin console > **Operations > Webhooks > Razorpay payments**: the address and events to
+  copy, then **Test the address**, then "Last heard" after the first payment.
 - **Alert email**: the founder's. Razorpay disables a webhook that fails for 24 hours and
   emails this address (`webhooks/best-practices.md`).
 - **Active events** — tick exactly these (also listed live on `/admin/payments`,

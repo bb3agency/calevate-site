@@ -82,6 +82,7 @@ EventStatus = Literal[
     "mandate",
     "dispute",
     "fee_paid",
+    "reconciling",
 ]
 
 _UNKNOWN_TENANT: Final = "razorpay_unknown_tenant"

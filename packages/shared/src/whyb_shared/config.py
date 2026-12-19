@@ -1571,6 +1571,11 @@ class Settings(BaseSettings):
     #: (D-1130, `notifications/resend_hook_routes.py`). Sealed into `platform_secrets` by its
     #: name fragment; unset, the webhook refuses every delivery.
     resend_webhook_secret: str | None = Field(default=None, max_length=256)
+    #: When a webhook that is set up is alarmed about (`workers/webhook_watch.py`): after this
+    #: many vendor-signed deliveries refused in a row, and after this many hours with no word
+    #: from a vendor that owes us one (an email sent and never reported on).
+    webhook_refusals_alarm_count: int = Field(default=3, ge=1, le=100)
+    webhook_silence_alarm_hours: int = Field(default=24, ge=1, le=336)
 
     # SMTP, kept as the escape hatch (`EMAIL_PROVIDER=smtp`). Any SMTP provider works,
     # which is what keeps a Resend outage or a suspended account a configuration change

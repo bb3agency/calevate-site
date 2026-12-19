@@ -24,6 +24,7 @@ import { OutboxReplayPanel } from "./OutboxReplayPanel";
 import { TmRegistrationPanel } from "./TmRegistrationPanel";
 import { UnknownStatePanel } from "./UnknownStatePanel";
 import { VendorDeletionsPanel } from "./VendorDeletionsPanel";
+import { WebhooksPanel } from "./WebhooksPanel";
 import { opsAccess } from "./opsAccess";
 import {
   deadLetterState,
@@ -354,6 +355,8 @@ export function OpsSurface() {
       <OpsJumps.Provider value={jumps}>
         <FoldPanels header={<h2 className="text-heading text-ink">Recovery and records</h2>}>
           <OutboxReplayPanel access={mayRecover} queue={deadLetters} />
+          {/* Where vendors report to us: set up or not, last heard, last refused (D-1136). */}
+          <WebhooksPanel access={mayRecover} />
           {/* What an erasure leaves for a person to ask a vendor for (D-1097). */}
           <VendorDeletionsPanel access={mayRecover} />
           {/* Recordings the phone company holds, which we never ask it to make (WP5). */}

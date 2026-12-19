@@ -444,6 +444,7 @@ from apps.workers.voice_loop_watch import WATCH_MINUTES as VOICE_LOOP_WATCH_MINU
 from apps.workers.voice_loop_watch import read_voice_loop, watch_voice_loop
 from apps.workers.wallet_alerts import notify_low_balance
 from apps.workers.warm_hand_over import settle_warm_hand_over
+from apps.workers.webhook_watch import WATCH_MINUTES, watch_webhooks
 from apps.workers.webhooks_breaker import (
     BREAKER_SWEEP_MINUTE,
     notify_endpoint_paused,
@@ -736,6 +737,8 @@ FUNCTIONS: list[Any] = [
         # D-699. The client email for an auto-recharge or mandate event, published through
         # the outbox by `billing/auto_recharge`. `check_job_wiring` shape 3.
         send_payment_notice,
+        # Also a daily cron; queued when Razorpay retries with a secret we have replaced.
+        reconcile_razorpay,
         # D-685. THE "YOUR TRIAL HAS STARTED" EMAIL, published by `trial_routes.open_trial`
         # through the outbox in the trial row's transaction. Unregistered, the outbox marks
         # the row published and arq drops it: `check_job_wiring` shape 3.
@@ -2127,6 +2130,13 @@ CRON_JOBS = [
         traced_job(sweep_topup_settlement),
         walk=fleet_wide("one tenant_session per organization, under a time budget"),
         minute=set(SETTLEMENT_MINUTES),
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Webhooks that are set up and stopped being heard or started being refused.
+    _cron(
+        traced_job(watch_webhooks),
+        walk=bounded("one read of the inbox and one small hash per webhook"),
+        minute=set(WATCH_MINUTES),
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-699. Auto-recharge: a wallet below its threshold gets ONE recharge started; a

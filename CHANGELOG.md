@@ -14,6 +14,8 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **The new logo**, two chat bubbles with voice bars, on the site, emails, link previews, browser tabs and phone icons.
 - **Everyone signs in again once**, and the account owner accepts the updated agreements and the
   no-cold-calls pledge before outgoing calls resume, because both name the new company.
+- **Webhooks in one place**: Operations > Webhooks shows every address vendors call, when each last did,
+  why one was refused, and tests it. Resend connects in one press.
 - **References** start with WHV (invoices) and whv (receipts).
 - **It cannot go live by accident**: the database step refuses until the server has been moved to
   the new names, and the website build refuses until the Udyam certificate shows the new name.

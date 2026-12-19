@@ -33,12 +33,33 @@ MAX_EVENTS_PER_DELIVERY: Final = 1000
 TEMPLATE_STATUS: Final = "message_template_status_update"
 TEMPLATE_CATEGORY: Final = "template_category_update"
 TEMPLATE_QUALITY: Final = "message_template_quality_update"
-ACCOUNT_FIELDS: Final = frozenset(
-    {"account_update", "account_alerts", "business_capability_update", "account_review_update"}
-)
+ACCOUNT_REVIEW: Final = "account_review_update"
+ACCOUNT_ALERTS: Final = "account_alerts"
+ACCOUNT_FIELDS: Final = frozenset({"account_update", ACCOUNT_ALERTS, ACCOUNT_REVIEW})
+CAPABILITY: Final = "business_capability_update"
+SECURITY: Final = "security"
 PHONE_QUALITY: Final = "phone_number_quality_update"
 PHONE_NAME: Final = "phone_number_name_update"
 MESSAGES: Final = "messages"
+
+#: The fields the founder subscribes our Meta app to (`runbooks/whatsapp-tech-provider.md`
+#: step 6): every one a kind below acts on. Meta's app `/subscriptions` edge cannot set
+#: WhatsApp's ("Use the App Dashboard instead", graph-api/reference/app/subscriptions, read
+#: 19 Dec 2026), so the console lists them to tick by hand. `user_preferences` is left out: Meta
+#: itself stops marketing messages to a person who opted out (error 131050).
+SUBSCRIBE_TO: Final = (
+    MESSAGES,
+    TEMPLATE_STATUS,
+    TEMPLATE_CATEGORY,
+    TEMPLATE_QUALITY,
+    "account_update",
+    ACCOUNT_ALERTS,
+    ACCOUNT_REVIEW,
+    CAPABILITY,
+    PHONE_QUALITY,
+    PHONE_NAME,
+    SECURITY,
+)
 
 #: The kinds whose `detail` names one message, which is what makes two of them differ.
 _HAS_MESSAGE_ID: Final = frozenset({"reply", "send_failed"})
@@ -176,13 +197,39 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                 ),
             )
         ]
+    if name == ACCOUNT_REVIEW:
+        # `APPROVED`, `REJECTED`, `PENDING`, `DEFERRED` (webhooks/reference/
+        # account_review_update, read 19 Dec 2026), named for what was decided so a bare
+        # "REJECTED" on a screen is not read as a template's.
+        decision = _s(value.get("decision"), 32)
+        code = f"ACCOUNT_REVIEW_{decision}" if decision else None
+        return [WabaEvent(waba_id, "account", name, code)]
+    if name == ACCOUNT_ALERTS:
+        # The type is inside `alert_info` (webhooks/reference/account_alerts, read
+        # 19 Dec 2026).
+        info = value.get("alert_info")
+        kind = _s(info.get("alert_type"), 64) if isinstance(info, dict) else None
+        return [WabaEvent(waba_id, "account", name, kind or _s(value.get("alert_type"), 64))]
     if name in ACCOUNT_FIELDS:
-        event = (
-            _s(value.get("event"), 64)
-            or _s(value.get("alert_type"), 64)
-            or _s(value.get("decision"), 64)
-        )
-        return [WabaEvent(waba_id, "account", name, _account_code(event, value))]
+        return [
+            WabaEvent(waba_id, "account", name, _account_code(_s(value.get("event"), 64), value))
+        ]
+    if name == CAPABILITY:
+        # A limit that moved, in either direction; a string tier or a bare number (webhooks/
+        # reference/business_capability_update, read 19 Dec 2026, shows both).
+        return [
+            WabaEvent(
+                waba_id,
+                "capability",
+                name,
+                None,
+                _detail(limit=_s(value.get("max_daily_conversations_per_business"), 32)),
+            )
+        ]
+    if name == SECURITY:
+        # `PIN_CHANGED`, `PIN_RESET_REQUEST`, `PIN_REQUEST_SUCCESS` (webhooks/reference/
+        # security, read 19 Dec 2026). The requester's Meta user id is not kept.
+        return [WabaEvent(waba_id, "security", name, _s(value.get("event"), 32))]
     if name == PHONE_QUALITY:
         # `max_daily_conversations_per_business` replaces `current_limit`, which Meta marks
         # for removal (webhooks/reference/phone_number_quality_update.md, read 18 Dec 2026).

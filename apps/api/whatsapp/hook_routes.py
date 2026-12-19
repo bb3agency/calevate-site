@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from typing import Annotated, Final
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
@@ -33,6 +33,12 @@ from apps.api.core.queue import enqueue
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 from apps.api.ingest import meta
+from apps.api.reliability.hook_health import (
+    SELF_TEST_EVENT,
+    note_received,
+    note_refused,
+    refuse_unsigned,
+)
 from apps.api.reliability.service import (
     claim_inbox_event,
     mark_inbox_enqueued,
@@ -48,6 +54,11 @@ INGEST_JOB: Final = "ingest_whatsapp_event"
 INBOX_PROVIDER: Final = "meta_whatsapp"
 #: Activity pings are coalesced per WABA per minute: they only move "last heard from Meta".
 ACTIVITY_BUCKET_S: Final = 60
+#: Meta's own ceiling, "Up to 3 MB per webhook payload" (whatsapp/webhooks/overview, read
+#: 19 Dec 2026). A smaller one refuses a delivery Meta then repeats for seven days and drops.
+#: `core/middleware.ROUTE_BODY_LIMITS` and nginx carry the same figure plus their own room.
+MAX_HOOK_BODY_BYTES: Final = 3 * 1024 * 1024
+HOOK: Final[Literal["whatsapp"]] = "whatsapp"
 #: The event kinds coalesced that way: a change we do not act on, and a delivered or read
 #: status, which only moves "last delivered".
 BUCKETED_KINDS: Final = frozenset({"activity", "delivered"})
@@ -99,7 +110,10 @@ async def whatsapp_verify(
     summary="Clients' WhatsApp account events from Meta, X-Hub-Signature-256 verified",
 )
 async def whatsapp_events(request: Request) -> WhatsAppHookAckOut:
-    raw = await meta.read_bounded_body(request)
+    signature = request.headers.get(meta.SIGNATURE_HEADER)
+    if not signature:
+        raise refuse_unsigned(HOOK)
+    raw = await meta.read_bounded_body(request, limit=MAX_HOOK_BODY_BYTES)
     if raw is None:
         raise ProblemError(
             kind="validation",
@@ -109,9 +123,22 @@ async def whatsapp_events(request: Request) -> WhatsAppHookAckOut:
             status=413,
         )
     secret = get_settings().meta_app_secret or ""
-    if not meta.verify_signature(
-        app_secret=secret, body=raw, header=request.headers.get(meta.SIGNATURE_HEADER)
-    ):
+    if not secret:
+        # 503, so Meta keeps the delivery for its seven days of retries and the events arrive
+        # once the secret is saved. Mailed at most once a day (`MAIL_AT_MOST_EVERY_S`).
+        await note_refused(HOOK, "no_secret")
+        raise ProblemError(
+            kind="dependency",
+            code="whatsapp_webhook_not_configured",
+            title="Clients' WhatsApp reports are not set up",
+            detail="Meta is sending us reports about clients' WhatsApp and its app secret is "
+            "not saved.",
+            remediation="Save it as meta_app_secret in Platform configuration, Credentials "
+            "and keys.",
+            status=503,
+        )
+    if not meta.verify_signature(app_secret=secret, body=raw, header=signature):
+        await note_refused(HOOK, "bad_signature")
         alert("ROUTE_HANDLER", "whatsapp_webhook_signature_rejected")
         raise ProblemError.unauthorized("This notification was not signed by Meta.")
     try:
@@ -124,6 +151,8 @@ async def whatsapp_events(request: Request) -> WhatsAppHookAckOut:
             detail="Only JSON notifications are accepted here.",
         ) from exc
 
+    if not (isinstance(payload, dict) and payload.get("object") == SELF_TEST_EVENT):
+        await note_received(HOOK)
     events = extract_events(payload)[:MAX_EVENTS_PER_DELIVERY]
     accepted = duplicate = 0
     bucket = int(datetime.now(UTC).timestamp()) // ACTIVITY_BUCKET_S

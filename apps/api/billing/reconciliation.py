@@ -1,4 +1,4 @@
-"""The daily comparison of Razorpay's payments and refunds with our ledger (D-699).
+"""The daily comparison of Razorpay's payments, refunds and disputes with ours (D-699).
 
 `GET /v1/payments` and `GET /v1/refunds` over the last `razorpay_reconciliation_days`
 (`api/payments/fetch-all-payments.md`, `api/refunds/fetch-all.md`, read 9 Oct 2026, at
@@ -18,6 +18,10 @@ most 100 items a page), and for each:
   `refund.created` never reached us, has its
   credit set aside (`payments.hold_dashboard_refund`), as that event would have.
 
+- a DISPUTE (`GET /v1/disputes`, read 19 Dec 2026) whose state differs from ours is applied
+  through `disputes.apply_dispute_event`, the webhook's own writer: a lost
+  `payment.dispute.created` would otherwise run out its respond-by date with nobody told.
+
 Anything unexplained raises `razorpay_reconciliation_unexplained` with the ids. Settlements
 (`GET /v1/settlements`) are counted and summed for the report and never acted on.
 
@@ -30,9 +34,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Final
+from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy import text
+
+from apps.api.admin.service import tenant_exists
+from apps.api.billing.disputes import apply_dispute_event, dispute_tenant, extract_dispute
 from apps.api.billing.payment_events import apply_captured
 from apps.api.billing.payment_objects import route_for
 from apps.api.billing.payments import (
@@ -49,7 +57,12 @@ from apps.api.billing.payments import (
     release_dashboard_refund_hold,
     release_refund_claim,
 )
-from apps.api.billing.razorpay_api import ProviderPayment, ProviderRefundRow, razorpay_api
+from apps.api.billing.razorpay_api import (
+    ProviderPayment,
+    ProviderRefundRow,
+    RazorpayApi,
+    razorpay_api,
+)
 from apps.api.billing.service import find_entry_by_ref, find_topup
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -61,6 +74,12 @@ log = get_logger(__name__)
 
 #: An authorised payment auto-capture has not captured after this long is a finding.
 UNCAPTURED_AFTER: Final = timedelta(hours=1)
+#: How far back disputes are read. They are found by the day they were raised and change for
+#: weeks after it, so the payments' window of a few days would stop seeing an open one.
+DISPUTE_LOOKBACK: Final = timedelta(days=120)
+#: The webhook event whose effect each listed status stands for; any other state carries its
+#: own name (`webhooks/disputes.md`).
+_DISPUTE_EVENT: Final = {"open": "payment.dispute.created"}
 #: At most this many ids in one alarm.
 _ID_LIMIT: Final = 10
 
@@ -76,6 +95,8 @@ class ReconciliationReport:
     refunds_failed_late: list[str] = field(default_factory=list)
     #: Dashboard refunds still processing whose credit this pass set aside.
     refunds_held_late: list[str] = field(default_factory=list)
+    #: Disputes whose state we had not heard of.
+    disputes_recorded_late: list[str] = field(default_factory=list)
     unexplained: list[str] = field(default_factory=list)
     settlements: int = 0
     settled_inr: Decimal = Decimal("0.00")
@@ -157,6 +178,54 @@ async def _hold_pending_refund(
             report.refunds_held_late.append(refund.refund_id)
 
 
+async def _check_dispute(
+    entity: dict[str, Any], report: ReconciliationReport, *, api: RazorpayApi, recent: int
+) -> None:
+    """`recent`: the payments' window. A dispute we cannot place is reported while it is that
+    new, and not on every morning of the far longer window disputes are read over."""
+    raised_at = entity.get("created_at")
+    is_new = not isinstance(raised_at, int) or raised_at >= recent
+    try:
+        dispute = extract_dispute({"payload": {"dispute": {"entity": entity}}})
+    except ProblemError as exc:
+        log.warning("razorpay_reconciliation_dispute_unread", extra={"code": exc.code})
+        if is_new:
+            report.unexplained.append(f"dispute:{str(entity.get('id'))[:40]}")
+        return
+    tenant_id = await dispute_tenant(dispute.dispute_id)
+    if tenant_id is None:
+        try:
+            tenant_id = await _tenant_of(await api.fetch_payment(dispute.payment_id))
+        except ProblemError:
+            tenant_id = None
+    if tenant_id is None:
+        if is_new:
+            report.unexplained.append(f"dispute:{dispute.dispute_id}")
+        return
+    async with tenant_session(tenant_id) as session:
+        if not await tenant_exists(session, tenant_id):
+            # Notes are set in the payer's browser and can name an account that is not here.
+            if is_new:
+                report.unexplained.append(f"dispute:{dispute.dispute_id}")
+            return
+        held = (
+            await session.execute(
+                text("SELECT status, phase FROM payment_disputes WHERE dispute_id = :d"),
+                {"d": dispute.dispute_id},
+            )
+        ).first()
+        if held is not None and held.status == dispute.status and held.phase == dispute.phase:
+            return
+        outcome = await apply_dispute_event(
+            session,
+            tenant_id=tenant_id,
+            event=_DISPUTE_EVENT.get(dispute.status, f"payment.dispute.{dispute.status}"),
+            dispute=dispute,
+        )
+    if outcome != "stale":
+        report.disputes_recorded_late.append(dispute.dispute_id)
+
+
 async def reconcile(*, now: datetime | None = None) -> ReconciliationReport:
     """One pass. Raises nothing for a single bad row; a provider failure propagates (the
     worker retries the whole pass)."""
@@ -227,6 +296,10 @@ async def reconcile(*, now: datetime | None = None) -> ReconciliationReport:
             )
         report.refunds_recorded_late.append(refund.refund_id)
 
+    disputes_since = int((at - DISPUTE_LOOKBACK).timestamp())
+    for entity in await api.list_disputes(since=disputes_since, until=until):
+        await _check_dispute(entity, report, api=api, recent=since)
+
     settlements = await api.list_settlements(since=since, until=until)
     report.settlements = len(settlements)
     report.settled_inr = sum((Decimal(s.amount_paise) / 100 for s in settlements), Decimal("0.00"))
@@ -239,6 +312,7 @@ async def reconcile(*, now: datetime | None = None) -> ReconciliationReport:
             "refunds": report.refunds_seen,
             "credited_late": len(report.credited_late),
             "refunds_late": len(report.refunds_recorded_late),
+            "disputes_late": len(report.disputes_recorded_late),
             "unexplained": len(report.unexplained),
             "settlements": report.settlements,
             "settled_inr": str(report.settled_inr),
@@ -296,15 +370,22 @@ async def _check_payment(
 
 
 def _raise_alarms(report: ReconciliationReport) -> None:
-    if report.credited_late or report.refunds_recorded_late or report.refunds_held_late:
+    if (
+        report.credited_late
+        or report.refunds_recorded_late
+        or report.refunds_held_late
+        or report.disputes_recorded_late
+    ):
         alert(
             "WORKER_DELIVERY",
             "razorpay_reconciliation_credited",
-            detail="Reconciliation recorded payments or refunds whose webhook never arrived. "
+            detail="Reconciliation recorded payments, refunds or disputes whose webhook never "
+            "arrived. "
             "Check the webhook URL and events in the Razorpay dashboard.",
             payments=",".join(report.credited_late[:_ID_LIMIT]),
             refunds=",".join(report.refunds_recorded_late[:_ID_LIMIT]),
             refunds_held=",".join(report.refunds_held_late[:_ID_LIMIT]),
+            disputes=",".join(report.disputes_recorded_late[:_ID_LIMIT]),
         )
     if report.unexplained:
         alert(

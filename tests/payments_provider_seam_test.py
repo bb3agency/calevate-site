@@ -216,7 +216,7 @@ async def test_the_webhook_refuses_on_the_same_selector_the_intent_uses(
             "type": "http",
             "method": "POST",
             "path": "/hooks/v1/razorpay",
-            "headers": [],
+            "headers": [(b"x-razorpay-signature", b"0" * 64)],
             "query_string": b"",
             "client": ("127.0.0.1", 1234),
         },

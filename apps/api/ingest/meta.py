@@ -386,6 +386,12 @@ def lead_retrieval_capability(*, source_id: UUID) -> RetrievalCapability:
 # --- authenticity --------------------------------------------------------------
 
 
+def sign(*, app_secret: str, body: bytes) -> str:
+    """The `X-Hub-Signature-256` value Meta would send over `body`."""
+    digest = hmac.new(app_secret.encode(), body, hashlib.sha256).hexdigest()
+    return f"{SIGNATURE_PREFIX}{digest}"
+
+
 def verify_signature(*, app_secret: str, body: bytes, header: str | None) -> bool:
     """HMAC-SHA256 of the RAW body, keyed with the app secret, constant-time compared.
 
@@ -597,8 +603,8 @@ def flatten_field_data(field_data: Any) -> dict[str, str]:
     return flat
 
 
-async def read_bounded_body(request: Request) -> bytes | None:
-    """The raw body, or None if the caller exceeded `MAX_BODY_BYTES`.
+async def read_bounded_body(request: Request, *, limit: int = MAX_BODY_BYTES) -> bytes | None:
+    """The raw body, or None if the caller exceeded `limit`.
 
     Streamed rather than `await request.body()` so an oversized POST is abandoned after
     a megabyte instead of after all of it, and the declared length is checked first so
@@ -610,13 +616,13 @@ async def read_bounded_body(request: Request) -> bytes | None:
     forbids in exactly those words. The dependency arrow only runs the other way.
     """
     declared = request.headers.get("content-length")
-    if declared is not None and declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+    if declared is not None and declared.isdigit() and int(declared) > limit:
         return None
     chunks: list[bytes] = []
     size = 0
     async for chunk in request.stream():
         size += len(chunk)
-        if size > MAX_BODY_BYTES:
+        if size > limit:
             return None
         chunks.append(chunk)
     return b"".join(chunks)
@@ -663,6 +669,7 @@ __all__ = [
     "inbox_provider",
     "lead_retrieval_capability",
     "read_bounded_body",
+    "sign",
     "verify_signature",
     "verify_token_for",
 ]

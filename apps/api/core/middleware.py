@@ -102,6 +102,9 @@ ROUTE_BODY_LIMITS: dict[tuple[str, str], int] = {
     ("POST", "/v1/compliance/kyc/documents"): 5 * 1024 * 1024 + _MULTIPART_ROOM,
     ("POST", "/v1/kb/teach/upload"): 3 * 1024 * 1024 + _MULTIPART_ROOM,
     ("POST", "/v1/first-run/recordings"): 3 * 1024 * 1024 + _MULTIPART_ROOM,
+    # `whatsapp/hook_routes.MAX_HOOK_BODY_BYTES`, Meta's own ceiling. No multipart, but nginx's
+    # figure is this one, and the route answers the precise refusal.
+    ("POST", "/hooks/v1/meta/whatsapp"): 3 * 1024 * 1024 + _MULTIPART_ROOM,
     # `campaigns/workspace_routes.CONTACT_SHEET_MAX_BYTES`: a contact list as an Excel file.
     ("POST", "/v1/campaigns/contacts/from-excel"): 4 * 1024 * 1024 + _MULTIPART_ROOM,
 }

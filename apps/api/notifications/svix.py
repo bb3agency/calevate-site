@@ -46,7 +46,7 @@ def _key(secret: str) -> bytes | None:
 
 
 def sign(*, secret: str, msg_id: str, timestamp: int, body: bytes) -> str:
-    """The `v1,<base64>` signature Svix would send. Used by tests and nothing else."""
+    """The `v1,<base64>` signature Svix would send: for our own self-test (`ops/webhook_status`)."""
     key = _key(secret)
     if key is None:
         raise ValueError("not a Svix signing secret")

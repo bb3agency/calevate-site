@@ -76,6 +76,7 @@ from pathlib import Path
 from apps.api.core.alarm_guide import ALARM_SUMMARIES as _ALARM_SUMMARIES
 from apps.api.core.alarm_severity import ALARM_SEVERITY as _ALARM_SEVERITY
 from apps.api.core.alarm_severity import ALARM_SEVERITY_FAMILIES as _FAMILIES
+from apps.api.core.alarm_severity import MAIL_AT_MOST_EVERY_S as _MAIL_AT_MOST_EVERY_S
 from apps.api.core.alarm_severity import REPEAT_WHILE_OPEN_S as _REPEAT_WHILE_OPEN_S
 from apps.api.core.alarm_severity import SEVERITIES
 
@@ -765,6 +766,28 @@ def repeat_failures(
     return failures
 
 
+#: The once-a-day registry, bound at module scope for `CLASSIFIED`'s reason.
+MAIL_CAPPED: dict[str, float] = dict(_MAIL_AT_MOST_EVERY_S)
+
+
+def mail_cap_failures(
+    raised: dict[str, set[str]] | None = None,
+    classified: dict[str, str] | None = None,
+    capped: dict[str, float] | None = None,
+) -> list[str]:
+    """Every MAIL_AT_MOST_EVERY_S entry is a raised `page`: a cap on a code that never mails
+    reads as if somebody were being told."""
+    raised = raised_codes()[0] if raised is None else raised
+    registry = CLASSIFIED if classified is None else classified
+    entries = MAIL_CAPPED if capped is None else capped
+    return [
+        f"CAPPED, NEVER MAILS: MAIL_AT_MOST_EVERY_S names `{code}`, which "
+        + ("nothing raises." if code not in raised else f"is `{registry.get(code)}`, not `page`.")
+        for code in sorted(entries)
+        if code not in raised or registry.get(code) != "page"
+    ]
+
+
 SUMMARISED: dict[str, object] = dict(_ALARM_SUMMARIES)
 
 
@@ -844,6 +867,7 @@ def evaluate() -> list[str]:
     failures.extend(stage_disagreements(stages, documented_stages()))
     failures.extend(severity_failures(codes, CLASSIFIED))
     failures.extend(repeat_failures(codes, CLASSIFIED))
+    failures.extend(mail_cap_failures(codes, CLASSIFIED))
     failures.extend(summary_failures(codes, CLASSIFIED))
     failures.extend(broken_runbook_citations())
     failures.extend(dangling_names({*codes, *documented, *metrics, *documented_metric_names}))

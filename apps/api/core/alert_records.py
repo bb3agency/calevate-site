@@ -236,6 +236,31 @@ def mark_emailed(alert_id: str) -> None:
         log.warning("alert_mark_emailed_failed", extra={"error": type(exc).__name__})
 
 
+_LAST_MAILED = """
+SELECT extract(epoch FROM now() - max(emailed_at)) FROM platform_alerts
+WHERE fingerprint = %(fingerprint)s AND emailed
+"""
+
+
+def last_mailed_age_s(fingerprint: str) -> float | None:
+    """Seconds since ANY episode of this fingerprint was mailed, open or closed, for a code in
+    `alarm_severity.MAIL_AT_MOST_EVERY_S`. None when none was, or when the database cannot say:
+    the caller mails on None, `record`'s fail-open rule."""
+    dsn = sync_dsn()
+    if not dsn:
+        return None
+    try:
+        import psycopg
+
+        with psycopg.connect(dsn, **_CONNECT_KWARGS) as conn, conn.cursor() as cur:
+            cur.execute(_LAST_MAILED, {"fingerprint": fingerprint})
+            row = cur.fetchone()
+    except Exception as exc:
+        log.warning("alert_last_mailed_unread", extra={"error": type(exc).__name__})
+        return None
+    return float(row[0]) if row is not None and row[0] is not None else None
+
+
 _CLOSE_OPEN = """
 UPDATE platform_alerts SET cleared_at = now()
 WHERE fingerprint = %(fingerprint)s AND cleared_at IS NULL
@@ -333,6 +358,7 @@ __all__ = [
     "RecordOutcome",
     "close_open",
     "forget_all",
+    "last_mailed_age_s",
     "mark_emailed",
     "record",
     "sync_dsn",

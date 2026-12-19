@@ -23,6 +23,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any, Final
 
 from sqlalchemy import text
@@ -471,6 +472,43 @@ async def resolve_secrets(session: AsyncSession, *, ring: KekRing | None = None)
             log.error("platform_secret_unreadable", extra={"config_key": name})
             unreadable.append(name)
     return ResolvedSecrets(values=values, unreadable=tuple(unreadable))
+
+
+#: The most replaced versions `replaced_values` opens: more than this many rotations inside one
+#: vendor's retry window is not a rotation.
+REPLACED_MAX: Final = 3
+
+
+async def replaced_values(session: AsyncSession, *, key: str, within: timedelta) -> tuple[str, ...]:
+    """The values `key` held until they were replaced inside `within`, newest first.
+
+    For a vendor that signs a retry with the secret it had when the event happened. A value
+    here was replaced, possibly because it leaked, so a caller may take a match as a reason to
+    ask the vendor itself and never as proof of what the delivery says. Empty where the
+    environment sets the key: the stored versions were never in force.
+    """
+    if env_declares(key):
+        return ()
+    rows = (
+        await session.execute(
+            text(
+                "SELECT ciphertext, nonce, dek_wrapped, dek_nonce, kek_version "
+                "FROM platform_secrets WHERE key = :k AND NOT removed "
+                "AND retired_at > now() - :within ORDER BY version DESC LIMIT :most"
+            ),
+            {"k": key, "within": within, "most": REPLACED_MAX},
+        )
+    ).all()
+    ring = kek_ring()
+    values: list[str] = []
+    for row in rows:
+        envelope = envelope_from_row(tuple(row))
+        assert envelope is not None  # the five columns are NOT NULL
+        try:
+            values.append(unseal(envelope, context=secret_context(key), ring=ring))
+        except ProblemError:
+            log.warning("platform_secret_replaced_unreadable", extra={"config_key": key})
+    return tuple(values)
 
 
 @dataclass(frozen=True, slots=True)

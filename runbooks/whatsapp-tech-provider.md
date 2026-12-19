@@ -196,13 +196,17 @@ When it is approved, set **New WhatsApp clients per 7 days** to `200` in our con
      no Meta route, so Meta's handshake would fail there.
    - **Verify token:** the one from step 6.1. Press **Verify and save**. Our endpoint answers
      only when the token matches.
-3. Subscribe to these fields: `messages`, `message_template_status_update`,
+3. Subscribe to these fields (`whatsapp/webhooks.SUBSCRIBE_TO`; Meta's API cannot set them for WhatsApp,
+   and Operations > Webhooks lists them to copy): `messages`, `message_template_status_update`,
    `template_category_update`, `message_template_quality_update`, `account_update`,
-   `account_alerts`, `business_capability_update`, `phone_number_quality_update`,
+   `account_alerts`, `account_review_update`, `business_capability_update`, `phone_number_quality_update`,
    `phone_number_name_update`, `security`. Do **not** subscribe the coexistence fields (history,
    app state sync and message echoes) while coexistence is off (gate W-6).
    Embedded Signup also needs the `account_update` subscription
    (`embedded-signup/implementation.md`).
+
+4. Admin console > **Operations > Webhooks > Clients' WhatsApp (Meta)** > **Test the address**, after
+   step 7.
 
 Every delivery is signed: "HMAC-SHA256 hash, calculated using the post body payload and your
 app secret as the secret key" (`webhooks/create-webhook-endpoint.md`). If the app secret in
