@@ -296,7 +296,17 @@ _SETUP_VOICES = BoundedByConstruction(
     "in `whyb_shared.languages`."
 )
 
+_LOOP_PLACES = BoundedByConstruction(
+    by="the two places the call loop can run, five rows of hosting cost, and at most the two voice "
+    "rungs' names, all written out in `ops/loop_place_routes.py`."
+)
+
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
+    "GET /v1/ops/loop-place": _LOOP_PLACES,
+    "POST /v1/ops/loop-place": _LOOP_PLACES,
+    "POST /v1/ops/loop-place/check": BoundedByConstruction(
+        by="one answer per step of the check, six at most (`engine/loop_check.py`)."
+    ),
     "GET /v1/ops/engine-switch": _ENGINE_SWITCH,
     "POST /v1/ops/engine-switch": _ENGINE_SWITCH,
     "POST /v1/ops/engine-switch/pause": _ENGINE_SWITCH,

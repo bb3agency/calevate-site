@@ -14,6 +14,7 @@ import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest } from "./client";
 import { rereadEngineSteps } from "./engineSwitch";
 import { OPS_CONFIG_QUERY_KEY } from "./opsConfig";
+import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -36,6 +37,8 @@ export function useLoopPlaces(): UseQueryResult<LoopPlaces> {
   return useQuery({
     queryKey: KEY,
     queryFn: () => apiRequest<LoopPlaces>(adminSession(), LOOP_PLACE_PATH),
+    // Where the next call goes follows our server's health, which nothing announces.
+    refetchInterval: untilRefused(30_000),
   });
 }
 
