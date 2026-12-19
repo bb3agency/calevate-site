@@ -34,6 +34,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import lru_cache
 from itertools import pairwise
 from typing import Final, Literal, Protocol
 
@@ -2500,6 +2501,7 @@ def _latin_sounds(word: str) -> list[str]:
     return [_VOWEL if ch in "aeiouy" else ch for ch in text if ch.isalpha()]
 
 
+@lru_cache(maxsize=8192)
 def sound_key(word: str) -> str:
     """The consonant skeleton two spellings of one name share ("plus" in English letters and
     in Telugu ones both give "pls")."""
@@ -2533,11 +2535,21 @@ _QUOTE_MARKS: Final = "\"'" + "".join(map(chr, (0x2018, 0x2019, 0x201C, 0x201D))
 _QUOTED_NAME: Final = re.compile(f"[{_QUOTE_MARKS}]([^{_QUOTE_MARKS}]{{1,40}})[{_QUOTE_MARKS}]")
 
 
+#: Each word's `_name_key` as worked out so far, for as long as the lists it is read by stand. Our
+#: call loop reads whole instructions by it while other calls are talking.
+_NAME_KEYS: Final[_Live[dict[str, str | None]]] = _Live(dict)
+_NAME_KEYS_HELD: Final = 20_000
+
+
 def _name_key(word: str) -> str | None:
-    key = sound_key(word)
-    if len(key) < SOUND_KEY_MIN or any(sounds_alike(key, g) for g in _GENERIC_KEYS()):
-        return None
-    return key
+    held = _NAME_KEYS()
+    if word not in held:
+        if len(held) >= _NAME_KEYS_HELD:
+            held.clear()
+        key = sound_key(word)
+        generic = len(key) < SOUND_KEY_MIN or any(sounds_alike(key, g) for g in _GENERIC_KEYS())
+        held[word] = None if generic else key
+    return held[word]
 
 
 def _native_words(text: str) -> list[str]:
@@ -2779,6 +2791,8 @@ def changed_choice(said: str, said_before: str) -> frozenset[str] | None:
     as the name skeletons of the wanted part, or None. A change only when one part of a
     sentence turns down something the agent said earlier on the call and another says what
     they want: "I don't want it, I want to stop" turns down nothing named before."""
+    if not (_NOT_THAT.search(said) and _WANTS_THIS.search(said)):
+        return None
     earlier = _word_keys(said_before)
     for sentence in sentences(said):
         parts = [p for p in _CHOICE_CLAUSE.split(sentence) if p.strip()]
