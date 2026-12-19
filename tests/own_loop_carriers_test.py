@@ -33,6 +33,7 @@ from apps.api.reliability.call_claims import (
     waiting_transfer_key,
 )
 from apps.api.reliability.engine_intake_keys import engine_callback_secret, open_delivery
+from apps.api.reliability.held_callers import HeldCaller
 from engine_intake import verify_source
 from main import app as voice_app
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -847,7 +848,7 @@ async def test_a_second_chance_that_cannot_be_signed_lets_somebody_we_rang_go(
         return "takes_calls", "own_server"
 
     async def lost(_call_id: str) -> Any:
-        return SimpleNamespace(again=True, ref=REF)
+        return HeldCaller(REF, again=True)
 
     monkeypatch.setattr(carrier_routes, "_loop_stands", stands)
     monkeypatch.setattr(carrier_routes, "held", lost)

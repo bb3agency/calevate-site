@@ -246,8 +246,10 @@
    */
   --text-muted: #94a3b8;
   --text-faint: #7c8a9c;
-  /* The grounds of a note: the light ones under this text are 1.1:1 and 2.2:1. */
+  /* The grounds of a note, and the ochre that is read on one: the light grounds under this text
+     are 1.1:1 and 2.2:1. */
   --brand-soft: #10291d;
+  --warn: #e0a54a;
   --warn-soft: #2b2210;
   --chart-neutral: #475569;
   /* The light series' ink and plum are dark marks; on a dark ground they lift so every

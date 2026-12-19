@@ -111,7 +111,7 @@ export function IndustryTabs() {
               className={
                 "press flex shrink-0 items-center gap-2 rounded-lg border px-5 py-3 text-base font-semibold whitespace-nowrap touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app " +
                 (selected
-                  ? "border-brand-strong/30 bg-brand-soft text-brand-strong"
+                  ? "border-brand-strong/30 bg-brand-soft text-brand-strong dark:text-brand-bright"
                   : "border-line bg-surface text-ink-muted hover:border-brand/50 hover:text-ink")
               }
             >
