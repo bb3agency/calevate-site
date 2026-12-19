@@ -164,13 +164,18 @@ async def loop_reading(cfg: Settings) -> LoopReading:
     campaign dials faster. Dials that find no young answer at the same moment wait for one question
     between them: asked apart, the address refuses some, which reads as a loop that is down."""
     global _asking
-    kept = await kept_reading()
-    if kept is not None and kept.younger_than(DIAL_READING_S):
-        return kept
     here = asyncio.get_running_loop()
-    if _asking is None or _asking.done() or _asking.get_loop() is not here:
-        _asking = here.create_task(take_reading(cfg))
-    return await asyncio.shield(_asking)
+    while True:
+        seen = _asking
+        kept = await kept_reading()
+        if kept is not None and kept.younger_than(DIAL_READING_S):
+            return kept
+        if _asking is not None and not _asking.done() and _asking.get_loop() is here:
+            return await asyncio.shield(_asking)
+        if _asking is seen:
+            _asking = here.create_task(take_reading(cfg))
+            return await asyncio.shield(_asking)
+        # Another dial asked and was answered while this one was looking: its answer is kept.
 
 
 __all__ = [
