@@ -223,7 +223,7 @@ function callsWord(calls: number): string {
 export const FIX_STATE_WORDS: Record<FleetFix["state"], string> = {
   fixing: "Being fixed",
   live: "Live, watching calls",
-  fixed: "Held",
+  fixed: "Fixed in the script",
   rolled_back: "Put back",
   needs_person: "With our team",
   proposed: "Draft for the owner",
