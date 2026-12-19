@@ -15,8 +15,9 @@ from tests.speech_stops_replay import (
     replay,
 )
 from whyb_shared.speech_stops import HANDLING, SpeechRules, has_figure
-from whyb_shared.spoken_guard import without_greeting
+from whyb_shared.spoken_guard import textbook_words, without_greeting
 from whyb_shared.spoken_moves import asks_when_done
+from whyb_shared.spoken_style import style_for
 from whyb_shared.turn_checks import content_words, is_question, offers_more, only_reaction
 
 
@@ -36,7 +37,6 @@ def test_the_kinds_code_can_stop_are_gone_from_the_recorded_calls() -> None:
         "asked_again",
         "asked_done_too_soon",
         "brackets",
-        "formal_words",
         "offered_more_too_soon",
         "opened_again",
         "repeated_turn",
@@ -45,7 +45,21 @@ def test_the_kinds_code_can_stop_are_gone_from_the_recorded_calls() -> None:
         assert before[kind] > 0 and after[kind] == 0, kind
     # What is left of this one answers a line the recogniser wrote a question mark on.
     assert (before["same_opening"], after["same_opening"]) == (5, 1)
-    assert sum(after.values()) < sum(before.values()) * 0.6
+    # The textbook words left are the writers' to change (the test below).
+    assert sum(after.values()) - after["formal_words"] < sum(before.values()) * 0.6
+
+
+def test_a_textbook_word_still_heard_is_one_no_code_may_swap() -> None:
+    """A swap that needs the rest of its sentence changed is left to the writers (D-1143)."""
+    before, after = _counted(recorded_calls())
+    assert before["formal_words"] > after["formal_words"]
+    for call in recorded_calls():
+        style = style_for(call.language)
+        assert style is not None
+        for turn in replay(call).turns:
+            if turn.speaker == "agent":
+                left = set(textbook_words(turn.text, call.language))
+                assert not left & set(style.speech_swaps), turn.text
 
 
 def test_a_kind_code_cannot_stop_is_put_to_the_model_on_the_turn() -> None:

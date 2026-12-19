@@ -18,6 +18,7 @@ from voice_worker.measure import Options, measure, summary
 from voice_worker.providers import Thinking
 from voice_worker.shapes import check_shapes, requests_made, shapes_report, shapes_table
 from whyb_shared import voice_lines
+from whyb_shared.engine import COPILOT_PLANNING_MODEL_DEFAULT, IN_CALL_MODEL_DEFAULT
 from whyb_shared.voice_session import MeasureRequest, VoiceSession
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by, worker_settings
@@ -25,7 +26,7 @@ from voice_worker_tests.doubles import CallWorld, Reply, refused_by_google
 from voice_worker_tests.fake_carrier import FakePhone
 
 BESIDE = {"second_after_ms": 600, "second_share_pct": 100}
-OTHER = "gemini-3.5-flash-lite"
+OTHER = COPILOT_PLANNING_MODEL_DEFAULT
 SAY_AGAIN = voice_lines.said("say_again", "te-IN").text
 
 
@@ -47,10 +48,10 @@ SOMETHING = FunctionSchema(
 
 
 def test_an_action_that_takes_nothing_is_declared_without_an_empty_object() -> None:
-    pipecats = refused_by_google("gemini-3.1-flash-lite", _declared(GeminiLLMAdapter(), NOTHING))
+    pipecats = refused_by_google(IN_CALL_MODEL_DEFAULT, _declared(GeminiLLMAdapter(), NOTHING))
     assert pipecats is not None and "should be non-empty for OBJECT type" in pipecats
     ours = _declared(GeminiTurns(), NOTHING, SOMETHING)
-    assert refused_by_google("gemini-3.1-flash-lite", ours) is None
+    assert refused_by_google(IN_CALL_MODEL_DEFAULT, ours) is None
     bare, whole = ours["tools"][0]["function_declarations"]
     assert bare == {"name": "end_call", "description": "Hang up."}
     assert whole["parameters"]["required"] == ["day"]
@@ -72,7 +73,7 @@ def test_an_action_that_takes_nothing_is_declared_without_an_empty_object() -> N
 def test_the_stand_in_refuses_what_google_does(fault: dict[str, Any], why: str) -> None:
     tool = {"name": "a", "description": "b", **fault}
     body = {"tools": [{"functionDeclarations": [tool]}], "contents": []}
-    assert why in str(refused_by_google("gemini-3.1-flash-lite", body))
+    assert why in str(refused_by_google(IN_CALL_MODEL_DEFAULT, body))
 
 
 def test_the_stand_in_refuses_turns_out_of_order() -> None:
@@ -80,7 +81,7 @@ def test_the_stand_in_refuses_turns_out_of_order() -> None:
     user, model = {"role": "user"}, {"role": "model"}
     text = {"text": "hello"}
 
-    def asked(*contents: dict[str, Any], on: str = "gemini-3.1-flash-lite") -> str | None:
+    def asked(*contents: dict[str, Any], on: str = IN_CALL_MODEL_DEFAULT) -> str | None:
         return refused_by_google(on, {"contents": list(contents)})
 
     said = {**model, "parts": [text]}
