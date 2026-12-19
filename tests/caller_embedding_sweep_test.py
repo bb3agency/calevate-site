@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 import pytest
+from apps.api.billing.ai_quota import bump_platform_ai_spend, current_billing_month
 from apps.api.billing.rates import LlmPriceAttestation, install_llm_price_attestations
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.retrieval.caller_projections import CallerProjection, ChunkKey, ProjectedChunk
@@ -200,7 +201,10 @@ async def test_a_chunk_the_provider_refuses_does_not_hold_back_its_batch(
 ) -> None:
     """A 400 for a batch is a verdict on something in it: the batch is asked one chunk at
     a time, the refused chunk is set aside, and the other is embedded — rather than both
-    staying `pending` at the head of every claim."""
+    staying `pending` at the head of every claim.
+
+    The month's single spend row is free at every request: a lock held from the chunk just
+    stored would make everything else that meters wait for the provider."""
     tenant_id, agent_id = await _tenant_with_published_agent()
     tenant_id = uuid.UUID(str(tenant_id))
     await turn_pip_on_for_tests(tenant_id)
@@ -214,7 +218,14 @@ async def test_a_chunk_the_provider_refuses_does_not_hold_back_its_batch(
     monkeypatch.setattr(caller_embeddings, "embedding_leg", lambda: _LEG)
     bought: list[int] = []
 
+    spend_row_held: list[bool] = []
+
     async def _refuses_one(leg: ChatLeg, inputs: Sequence[str], **_: Any) -> EmbeddingOutcome:
+        async with untenanted_session() as other:
+            rows = "SELECT count(*) FROM platform_ai_spend"
+            free = "SELECT 1 FROM platform_ai_spend FOR UPDATE SKIP LOCKED"
+            total = int((await other.execute(text(rows))).scalar_one())
+            spend_row_held.append(len((await other.execute(text(free))).all()) < total)
         if any("(0)" in item for item in inputs):
             request = httpx.Request("POST", "https://example.invalid/embeddings")
             raise httpx.HTTPStatusError(
@@ -227,6 +238,9 @@ async def test_a_chunk_the_provider_refuses_does_not_hold_back_its_batch(
         )
 
     monkeypatch.setattr(gemini_native, "embed", _refuses_one)
+    async with untenanted_session() as session:
+        # The month's row exists before the sweep, so a lock on it can be seen.
+        await bump_platform_ai_spend(session, month=current_billing_month(), amount=Decimal("0.01"))
     await caller_embeddings.embed_caller_chunks({})
     await caller_embeddings.embed_caller_chunks({})
 
@@ -245,3 +259,5 @@ async def test_a_chunk_the_provider_refuses_does_not_hold_back_its_batch(
         )
     assert states == [("pending", False), ("ready", True)]
     assert bought == [1]
+    assert len(spend_row_held) >= 3
+    assert not any(spend_row_held)

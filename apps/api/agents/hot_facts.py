@@ -211,8 +211,10 @@ def candidates_of(chunks: Sequence[LiveChunk], *, excluded: Iterable[str] = ()) 
 class SearchKey:
     """What finds a fact besides its own words; neither is ever said."""
 
-    #: The name its owner gave the source: "what are your charges" finds "Blouse: Rs 450".
-    source: str
+    #: The name its owner gave the source, then the heading it stands under, which its line
+    #: leaves out: "what are your charges" finds "Blouse: Rs 450" in the source "Charges", and
+    #: "shop timings" finds "We are open from 10 am" under the heading "Shop timings".
+    headings: str
     #: The English line of the passage it is from, which an English question finds it by.
     gloss: str | None
 
@@ -220,11 +222,15 @@ class SearchKey:
 def search_keys(chunks: Sequence[LiveChunk]) -> dict[str, SearchKey]:
     """Each live paragraph, as an agent carries it, to what the dashboard's search may find
     it by."""
-    return {
-        _line_of(chunk.source, paragraph): SearchKey(chunk.source, chunk.gloss)
-        for chunk in chunks
-        for paragraph in _paragraphs_of(chunk)
-    }
+    keys: dict[str, SearchKey] = {}
+    for chunk in chunks:
+        headings = chunk.source
+        for paragraph in (_flat(p) for p in _PARAGRAPHS.split(chunk.content) if p.strip()):
+            if _states_something(paragraph):
+                keys[_line_of(chunk.source, paragraph)] = SearchKey(headings, chunk.gloss)
+            else:
+                headings = f"{chunk.source} {paragraph}"
+    return keys
 
 
 _ENDS_CLAUSE: Final = re.compile(r"[.:;,?!।]$")
