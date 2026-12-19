@@ -16433,7 +16433,7 @@ export interface paths {
         put?: never;
         /**
          * Start a blind round (audited)
-         * @description Every Cartesia voice against every Sarvam voice on every sentence, at most 120 pairs, which provider is Voice A drawn at random for each pair and the order shuffled. The answer names no voice or provider.
+         * @description Every voice of one provider against every voice of another on every sentence, at most 120 pairs, which provider is Voice A drawn at random for each pair and the order shuffled. The answer names no voice or provider.
          */
         post: operations["post_round_v1_ops_voice_comparison_rounds_post"];
         delete?: never;
@@ -16534,7 +16534,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether Sarvam and Cartesia voices can be compared yet (admin realm) */
+        /** Whether voices of two providers can be compared yet (admin realm) */
         get: operations["get_setup_v1_ops_voice_comparison_setup_get"];
         put?: never;
         post?: never;
@@ -16589,8 +16589,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The Cartesia and Sarvam voices a round may use (admin realm)
-         * @description Cartesia: the Studio voices added under Voices. Sarvam: every Clear voice the last voice sync listed, added or not.
+         * The Cartesia, Sarvam and Gnani voices a round may use (admin realm)
+         * @description Cartesia: the Studio voices added under Voices. Sarvam and Gnani: every Clear voice of theirs the last voice sync listed, added or not.
          */
         get: operations["get_voices_v1_ops_voice_comparison_voices_get"];
         put?: never;
@@ -16631,6 +16631,23 @@ export interface paths {
          * @description The line as the caller hears it, in the language's own letters, or null for the shipped one. A line of our own call loop is said on the next call; a line of the agents' republishes every live agent with it. Requires `X-Confirm-Action: change_voice_line:<line>:<language>`.
          */
         put: operations["change_voice_line_v1_ops_voice_lines__line___language__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/voices/gnani-voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is left to do before Gnani's voices can be offered */
+        get: operations["gnani_voices_v1_ops_voices_gnani_voices_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -25614,6 +25631,12 @@ export interface components {
             effective_from: string | null;
             /** Label */
             label: string;
+            /** Published */
+            published?: string | null;
+            /** Published Read On */
+            published_read_on?: string | null;
+            /** Published Source */
+            published_source?: string | null;
             /** Source Note */
             source_note: string | null;
             /** Subject */
@@ -29353,6 +29376,38 @@ export interface components {
             /** Malformed */
             malformed: number;
         };
+        /**
+         * GnaniVoicesOut
+         * @description Gnani's voices on the Clear level: the switch and what stands before it.
+         */
+        GnaniVoicesOut: {
+            /** Disclosed */
+            disclosed: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Key Saved */
+            key_saved: boolean;
+            /** Live Calls */
+            live_calls: number | null;
+            /** Minutes Attested */
+            minutes_attested: boolean;
+            /** Missing */
+            missing: string[];
+            /** Places */
+            places: number;
+            /** Price Inr Per Kchar */
+            price_inr_per_kchar: string | null;
+            /** Published Inr Per Kchar */
+            published_inr_per_kchar: string;
+            /** Published Read On */
+            published_read_on: string;
+            /** Published Source */
+            published_source: string;
+            /** Ready */
+            ready: boolean;
+            /** Voices On */
+            voices_on: number;
+        };
         /** GoLiveOut */
         GoLiveOut: {
             /**
@@ -29996,6 +30051,8 @@ export interface components {
             /** Clone Blocker */
             clone_blocker: string | null;
             clone_consent: components["schemas"]["CloneConsentOut"] | null;
+            /** Company */
+            company: string;
             /** Curated At */
             curated_at: string | null;
             /** Description */
@@ -44921,7 +44978,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "cartesia" | "sarvam";
+            provider: "cartesia" | "sarvam" | "gnani";
             /** Voices */
             voices: number;
         };
@@ -44940,11 +44997,13 @@ export interface components {
         /** VoiceComparisonRoundIn */
         VoiceComparisonRoundIn: {
             /** Cartesia Voice Ids */
-            cartesia_voice_ids: string[];
+            cartesia_voice_ids?: string[];
+            /** Gnani Voice Ids */
+            gnani_voice_ids?: string[];
             /** Language */
             language?: string | null;
             /** Sarvam Voice Ids */
-            sarvam_voice_ids: string[];
+            sarvam_voice_ids?: string[];
             /** Sentences */
             sentences: string[];
             /**
@@ -44985,6 +45044,8 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at: string | null;
+            /** Gnani Voices */
+            gnani_voices: number;
             /**
              * Id
              * Format: uuid
@@ -45023,6 +45084,8 @@ export interface components {
         VoiceComparisonSetupOut: {
             /** Cartesia Ready */
             cartesia_ready: boolean;
+            /** Gnani Ready */
+            gnani_ready: boolean;
             /** Sarvam Ready */
             sarvam_ready: boolean;
             /** Steps */
@@ -45057,6 +45120,8 @@ export interface components {
             heard: number;
             /** Label */
             label: string;
+            /** Made Ms */
+            made_ms: number | null;
             /** Mean Naturalness */
             mean_naturalness: number | null;
             /** No Preference */
@@ -45069,7 +45134,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "cartesia" | "sarvam";
+            provider: "cartesia" | "sarvam" | "gnani";
             /** Vendor Id */
             vendor_id: string;
         };
@@ -45077,6 +45142,8 @@ export interface components {
         VoiceComparisonVoicesOut: {
             /** Cartesia */
             cartesia: components["schemas"]["VoiceComparisonCandidateOut"][];
+            /** Gnani */
+            gnani: components["schemas"]["VoiceComparisonCandidateOut"][];
             /** Sarvam */
             sarvam: components["schemas"]["VoiceComparisonCandidateOut"][];
         };
@@ -77225,6 +77292,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceLinesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    gnani_voices_v1_ops_voices_gnani_voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GnaniVoicesOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

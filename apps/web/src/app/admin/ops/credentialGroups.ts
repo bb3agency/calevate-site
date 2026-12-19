@@ -21,6 +21,7 @@ const GROUPS: readonly { title: string; keys: readonly string[] }[] = [
       "sarvam_voice_api_key",
       "gemini_api_key",
       "cartesia_api_key",
+      "gnani_api_key",
       "sarvam_api_key",
       "openai_api_key",
       "azure_openai_api_key",

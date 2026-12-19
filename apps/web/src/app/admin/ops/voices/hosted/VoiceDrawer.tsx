@@ -153,7 +153,7 @@ function ListenSection({ voice }: { voice: HostedVoice }) {
       </div>
       {canGenerate && !voice.preview_available && (
         <p className={FIELD_HINT}>
-          {`Generating speaks one short line on our ${voice.source === "byok" ? "Cartesia" : "Sarvam"} key, charged per character.`}
+          {`Generating speaks one short line on our ${voice.company} key, charged per character.`}
         </p>
       )}
       {fetchPreview.error != null && (

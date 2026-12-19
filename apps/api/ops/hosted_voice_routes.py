@@ -115,6 +115,7 @@ from apps.api.db.session import joined_tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostedVoiceBand, HostsVoices, OwnVoiceKeyState
 from apps.api.engine.hosted_platform import engine_platform_label
+from apps.api.engine.own_stack import CLEAR_PROVIDER, GNANI_PROVIDER, STUDIO_PROVIDER
 from apps.api.ops.own_model_cache import call_cache_shares
 from apps.api.worker import gnani_places
 
@@ -220,6 +221,13 @@ class SetPersonCloneIn(Strict):
     person_clone: bool
 
 
+_COMPANIES: Final[dict[str, str]] = {
+    CLEAR_PROVIDER: "Sarvam",
+    GNANI_PROVIDER: "Gnani",
+    STUDIO_PROVIDER: "Cartesia",
+}
+
+
 class HostedVoiceOut(Strict):
     """One hosted voice as the operator's table shows it."""
 
@@ -257,6 +265,8 @@ class HostedVoiceOut(Strict):
     #: Every non-deleted agent across every account set to this voice, by use. Archiving
     #: is refused while `total` is above zero (`voice_in_use`, D-880).
     used_by: VoiceUsageOut
+    #: The company whose voice it is, as an operator reads it; never shown to a client.
+    company: str
     #: The provider's own id for the voice, for an operator to copy; never shown to a client.
     vendor_id: str
     #: The provider's own name. `label` is what clients see: `display_label` when set.
@@ -290,6 +300,7 @@ class HostedVoiceOut(Strict):
         refusal = clone_offer_refusal(row)
         consent = row.consent
         return cls(
+            company=_COMPANIES.get(row.provider, row.provider),
             vendor_id=row.vendor_id,
             vendor_label=row.vendor_label,
             display_label=row.display_label,
