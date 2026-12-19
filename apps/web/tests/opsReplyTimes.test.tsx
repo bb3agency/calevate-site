@@ -54,8 +54,8 @@ describe("the voice response time report", () => {
     await screen.findByRole("heading", { name: "First word" });
     expect(container.textContent).toContain("1,180 ms");
     expect(container.textContent).toContain("12 calls · slow 2,040 ms");
-    expect(container.textContent).toContain("Voice · our API 310 ms · getting ready 45 ms");
-    expect(container.textContent).toContain("Nobody was ready · longest 14 s");
+    expect(container.textContent).toContain("Our API 310 ms · getting ready 45 ms");
+    expect(container.textContent).toContain("No copy was ready · longest 14 s");
   });
 
   it("shows the first word of calls nobody answered a turn of", async () => {

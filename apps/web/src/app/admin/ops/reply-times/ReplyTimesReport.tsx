@@ -768,9 +768,9 @@ function FirstWord({ times }: { times: FirstWordTimes }) {
           hint={`${formatCountOf(times.calls_timed, "call")} · slow ${formatMs(times.slow_ms)}`}
         />
         <Metric
-          label="Where it goes"
+          label="The voice's part of it"
           value={formatMs(times.voice_ms)}
-          hint={`Voice · our API ${formatMs(times.session_ms)} · getting ready ${formatMs(times.ready_ms)}`}
+          hint={`Our API ${formatMs(times.session_ms)} · getting ready ${formatMs(times.ready_ms)}`}
         />
         <Metric
           label="Time to connect"
@@ -783,7 +783,7 @@ function FirstWord({ times }: { times: FirstWordTimes }) {
           tone={times.cold_starts > 0 ? "warn" : "default"}
           hint={
             times.cold_starts > 0
-              ? `Nobody was ready · longest ${formatSeconds(times.cold_start_worst_s)}`
+              ? `No copy was ready · longest ${formatSeconds(times.cold_start_worst_s)}`
               : "A copy was ready for every call"
           }
         />

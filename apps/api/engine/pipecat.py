@@ -725,6 +725,10 @@ def _number_at(number: ProvisionedNumber) -> tuple[Carrier, str]:
     return carrier(), number.engine_number_ref
 
 
+#: `workers/opening_sound.make_opening_sound`. A literal so `scripts/check_job_wiring` reads it.
+MAKE_OPENING_JOB: Final = "make_opening_sound"
+
+
 async def _have_opening_made(ref: EngineAgentRef) -> None:
     """Promise the opening's sound in the transaction that saved the agent, unless the one kept is
     already this opening in this voice."""
@@ -737,7 +741,7 @@ async def _have_opening_made(ref: EngineAgentRef) -> None:
     async with joined_tenant_session(tenant_id) as session:
         want = opening_sound.wanted(await records.read_agent(ref, session))
         if await opening_sound.kept_key(session, ref) != (want.key if want is not None else None):
-            await enqueue_outbox(session, job=opening_sound.MAKE_OPENING_JOB, payload={"ref": ref})
+            await enqueue_outbox(session, job=MAKE_OPENING_JOB, payload={"ref": ref})
 
 
 class PipecatEngine:

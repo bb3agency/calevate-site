@@ -103,6 +103,9 @@ from apps.api.worker import gnani_places
 
 log = get_logger(__name__)
 
+#: `workers/opening_sound.make_opening_sound`. A literal so `scripts/check_job_wiring` reads it.
+MAKE_OPENING_JOB: Final = "make_opening_sound"
+
 #: The job that turns a finished call into a lead, whichever engine ran it.
 INGEST_JOB: Final = "ingest_engine_event"
 
@@ -719,9 +722,9 @@ async def _with_its_opening(
     if want is not None and want.text == built.first_words.strip():
         try:
             await enqueue(
-                opening_sound.MAKE_OPENING_JOB,
+                MAKE_OPENING_JOB,
                 {"ref": agent.ref},
-                job_id=job_id_for(opening_sound.MAKE_OPENING_JOB, want.key),
+                job_id=job_id_for(MAKE_OPENING_JOB, want.key),
             )
         except Exception as exc:  # the caller hears the opening spoken live either way
             log.warning("opening_sound_not_asked_for", extra={"error": type(exc).__name__})

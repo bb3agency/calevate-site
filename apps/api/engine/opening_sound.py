@@ -39,8 +39,6 @@ from apps.api.engine.voice_sessions import first_words, own_speaking
 
 log = get_logger(__name__)
 
-#: `apps/workers/opening_sound.make_opening_sound`.
-MAKE_OPENING_JOB: Final = "make_opening_sound"
 #: A phone line's own way of holding sound, so nothing is lost by keeping it so.
 ENCODING: Final = "mulaw"
 SAMPLE_RATE: Final = 8000
@@ -170,7 +168,6 @@ def without_header(sound: bytes) -> bytes:
 
 __all__ = [
     "ENCODING",
-    "MAKE_OPENING_JOB",
     "MAX_BYTES",
     "SAMPLE_RATE",
     "Wanted",
