@@ -403,30 +403,18 @@ OLDER = "The users log in with a password instead of an OTP, so say that when th
 
 
 async def _another_agent(tenant_id: UUID, name: str) -> UUID:
-    """A second agent, a copy of the account's first, with no line or campaign."""
+    """A second agent of this account, with no line or campaign."""
     agent_id = uuid7()
     async with tenant_session(tenant_id) as session:
-        columns = (
-            (
-                await session.execute(
-                    text(
-                        "SELECT column_name FROM information_schema.columns "
-                        "WHERE table_name = 'agents' AND table_schema = 'public' "
-                        "AND is_generated = 'NEVER' "
-                        "AND column_name NOT IN ('id', 'name', 'engine_agent_ref')"
-                    )
-                )
-            )
-            .scalars()
-            .all()
-        )
-        kept = ", ".join(f'"{c}"' for c in columns)
         await session.execute(
             text(
-                f"INSERT INTO agents (id, name, {kept}) "
-                f"SELECT :id, :name, {kept} FROM agents LIMIT 1"
+                "INSERT INTO agents (id, tenant_id, name, direction, disclosure_line, "
+                "ai_disclosure_line, recording_notice_line, caller_memory_notice_line, status, "
+                "engine, created_at, updated_at) VALUES (:id, :t, :n, 'inbound', "
+                "'Idi AI assistant.', 'Idi AI assistant.', 'This call is being recorded.', "
+                "'I keep a short note of what you ask about.', 'live', 'fake', now(), now())"
             ),
-            {"id": agent_id, "name": name},
+            {"id": agent_id, "t": tenant_id, "n": name},
         )
     return agent_id
 
