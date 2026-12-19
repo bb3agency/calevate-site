@@ -179,7 +179,8 @@ the quiet, keep one copy ready: Ops > Pipecat Cloud > Save instances, **Kept war
 It was run on a stand-in of a fresh server on 19 Dec 2026: a container of Ubuntu 26.04 with systemd, Docker
 inside it and our API's double beside it. 68 changes the first time, none the second; from outside only SSH
 answered; a deploy from nothing took 63 seconds and one that changed the loop 50; one caller was held through
-it and 45 others rang, one a second: all 45 were answered within 1.6 seconds and the first was not cut.
+it and 45 others rang, one a second: all 45 were answered within 1.6 seconds and the first was not cut. Restarted, it took calls again by itself,
+11 seconds after it was up.
 What it cannot show is in `docs/VOICE-WORKER.md`, "What only the real server shows".
 
 ## Start it beside the application
