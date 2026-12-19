@@ -47,8 +47,8 @@ def downgrade() -> None:
     op.execute("SET LOCAL lock_timeout = '3s'")
     # FORCEd RLS hides every client's rows from the owner, so the count would read zero and the
     # rewrite would touch nothing.
-    for table in ("number_applications", "engine_number_purchases"):
-        op.execute(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE number_applications NO FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE engine_number_purchases NO FORCE ROW LEVEL SECURITY")
     if not probe_skipped_offline(
         "offline `--sql`: whether a client bought a number on our own loop was NOT checked; the\n"
         "narrower CHECK below refuses the downgrade if one did."
@@ -64,5 +64,5 @@ def downgrade() -> None:
     op.execute("UPDATE number_applications SET filed_by = 'request' WHERE filed_by = 'itself'")
     _recheck("number_applications", _FILED_BY, "filed_by IN ('request', 'hand')")
     _recheck("engine_number_purchases", _ENGINE, "engine IN ('thinnest', 'bolna')")
-    for table in ("number_applications", "engine_number_purchases"):
-        op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE number_applications FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE engine_number_purchases FORCE ROW LEVEL SECURITY")

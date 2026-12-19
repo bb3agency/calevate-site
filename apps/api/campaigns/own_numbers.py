@@ -277,6 +277,10 @@ def _refused() -> ProblemError:
     )
 
 
+#: `elsewhere`: held, but not in the sub-account this client's purchase buys into.
+_Held = Literal["here", "elsewhere", "nowhere"]
+
+
 async def _held(on: EngineName, e164: str, *, account_ref: str | None) -> _Held:
     """Does our account hold `e164` now, and where this client's purchase would have put it
     (`account_ref`, its own sub-account at Plivo)? Plivo is asked for the one number: its list is
@@ -289,9 +293,6 @@ async def _held(on: EngineName, e164: str, *, account_ref: str | None) -> _Held:
     listed = await engine_named(on).list_engine_numbers()
     return "here" if any(digits(n.e164) == digits(e164) for n in listed) else "nowhere"
 
-
-#: `elsewhere`: held, but not in the sub-account this client's purchase buys into.
-_Held = Literal["here", "elsewhere", "nowhere"]
 
 #: Recording a held number refused because it is already somebody else's.
 _SOMEBODY_ELSES: Final = frozenset(
