@@ -8,8 +8,11 @@
  *
  * Ratios are WCAG 2.x. White / canvas / well are `--surface` / `--app` / `--surface-muted`;
  * `tests/lookTokens.test.ts` recomputes every pair.
+ *
+ * The sizes and colours stand aside for `.dark`, which nobody sees (D-471) and the browser gate
+ * still checks: it has no WHYB half, and light grounds under its own text failed every page.
  */
-:root:has([data-look="whyb"]) {
+:root:has([data-look="whyb"]):not(.dark) {
   /* Cool canvas, white menu and panels. `--page` is the ground under the content. */
   --app: #f3f7f4;
   --page: #f3f7f4;
@@ -109,7 +112,7 @@
 }
 
 @media (min-width: 40rem) {
-  :root:has([data-look="whyb"]) {
+  :root:has([data-look="whyb"]):not(.dark) {
     --panel-x: 1.25rem;
     --panel-y: 1.125rem;
     --figure-min: 9.5rem;

@@ -32,7 +32,7 @@ const hexes = (text: string) =>
   Object.fromEntries([...text.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6});/g)].map((m) => [m[1], m[2].toLowerCase()]));
 
 const khataBlock = block(readFileSync(join(APP, "globals.css"), "utf8"), ":root");
-const whybBlock = block(readFileSync(join(APP, "look.css"), "utf8"), ':root:has([data-look="whyb"])');
+const whybBlock = block(readFileSync(join(APP, "look.css"), "utf8"), ':root:has([data-look="whyb"]):not(.dark)');
 const khata = hexes(khataBlock);
 const whyb = hexes(whybBlock);
 
