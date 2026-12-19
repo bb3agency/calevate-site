@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from apps.api.agents import call_mistakes, mistake_board, mistake_states
+from apps.api.agents import call_mistakes, mistake_board, mistake_fixes, mistake_states
 from apps.api.agents.mistake_board import BoardRow, board_state, read_board
 from apps.api.agents.mistake_states import KindRun, kind_run
 from apps.api.core.settings import get_settings
@@ -344,6 +344,15 @@ async def test_one_item_per_mistake_however_many_calls_show_it(loop_in_use: None
     assert await call_mistake_watch.watch_call_mistakes({}) == "opened=0 closed=0"
     key = f"call_mistake_reaching:{KIND}"
     assert await _items() == [(key, "escalated", None)]
+    async with untenanted_session() as session:
+        due = await session.execute(
+            text(
+                "SELECT count(*) FROM heal_incidents WHERE dedupe_key = :k AND resolved_at IS NULL "
+                "AND (next_attempt_at IS NULL OR next_attempt_at <= now())"
+            ),
+            {"k": key},
+        )
+        assert due.scalar_one() == 0
     assert (await _row())[0].item_opened_at is not None
     async with untenanted_session() as session:
         detail = (
@@ -388,9 +397,14 @@ async def test_an_item_a_person_closed_opens_again_only_for_newer_calls(
     assert await call_mistake_watch.watch_call_mistakes({}) == "opened=1 closed=0"
 
     # The engine is switched: those calls are history, and nothing says the mistake is gone.
+    # Other tests leave calls on that engine, so only this kind's item is read and no number of
+    # them is enough.
     monkeypatch.setattr(get_settings(), "engine", "bolna")
-    assert await call_mistake_watch.watch_call_mistakes({}) == "opened=0 closed=1"
-    assert (await _items())[-1][2] == "no_longer_judged"
+    monkeypatch.setattr(get_settings(), "call_mistake_enough_calls", 1_000_000)
+    await call_mistake_watch.watch_call_mistakes({})
+    key = f"call_mistake_reaching:{KIND}"
+    assert (key, "resolved", "no_longer_judged") in await _items()
+    assert (key, "escalated", None) not in await _items()
 
 
 async def test_the_watch_stops_with_the_healers_switch(
@@ -423,7 +437,9 @@ async def test_the_owner_reads_the_calls_too(loop_in_use: None) -> None:
     assert await state() == ("back", 2, 0)
 
 
-async def test_our_team_is_not_at_work_on_what_only_old_calls_showed(loop_in_use: None) -> None:
+async def test_our_team_is_not_at_work_on_what_only_old_calls_showed(
+    loop_in_use: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The founder's 19 "handed to us" rows: a fix no script line could make, on an agent whose
     calls all ran on the engine that was removed."""
     tenant_id, agent_id = await _tenant()
@@ -442,6 +458,14 @@ async def test_our_team_is_not_at_work_on_what_only_old_calls_showed(loop_in_use
                 ),
                 {"id": uuid7(), "t": tenant_id, "a": agent_id, "at": NOW - timedelta(days=days)},
             )
+
+    # The list is cut at its limit, and another test's fixes must not push this agent's off it.
+    async def of_this_agent(session: Any, *, since: datetime, limit: int) -> Any:
+        every = await fleet_fixes(session, since=since, limit=1_000_000)
+        return [f for f in every if f.agent_id == agent_id]
+
+    fleet_fixes = mistake_fixes.fleet_fixes
+    monkeypatch.setattr(mistake_fixes, "fleet_fixes", of_this_agent)
     headers = await _org_headers(tenant_id)
     _admin_id, admin = await _operator()
     async with _http() as http:

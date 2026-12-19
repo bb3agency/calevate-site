@@ -37,6 +37,9 @@ from apps.api.healer.playbooks import may_run
 log = get_logger(__name__)
 
 SWEEP_MINUTE: Final = 47
+#: When the healer's minute tick next claims an open item, only to leave it waiting. Never
+#: null: a null is claimed first, ahead of repairs that can act.
+NEXT_LOOK_S: Final = 24 * 60 * 60
 #: Calls named in the ledger row, newest first: enough to read, and inside its length.
 CALLS_NAMED: Final = 4
 
@@ -77,7 +80,7 @@ async def _open_item(
         return False
     incident = await incidents.read_incident(session, incident_id)
     assert incident is not None
-    await incidents.advance(session, incident, state="escalated", next_in_s=None)
+    await incidents.advance(session, incident, state="escalated", next_in_s=NEXT_LOOK_S)
     await ledger.record(
         session,
         playbook=ITEM_PLAYBOOK,
