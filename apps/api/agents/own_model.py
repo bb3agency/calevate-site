@@ -110,17 +110,25 @@ def refuse_unofferable_own_model(model: str) -> None:
     )
 
 
+def _setting_refused(title: str, detail: str) -> ProblemError:
+    """A console setting that names a model our key may not run; only an operator reads it."""
+    return ProblemError(
+        kind="validation",
+        code=OWN_MODEL_NOT_OFFERED,
+        title=title,
+        detail=detail,
+        remediation="Install the Google key and attest the model's price first, or choose "
+        "another Gemini model.",
+    )
+
+
 async def assert_own_model_default_offerable(value: object) -> None:
     """The console default must be a Google model our key may run here."""
     if isinstance(value, str) and value not in offerable_own_models():
-        raise ProblemError(
-            kind="validation",
-            code=OWN_MODEL_NOT_OFFERED,
-            title="That model cannot answer calls on our key",
-            detail=unofferable_reason(value, own_model_call=True)
+        raise _setting_refused(
+            "That model cannot answer calls on our key",
+            unofferable_reason(value, own_model_call=True)
             or "This model is not offered on this deployment.",
-            remediation="Install the Google key and attest the model's price first, or choose "
-            "another Gemini model.",
         )
 
 
@@ -139,14 +147,7 @@ async def assert_second_model_offerable(value: object) -> None:
         return
     refused = second_model_refused(value)
     if refused is not None:
-        raise ProblemError(
-            kind="validation",
-            code=OWN_MODEL_NOT_OFFERED,
-            title="That model cannot stand in on calls",
-            detail=refused,
-            remediation="Install the Google key and attest the model's price first, or choose "
-            "another Gemini model.",
-        )
+        raise _setting_refused("That model cannot stand in on calls", refused)
 
 
 @dataclass(frozen=True, slots=True)
