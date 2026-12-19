@@ -1098,9 +1098,9 @@ async def agents_without_their_gnani_voice(
 async def _agents_on(
     voices: list[str], *, limit: int, unless: Callable[[UUID], bool] = lambda _tenant: False
 ) -> list[AgentOnVoice]:
-    """At most `limit` agents of the accounts `unless` does not excuse. The directory-then-tenant walk RLS requires
-    (`voice_curation.count_agents_by_engine_voice`); on demand, never on a picker or call
-    path."""
+    """At most `limit` agents of the accounts `unless` does not excuse. The walk RLS requires,
+    directory then tenant (`voice_curation.count_agents_by_engine_voice`); on demand, never
+    on a picker or call path."""
     async with admin_session() as directory:
         tenants = (await directory.execute(text(_LIVE_TENANTS_SQL))).all()
     found: list[AgentOnVoice] = []
@@ -1156,8 +1156,8 @@ async def preview_object(
     session: AsyncSession, *, voice_id: str, offered_only: bool, tenant_id: UUID | None = None
 ) -> tuple[str, str]:
     """`(object key, content type)` of a voice's stored preview. A client reaches only a
-    voice on offer to its account; anything else, and a voice with no preview, is a 404, so the route does
-    not say which voices exist off the picker."""
+    voice on offer to its account; anything else, and a voice with no preview, is a 404, so the
+    route does not say which voices exist off the picker."""
     if parse_hosted_voice_id(voice_id) is None:
         raise ProblemError.not_found("Voice preview")
     entry = (

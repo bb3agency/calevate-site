@@ -773,9 +773,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Test Gnani on chosen accounts",
         "Only accounts you own or that agreed: their agents' words go to Gnani.",
         _OWN_LOOP,
-        details="These accounts can choose and hear Gnani's voices and speak calls with them before "
-        "they are on for every client. Needs the key, its price, both minutes and one voice. Taken "
-        "off, an account's agents speak in the Sarvam stand-in from their next call.",
+        details="These accounts can choose and hear Gnani's voices and speak calls with them "
+        "before they are on for every client. Needs the key, its price, both minutes and one "
+        "voice. Taken off, an account's agents speak in the Sarvam stand-in from their next call.",
     ),
     "gnani_connection_limit": _m(
         "voice-engine",
