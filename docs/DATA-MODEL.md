@@ -1969,6 +1969,13 @@ audit_log  -- (defined in §9) exempt because the admin realm reads cross-tenant
 | `agent_voice_history` (D-987, migration `d7f3a9c1e5b2`) | tenant, FORCE RLS | Per agent and voice (`engine_voice_id`, our catalogue id): `first_good_at`, `last_good_at` (a call went through with no failure the caller heard) and `last_failed_at`. One row per (agent, voice). The healer's "last working voice". Ids and times only. |
 | `agent_voice_switches` (D-987, migration `d7f3a9c1e5b2`) | tenant, FORCE RLS | One move of an agent to a backup voice by the healer: `from_voice`/`to_voice`, `from_rung`/`to_rung` clear/studio, `reason` voice_failed/silent_call, `state` switched/restored/held/stood_down/undone/shadow, `probes_passed`, `switched_at`, `restored_at`, `settled_at`, `incident_id`. One `switched` per agent (`uq_agent_voice_switches_active`). |
 
+D-1135 (migration `c6f2a9d4e7b1`) adds to `heal_incidents`: `waiting_for`
+(`agent_not_live`/`engine_keys`/`owner_draft`/`client_allowance`/`carrier_keys`, or NULL while the
+healer works on it or a person must), `closed_reason` (`retired_engine`/`agent_gone`/
+`client_closed`/`cause_gone`/`not_in_script`/`duplicate`/`by_person`; NULL on a repaired one, whose
+`last_outcome` is otherwise `closed:<reason>`), `seen_count` (default 1) and `last_seen_at`: a repeat
+joins the open incident and is counted there. `updated_at` is when the healer last looked at it.
+
 D-987 also adds `heal_incidents.summary` (draft post-incident summary, 4000 chars) and
 `heal_actions.outcome` `shadow` (a dry-run step), `heal_client_incidents.kind`
 `voice_switched`, and `calls.ended_before_agent` (the platform's `hangup` `before_agent`).

@@ -1115,6 +1115,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "agent_line_broken": "page",
     "engine_platform_outage": "page",
     "healer_needs_person": "page",
+    # D-1135: problems open past `healer_overdue_hours` with no progress. One message per
+    # problem for its whole life, so it is mailed rather than left on the board.
+    "healer_overdue": "page",
     # The healer is what turns other alarms into incidents, client notices and pages; a
     # step of it not running is every one of those silently not happening.
     "healer_step_failing": "page",

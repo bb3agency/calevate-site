@@ -36,6 +36,24 @@ from apps.api.db.base import Base, PKMixin, TimestampMixin
 INCIDENT_SCOPES: Final = ("agent", "tenant", "platform")
 INCIDENT_STATES: Final = ("open", "mitigated", "escalated", "resolved")
 STATUS_COMPONENTS: Final = ("calls", "dashboard", "numbers", "assistant")
+#: What outside the healer an open problem waits on (D-1135).
+WAITING_FOR: Final = (
+    "agent_not_live",
+    "engine_keys",
+    "owner_draft",
+    "client_allowance",
+    "carrier_keys",
+)
+#: Why a problem closed without being repaired (D-1135).
+CLOSED_REASONS: Final = (
+    "retired_engine",
+    "agent_gone",
+    "client_closed",
+    "cause_gone",
+    "not_in_script",
+    "duplicate",
+    "by_person",
+)
 ACTION_STEPS: Final = (
     "schedule",
     "act",
@@ -89,6 +107,17 @@ class HealIncident(PKMixin, TimestampMixin, Base):
         CheckConstraint("(state = 'resolved') = (resolved_at IS NOT NULL)", name="resolved_iff"),
         CheckConstraint("attempts >= 0", name="attempts_nonnegative"),
         CheckConstraint("summary IS NULL OR length(summary) <= 4000", name="summary_cap"),
+        CheckConstraint(
+            f"waiting_for IS NULL OR {_in('waiting_for', WAITING_FOR)}", name="waiting_for_enum"
+        ),
+        CheckConstraint(
+            f"closed_reason IS NULL OR {_in('closed_reason', CLOSED_REASONS)}",
+            name="closed_reason_enum",
+        ),
+        CheckConstraint(
+            "closed_reason IS NULL OR resolved_at IS NOT NULL", name="closed_reason_resolved"
+        ),
+        CheckConstraint("seen_count >= 1", name="seen_count_positive"),
         Index(
             "uq_heal_incidents_open_key",
             "dedupe_key",
@@ -122,6 +151,12 @@ class HealIncident(PKMixin, TimestampMixin, Base):
     resolved_at: Mapped[datetime | None]
     #: The healer's draft post-incident summary, from the ledger, for the founder (D-987).
     summary: Mapped[str | None] = mapped_column(Text)
+    #: What it waits for, or NULL while the healer works on it or a person must (D-1135).
+    waiting_for: Mapped[str | None] = mapped_column(Text)
+    #: Why it closed without a repair; NULL on a repaired one.
+    closed_reason: Mapped[str | None] = mapped_column(Text)
+    seen_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+    last_seen_at: Mapped[datetime | None]
 
 
 class HealAction(PKMixin, Base):

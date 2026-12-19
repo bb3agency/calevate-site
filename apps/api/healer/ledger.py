@@ -15,6 +15,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger, redact_mapping
 from apps.api.db.base import uuid7
 from apps.api.healer.models import MAX_ACTION_DETAIL
@@ -49,6 +50,18 @@ def _bounded(detail: str | None) -> str | None:
         return None
     safe = str(redact_mapping({"detail": detail}).get("detail", ""))
     return safe[:MAX_ACTION_DETAIL] or None
+
+
+def failure(exc: BaseException) -> str:
+    """A failure for the ledger: our own refusal's code and its user-safe sentence, any other
+    exception's class alone, whose text may hold a payload (hard rule 6). A job that asks to
+    run again is named by what made it ask."""
+    cause = exc.__cause__
+    if not isinstance(exc, ProblemError) and cause is not None:
+        return failure(cause)
+    if isinstance(exc, ProblemError):
+        return f"{exc.code}: {exc.detail}"
+    return type(exc).__name__
 
 
 async def record(
@@ -179,6 +192,23 @@ async def recent_steps(
     return found
 
 
+async def last_detail(
+    session: AsyncSession, *, playbook: str, agent_id: UUID
+) -> tuple[str, str, str | None] | None:
+    """(step, outcome, detail) of the newest row of one playbook about one agent: what a
+    repeating look compares itself with, so the ledger holds a change and not every look."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT step, outcome, detail FROM heal_actions WHERE playbook = :p "
+                "AND agent_id = :a ORDER BY at DESC, id DESC LIMIT 1"
+            ),
+            {"p": playbook, "a": agent_id},
+        )
+    ).first()
+    return (str(row[0]), str(row[1]), row[2]) if row else None
+
+
 #: The steps whose detail is the healer's own reading of an incident it cannot fix: the
 #: evidence it escalated with, and each re-check after.
 FINDING_STEPS: Final = ("escalate", "verify")
@@ -208,6 +238,8 @@ __all__ = [
     "ActorType",
     "Outcome",
     "Step",
+    "failure",
+    "last_detail",
     "latest_findings",
     "list_actions",
     "recent_steps",

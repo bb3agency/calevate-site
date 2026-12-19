@@ -282,7 +282,7 @@ D-985 (12 Nov 2026) adds these under Auto-healer, Fixing mistakes in scripts, al
 by the `call_mistake_fix` playbook (`apps/workers/mistake_fix.py`):
 `call_mistake_fix_max_attempts` (default 2) drafts per agent and mistake;
 `call_mistake_fix_wait_minutes` (30) between looks while a fix waits; and
-`call_mistake_fix_max_waits` (48) looks before a person is asked. D-1089 (2 Dec 2026) adds
+`call_mistake_fix_max_waits` (48) looks at a hand-written script before a person is asked. D-1089 (2 Dec 2026) adds
 these under Auto-healer, Fixing speech habits in agents, all live, read by the
 `speech_habit_fix` playbook (`apps/workers/speech_heal.py`): `speech_heal_min_calls` (2, 1 to
 50) calls a habit must show on since the agent's block in force before the block is written
@@ -348,7 +348,9 @@ under Moving an agent off a failing voice (`voice_fallback`, `apps/workers/voice
 `healer_slo_slow_short_minutes` (30), `healer_slo_min_calls` (10); under Kill switches
 `healer_shadow_playbooks` (empty), `healer_new_playbook_shadow_days` (0),
 `healer_action_breaker_count` (30) in `healer_action_breaker_minutes` (10),
-`healer_summary_hours` (24); under Watching calls after a change
+`healer_summary_hours` (24), and D-1135's `healer_waiting_recheck_minutes` (360) between looks
+at a problem that waits for something outside the healer, with `healer_overdue_hours` (24) under
+Paging: the hours without progress after which an open problem is emailed once; under Watching calls after a change
 `healer_publish_watch_calls` (5), `healer_publish_watch_hours` (24),
 `healer_publish_watch_drop_points` (25).
 Under Notifications, WhatsApp: `whatsapp_template_healer_page`,

@@ -23,7 +23,9 @@ ACT      Otherwise, each habit kind seen on `speech_heal_min_calls` calls since 
 
 Both steps are idempotent: the watch settles with a CAS on the row still watching and the
 act inserts behind a partial unique index, so a redelivery finds nothing to do. Ids, kinds
-and counts are logged and ledgered, never a phrase (hard rule 6).
+and counts are logged and ledgered, never a phrase (hard rule 6). A step that changed nothing
+is ledgered when its outcome is not the agent's last one, so the ledger says why an agent the
+sweep queued was left alone without a row an hour (D-1135).
 
 The block reaches calls only where they run on our call rules
 (`engine/hosted_platform.runs_our_call_rules`); anywhere else the sweep does nothing.
@@ -50,7 +52,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine.hosted_platform import runs_our_call_rules
-from apps.api.healer import ledger
+from apps.api.healer import ledger, relevance
 from apps.api.healer.playbooks import in_shadow, may_run
 from apps.api.reliability.service import enqueue_outbox_once
 
@@ -238,6 +240,17 @@ async def _act(tenant_id: UUID, agent_id: UUID, heals: list[Heal], now: datetime
         due = {k for k, n in seen.items() if n >= settings.speech_heal_min_calls} - held_back
         if not due:
             return "nothing_due"
+        if not any(
+            [
+                (
+                    await relevance.mistake_calls(
+                        session, agent_id=agent_id, kind=kind, days=WINDOW_DAYS
+                    )
+                )[1]
+                for kind in sorted(due)
+            ]
+        ):
+            return "retired_calls_only"
         calls = await speech_habits.recent_calls(
             session, agent_id, since=_since(now), limit=settings.speech_heal_calls_read
         )
@@ -294,6 +307,39 @@ async def heal_agent(tenant_id: UUID, agent_id: UUID, *, now: datetime | None = 
     return await _act(tenant_id, agent_id, heals, now)
 
 
+#: The outcomes of a step that changed nothing, in words. The others write their own row.
+_LEFT_ALONE: Final[dict[str, str]] = {
+    "nothing_due": "no habit on enough new calls",
+    "nothing_found": "a habit on its calls, but no words of it said on two calls",
+    "retired_calls_only": "its habits are only on calls of a voice engine no longer in use",
+    "watching": "a block is in its call rules; waiting for enough new calls to judge it",
+    "agent_gone": "the agent was archived or deleted",
+}
+
+
+async def _record_left_alone(tenant_id: UUID, agent_id: UUID, outcome: str) -> None:
+    words = _LEFT_ALONE.get(outcome)
+    if words is None:
+        return
+    detail = f"{outcome}: {words}"
+    async with untenanted_session() as session:
+        if await ledger.last_detail(session, playbook=PLAYBOOK, agent_id=agent_id) == (
+            "verify",
+            "skipped",
+            detail,
+        ):
+            return
+        await ledger.record(
+            session,
+            playbook=PLAYBOOK,
+            step="verify",
+            outcome="skipped",
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            detail=detail,
+        )
+
+
 async def heal_agent_speech(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """THE OUTBOX JOB for one agent. A database error retries, climbing; the last try raises
     and the outbox keeps the message as a dead letter for `outbox_replay`."""
@@ -315,6 +361,7 @@ async def heal_agent_speech(ctx: dict[str, Any], payload: dict[str, Any]) -> str
         if job_try(ctx) < WORKER_MAX_TRIES:
             raise Retry(defer=jittered_delay_s(RETRY_AFTER_S * job_try(ctx))) from exc
         raise
+    await _record_left_alone(tenant_id, agent_id, outcome)
     log.info(
         "speech_heal_agent",
         extra={"tenant_id": str(tenant_id), "agent_id": str(agent_id), "outcome": outcome},

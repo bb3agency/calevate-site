@@ -423,6 +423,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "The auto-healer needs a person",
         "An incident it could not fix is waiting for an operator.",
     ),
+    "healer_overdue": _s(
+        "Problems have been open too long",
+        "The auto-healer cannot finish them until something else changes; the email says what.",
+    ),
     "healer_step_failing": _s(
         "Part of the auto-healer has stopped working",
         "Until it is fixed, incidents, repairs, pages or client notices may not happen.",
