@@ -404,6 +404,58 @@ def test_a_number_read_out_digit_by_digit_is_begun_again() -> None:
     assert left_to_say(line, 2.2, 14.0) == "9 8 7 6 5, 4 3 2 1 0."
 
 
+@pytest.mark.parametrize("slow", [False, True])
+async def test_waiting_for_the_model_is_never_taken_for_a_slow_voice(
+    stand: Stand, slow: bool
+) -> None:
+    """The model is asked twice and its second answer takes longer than a voice is given to make
+    its first sound. The thinking line covers it, in the agent's own voice, and the voice's time
+    runs only from when the answer is sent to it."""
+    line, answer, wait = (
+        "There is free parking behind the shop.",
+        "Shall I put your name down for a visit?",
+        "One moment please.",
+    )
+    key, call = stand.call(
+        line,
+        line,
+        Reply([answer], wait_s=2.2),
+        words=("I will come by car", "okay that is nice to know"),
+        voice="gnani",
+        speaking={"language": "en-IN"},
+        speech={
+            "repeats": True,
+            "steps": True,
+            "wording": True,
+            "guesses": True,
+            "ask_again_limit_ms": 4000,
+            "ask_again_filler_ms": 300,
+        },
+        manners={"filler_after_ms": 9000, "filler_lines": [wait]},
+    )
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_stops()
+    if slow:
+        # The thinking line is spoken at once, and the answer after it never.
+        call.gnani_waits.extend([0.0, None])
+    phone.say(0.6)
+    await phone.until_agent_speaks(8)
+    before = len(phone.received)
+    await phone.until_agent_stops(quiet_s=3.0)
+    report = await over(call, phone)
+    assert " ".join(said_by(report, "agent")) == f"{OPENING} {line} {wait} {answer}"
+    assert report["fillers"] == [wait]
+    heard = who_spoke(bytes(phone.received[before:]))
+    if slow:
+        assert report["stand_in_why"] == "slow" and heard == ["gnani", "sarvam"]
+        assert call.spoken.count(answer) == 1 and wait not in call.spoken
+    else:
+        assert report["stand_in_why"] == "" and heard == ["gnani"]
+        assert call.gnani_sockets == 1
+
+
 async def test_the_last_line_is_said_by_whoever_still_can(stand: Stand) -> None:
     _, call = stand.call(voice="gnani")
     cfg = worker_settings(stand.doubles)
